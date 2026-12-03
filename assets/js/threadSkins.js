@@ -1,14 +1,22 @@
-// Thread skins: cosmetic rope surfaces bought with coins (World 6 meta reward).
-// Skins only change the rope's texture, never its color (color is gameplay).
-// Unlocks at level UNLOCK_LEVEL; the shop opens from the spool button on the home screen.
+// Skin shop: cosmetic rope surfaces (World 6 reward, from level 51) and holder box finishes
+// (World 7 reward, from level 61), bought with coins. Skins never change colors (gameplay).
+// The shop opens from the spool button on the home screen.
 //
-//   save.skins = { owned: ['classic', ...], equip: 'classic' }
+//   save.skins = { owned: ['classic', ...], equip: 'classic', holderOwned: [...], holder: 'classic' }
 //
 // Rendering: ArrowRenderer.setSkin(key) / drawRopeSample(canvas, key, colorId).
 (function (global) {
   'use strict';
 
   const UNLOCK_LEVEL = 51;
+  const HOLDER_UNLOCK = 61;
+  const HOLDERS = [
+    { key: 'classic', name: 'Classic Box', price: 0, color: 'blue' },
+    { key: 'wood', name: 'Wood Crate', price: 300, color: 'orange' },
+    { key: 'velvet', name: 'Velvet', price: 450, color: 'purple' },
+    { key: 'gingham', name: 'Picnic Gingham', price: 450, color: 'pink' },
+    { key: 'gold', name: 'Gold Trim', price: 900, color: 'mint' }
+  ];
   const SKINS = [
     { key: 'classic', name: 'Classic Twist', price: 0, color: 'pink' },
     { key: 'silk', name: 'Silk Satin', price: 300, color: 'purple' },
@@ -35,7 +43,13 @@
     get state() {
       const s = this.game.save;
       if (!s.skins) s.skins = { owned: ['classic'], equip: 'classic' };
+      if (!s.skins.holderOwned) s.skins.holderOwned = ['classic'];
+      if (!s.skins.holder) s.skins.holder = 'classic';
       return s.skins;
+    }
+
+    holdersUnlocked() {
+      return this.game.save.level >= HOLDER_UNLOCK;
     }
 
     unlocked() {
@@ -43,44 +57,58 @@
     }
 
     apply() {
-      if (global.ArrowRenderer) global.ArrowRenderer.setSkin(this.state.equip);
+      if (!global.ArrowRenderer) return;
+      global.ArrowRenderer.setSkin(this.state.equip);
+      global.ArrowRenderer.setHolderSkin(this.state.holder);
     }
 
     onHome() {
       this.btn.style.display = this.unlocked() ? '' : 'none';
       // first time the shop unlocks: little "new" dot until opened
-      this.btn.classList.toggle('ready', this.unlocked() && !this.game.save.seen.skins);
+      this.btn.classList.toggle('ready', this.unlocked() && (!this.game.save.seen.skins || (this.holdersUnlocked() && !this.game.save.seen.holderSkins)));
       this.apply();
     }
 
     render() {
       const st = this.state;
       this.grid.innerHTML = '';
-      for (const sk of SKINS) {
-        const owned = st.owned.includes(sk.key);
-        const on = st.equip === sk.key;
-        const card = document.createElement('div');
-        card.className = 'skin-card' + (on ? ' on' : '');
+      const section = (title) => {
+        const h = document.createElement('div');
+        h.className = 'skin-section';
+        h.textContent = title;
+        this.grid.appendChild(h);
+      };
+      const card = (kind, sk, owned, on, locked) => {
+        const el = document.createElement('div');
+        el.className = 'skin-card' + (on ? ' on' : '') + (locked ? ' locked' : '');
         const cv = document.createElement('canvas');
         cv.width = 180; cv.height = 70;
-        card.appendChild(cv);
+        el.appendChild(cv);
         const label = document.createElement('div');
         label.className = 'skin-name';
         label.textContent = sk.name;
-        card.appendChild(label);
+        el.appendChild(label);
         const btn = document.createElement('button');
         btn.className = 'skin-btn press' + (on ? ' on' : owned ? '' : ' buy');
-        btn.dataset.skin = sk.key;
-        btn.innerHTML = on ? 'EQUIPPED' : owned ? 'USE' : '<img src="assets/UI/Icon-Coin-Button.svg" alt="">' + sk.price;
-        card.appendChild(btn);
-        this.grid.appendChild(card);
-        global.ArrowRenderer.drawRopeSample(cv, sk.key, sk.color);
-      }
+        btn.dataset.skin = kind + ':' + sk.key;
+        btn.disabled = !!locked;
+        btn.innerHTML = locked ? 'Lv' + HOLDER_UNLOCK : on ? 'EQUIPPED' : owned ? 'USE' : '<img src="assets/UI/Icon-Coin-Button.svg" alt="">' + sk.price;
+        el.appendChild(btn);
+        this.grid.appendChild(el);
+        if (kind === 'thread') global.ArrowRenderer.drawRopeSample(cv, sk.key, sk.color);
+        else global.ArrowRenderer.drawHolderSample(cv, sk.key, sk.color);
+      };
+      section('THREADS');
+      for (const sk of SKINS) card('thread', sk, st.owned.includes(sk.key), st.equip === sk.key, false);
+      section('HOLDERS');
+      const lockedH = !this.holdersUnlocked();
+      for (const sk of HOLDERS) card('holder', sk, st.holderOwned.includes(sk.key), st.holder === sk.key, lockedH && sk.key !== 'classic');
     }
 
     open() {
       if (!this.unlocked()) return;
       this.game.save.seen.skins = true;
+      if (this.holdersUnlocked()) this.game.save.seen.holderSkins = true;
       this.game.persistSave();
       this.render();
       this.modal.classList.add('open');
@@ -88,8 +116,9 @@
       // glitter twinkles: redraw previews while open
       const tick = () => {
         if (!this.modal.classList.contains('open')) return;
-        const cvs = this.grid.querySelectorAll('canvas');
-        SKINS.forEach((sk, i) => { if (sk.key === 'glitter' && cvs[i]) global.ArrowRenderer.drawRopeSample(cvs[i], sk.key, sk.color); });
+        const cv = this.grid.querySelector('[data-skin="thread:glitter"]');
+        const canvas = cv && cv.parentElement.querySelector('canvas');
+        if (canvas) global.ArrowRenderer.drawRopeSample(canvas, 'glitter', 'blue');
         this.raf = requestAnimationFrame(tick);
       };
       cancelAnimationFrame(this.raf);
@@ -102,19 +131,24 @@
       this.onHome();
     }
 
-    choose(key, btnEl) {
+    choose(id, btnEl) {
       const g = this.game;
       const st = this.state;
-      const sk = SKINS.find((x) => x.key === key);
-      if (!sk || st.equip === key) return;
-      if (!st.owned.includes(key)) {
+      const [kind, key] = id.indexOf(':') > 0 ? id.split(':') : ['thread', id];
+      const list = kind === 'holder' ? HOLDERS : SKINS;
+      const owned = kind === 'holder' ? st.holderOwned : st.owned;
+      const sk = list.find((x) => x.key === key);
+      if (!sk) return;
+      if ((kind === 'holder' ? st.holder : st.equip) === key) return;
+      if (kind === 'holder' && !this.holdersUnlocked() && key !== 'classic') return;
+      if (!owned.includes(key)) {
         if (g.save.coins < sk.price) {
           g.sound.play('bonk');
           btnEl.classList.remove('shake'); void btnEl.offsetWidth; btnEl.classList.add('shake');
           return;
         }
         g.save.coins -= sk.price;
-        st.owned.push(key);
+        owned.push(key);
         g.updateCoinsUI(true);
         g.sound.play('star3');
         if (global.UiFx) {
@@ -124,7 +158,7 @@
       } else {
         g.sound.play('toggle');
       }
-      st.equip = key;
+      if (kind === 'holder') st.holder = key; else st.equip = key;
       g.persistSave();
       this.apply();
       this.render();
@@ -133,5 +167,7 @@
 
   ThreadSkins.UNLOCK_LEVEL = UNLOCK_LEVEL;
   ThreadSkins.SKINS = SKINS;
+  ThreadSkins.HOLDERS = HOLDERS;
+  ThreadSkins.HOLDER_UNLOCK = HOLDER_UNLOCK;
   global.ThreadSkins = ThreadSkins;
 })(window);

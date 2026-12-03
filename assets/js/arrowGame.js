@@ -12,7 +12,8 @@
     cut: { unlock: 4, price: 50, free: 2, icon: '✂️', name: 'Scissors', text: 'Cut any rope free, even when another rope blocks it.' },
     spool: { unlock: 7, price: 70, free: 2, icon: '🧵', name: '+1 Pin', text: 'Adds an extra pin to the dock so one more rope can wait.' },
     reveal: { unlock: 12, price: 35, free: 2, icon: '👁️', name: 'Reveal', text: 'Shows the color of every mystery "?" rope.' },
-    magnet: { unlock: 41, price: 90, free: 2, icon: '🧲', name: 'Magnet', text: 'Pulls the ropes the first open holder still needs — from anywhere on the board, even blocked ones.' }
+    magnet: { unlock: 41, price: 90, free: 2, icon: '🧲', name: 'Magnet', text: 'Pulls the ropes the first open holder still needs — from anywhere on the board, even blocked ones.' },
+    shuffle: { unlock: 71, price: 80, free: 2, icon: '🔀', name: 'Shuffle', text: 'Re-deals the colors of the ropes left on the board — always into a layout you can still win.' }
   };
   const START_COINS = 100;
   const CONTINUE_PRICE = 60;
@@ -101,16 +102,19 @@
             sfx: parsed.sfx !== false,
             music: parsed.music !== false,
             coins: typeof parsed.coins === 'number' ? parsed.coins : START_COINS,
-            boosters: Object.assign({ hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0 }, parsed.boosters || {}),
+            boosters: Object.assign({ hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0, shuffle: 0 }, parsed.boosters || {}),
             seen: Object.assign({}, parsed.seen || {}),
             stars: Object.assign({}, parsed.stars || {}),
             daily: parsed.daily && typeof parsed.daily === 'object' ? { day: (parsed.daily.day | 0) % 7, last: parsed.daily.last || null } : null,
             skins: parsed.skins && Array.isArray(parsed.skins.owned)
-              ? { owned: Array.from(new Set(['classic'].concat(parsed.skins.owned))), equip: parsed.skins.equip || 'classic' } : null
+              ? {
+                owned: Array.from(new Set(['classic'].concat(parsed.skins.owned))), equip: parsed.skins.equip || 'classic',
+                holderOwned: Array.from(new Set(['classic'].concat(parsed.skins.holderOwned || []))), holder: parsed.skins.holder || 'classic'
+              } : null
           };
         }
       } catch (_) {}
-      return { level: 1, sfx: true, music: true, coins: START_COINS, boosters: { hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0 }, seen: {}, stars: {} };
+      return { level: 1, sfx: true, music: true, coins: START_COINS, boosters: { hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0, shuffle: 0 }, seen: {}, stars: {} };
     }
 
     persistSave() {
@@ -423,6 +427,8 @@
         if (this.payBooster('spool')) this.addDockSpool();
       } else if (key === 'magnet') {
         this.useMagnet();
+      } else if (key === 'shuffle') {
+        this.useShuffle();
       } else if (key === 'reveal') {
         const hidden = s.arrows.filter((a) => a.hidden && !a.removing);
         if (hidden.length === 0) {
@@ -453,8 +459,8 @@
         let room = 3 - box.filled - box.pending;
         if (room <= 0) continue;
         const dockIdx = [];
-        s.dock.forEach((c, i) => { if (c === box.color && !s.dockOutgoing[i]) dockIdx.push(i); });
-        const board = s.arrows.filter((a) => !a.removing && !a.bonk && a.color === box.color)
+        s.dock.forEach((c, i) => { if (c && this.entryTrue(c) === box.color && this.entryShows(c) === box.color && !s.dockOutgoing[i]) dockIdx.push(i); });
+        const board = s.arrows.filter((a) => !a.removing && !a.bonk && this.liveColor(a) === box.color)
           .sort((a, b) => (this.findBlocker(a) ? 1 : 0) - (this.findBlocker(b) ? 1 : 0));
         if (!dockIdx.length && !board.length) continue;
         if (!this.payBooster('magnet')) return;
@@ -489,6 +495,56 @@
         return;
       }
       s.toast = { text: 'No ropes to pull right now', t: 1.4 };
+    }
+
+    // Shuffle: re-deal the colors of the plain ropes still on the board (same color counts), and keep
+    // the first deal the solver can still win from the current position. Not charged if none works.
+    useShuffle() {
+      const s = this.state;
+      const S = global.ArrowSolver;
+      if (s.flyingRopes.length || s.activeBoxes.some((b) => b && (b.completeTimer >= 0 || b.leaving))) {
+        s.toast = { text: 'Wait a moment…', t: 1 };
+        return;
+      }
+      const pool = s.arrows.filter((a) => !a.removing && !a.cham && a.color !== RAINBOW);
+      const colors = pool.map((a) => a.color);
+      if (new Set(colors).size < 2) {
+        s.toast = { text: 'Nothing to shuffle', t: 1.4 };
+        return;
+      }
+      const before = colors.slice();
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const deal = colors.slice();
+        for (let i = deal.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deal[i], deal[j]] = [deal[j], deal[i]]; }
+        if (deal.filter((c, i) => c !== before[i]).length < Math.min(3, deal.length)) continue;
+        pool.forEach((a, i) => { a.color = deal[i]; });
+        const model = this.buildLiveModel();
+        const snap = this.solverSnapshot(model);
+        const res = snap && S.solve(model, snap.st, { budget: 30000 });
+        if (res && res.solved) {
+          if (!this.payBooster('shuffle')) { pool.forEach((a, i) => { a.color = before[i]; }); return; }
+          this.solverModel = model;
+          this.sound.play('sparkle');
+          for (const a of pool) {
+            a.revealAnim = 1;
+            if (this.fx) {
+              const p = this.renderer.arrowMid(a, s);
+              this.fx.burst('glint', p.x, p.y, 3, 60, '#FFFFFF', 0.5, 8, 0, 0);
+            }
+          }
+          return;
+        }
+        pool.forEach((a, i) => { a.color = before[i]; });
+      }
+      s.toast = { text: 'No better shuffle found', t: 1.6 };
+    }
+
+    // solver model from the live board (after a shuffle the level file's colors are stale)
+    buildLiveModel() {
+      const def = Object.assign({}, this.levelDef, {
+        arrows: this.state.arrows.map((a) => ({ id: a.id, color: a.color, dir: a.dir, cells: a.cells, cham: a.cham || undefined }))
+      });
+      return global.ArrowSolver.buildModel(def);
     }
 
     addDockSpool() {
@@ -672,6 +728,7 @@
           dir: a.dir,
           cells: a.cells,
           hidden: !!a.hidden,
+          cham: a.cham ? { alt: a.cham.alt, p: a.cham.p | 0 } : null,
           partner: null,
           revealAnim: 0,
           removing: false,
@@ -681,6 +738,8 @@
         art: def.art || null,
         mask: def.mask || null,
         buttons: (def.buttons || []).map(([r, c]) => ({ r, c, popped: false, pop: 0, shake: 0 })),
+        pulleys: (def.pulleys || []).map(([r, c, t]) => ({ r, c, turn: t === 'ccw' ? 'ccw' : 'cw', spin: 0 })),
+        pulleyMap: global.ArrowSolver ? global.ArrowSolver.pulleyMap(def.pulleys) : new Map(),
         baseDock: def.dockSize,
         continues: 0,
         mode: null,
@@ -690,6 +749,7 @@
         activeBoxes,
         boxQueue: queue,
         boxLocks: locks, // parallel to boxQueue
+        cleared: 0, // holders cleared so far (chameleon thread flips on each)
         dock: new Array(n).fill(null), // color of a rope fully stored on the dock spool
         dockLen: new Array(n).fill(0),
         dockWind: new Array(n).fill(0),
@@ -771,20 +831,19 @@
       }
       const btnAt = new Map();
       for (const b of s.buttons || []) if (!b.popped) btnAt.set(b.r + ',' + b.c, b);
-      const head = arrow.cells[arrow.cells.length - 1];
-      const d = global.ArrowLevels.DIRS[arrow.dir];
-      let r = head[0] + d.dr;
-      let c = head[1] + d.dc;
-      let steps = 1;
-      while (r >= 0 && r < s.rows && c >= 0 && c < s.cols) {
-        const hit = cellToArrow.get(r + ',' + c);
+      // line of fire, turning at pulleys (shared tracer with the solver)
+      const ray = global.ArrowSolver.trace(s.rows, s.cols, arrow.cells[arrow.cells.length - 1], arrow.dir, s.pulleyMap);
+      const own = new Set(arrow.cells.map(([r, c]) => r + ',' + c));
+      for (let k = 0; k < ray.cells.length; k++) {
+        const key = ray.cells[k][0] + ',' + ray.cells[k][1];
+        const steps = k + 1;
+        const hit = cellToArrow.get(key);
         if (hit) return { arrow: hit, steps };
-        const btn = btnAt.get(r + ',' + c);
+        const btn = btnAt.get(key);
         if (btn) return { arrow: null, button: btn, steps };
-        r += d.dr;
-        c += d.dc;
-        steps++;
+        if (own.has(key)) return { arrow: arrow, steps }; // bent back into itself
       }
+      if (ray.loop) return { arrow: null, steps: ray.cells.length };
       return null;
     }
 
@@ -835,7 +894,7 @@
       const undo = [];
       const out = [];
       for (const a of arrows) {
-        const bi = this.findOpenBoxIndex(a.color);
+        const bi = this.findOpenBoxIndex(this.liveColor(a));
         if (bi !== -1) { s.activeBoxes[bi].pending++; undo.push(() => s.activeBoxes[bi].pending--); out.push('box'); continue; }
         const di = this.findOpenDockIndex();
         if (di !== -1) { s.dockIncoming[di] = '?'; undo.push(() => { s.dockIncoming[di] = null; }); out.push('dock'); continue; }
@@ -904,7 +963,8 @@
       s.hintArrowId = null;
 
       const layout = this.renderer.layout;
-      const targetBoxIdx = this.findOpenBoxIndex(arrow.color);
+      const live = this.liveColor(arrow);
+      const targetBoxIdx = this.findOpenBoxIndex(live);
       let targetDockIdx = -1;
       if (targetBoxIdx === -1) {
         targetDockIdx = this.findOpenDockIndex();
@@ -917,6 +977,12 @@
 
       arrow.removing = true;
       this.sound.play('tap');
+      // spin the pulleys this rope runs through
+      if (s.pulleys && s.pulleys.length) {
+        const ray = global.ArrowSolver.trace(s.rows, s.cols, arrow.cells[arrow.cells.length - 1], arrow.dir, s.pulleyMap);
+        const on = new Set(ray.cells.map(([r, c]) => r + ',' + c));
+        for (const p of s.pulleys) if (on.has(p.r + ',' + p.c)) p.spin = 1;
+      }
       this.popFreeButtons();
       this.revealFreeRopes();
 
@@ -930,7 +996,7 @@
         onArrive = () => this.onRopeArriveBox(box, targetBoxIdx, slotIdx);
       } else {
         const di = targetDockIdx;
-        s.dockIncoming[di] = arrow.color;
+        s.dockIncoming[di] = this.entryOf(arrow);
         spool = layout.dockSlots[di];
         onWind = (f) => { s.dockWind[di] = f; };
       }
@@ -940,7 +1006,7 @@
       const turnH = (spool.coilBottom - spool.coilTop) / global.ArrowRenderer.COIL_TURNS;
       const rope = {
         kind: 'launch',
-        color: arrow.color,
+        color: live,
         path: ft.path,
         ropeLen: ft.ropeLen,
         boardLen: ft.boardLen,
@@ -951,7 +1017,8 @@
       };
       if (targetDockIdx !== -1) {
         const di = targetDockIdx;
-        onArrive = () => this.onRopeArriveDock(di, arrow.color, rope.ropeLen);
+        const entry = this.entryOf(arrow);
+        onArrive = () => this.onRopeArriveDock(di, entry, rope.ropeLen);
       }
       rope.onArrive = onArrive;
       s.flyingRopes.push(rope);
@@ -1012,6 +1079,25 @@
       }
     }
 
+    // ---- chameleon thread: shows its true color on even clears (+ its phase), else `alt`
+    liveColor(a) {
+      if (!a.cham) return a.color;
+      return ((this.state.cleared | 0) + a.cham.p) % 2 === 0 ? a.color : a.cham.alt;
+    }
+    // dock entries: color id, 'rainbow' or a parked chameleon 'true~alt~p'
+    entryTrue(d) {
+      const k = d.indexOf('~');
+      return k < 0 ? d : d.slice(0, k);
+    }
+    entryShows(d) {
+      if (d.indexOf('~') < 0) return d;
+      const [t, alt, p] = d.split('~');
+      return ((this.state.cleared | 0) + (p | 0)) % 2 === 0 ? t : alt;
+    }
+    entryOf(a) {
+      return a.cham ? a.color + '~' + a.cham.alt + '~' + a.cham.p : this.liveColor(a);
+    }
+
     // free to go: not blocked, and a stitched partner isn't blocked either
     canLaunch(a) {
       if (a.removing || this.findBlocker(a)) return false;
@@ -1035,7 +1121,7 @@
           const bt = this.renderer.boardTrack(a, this.state);
           const mid = global.ArrowRenderer.pointAt(bt.path, bt.ropeLen * 0.5);
           if (this.fx) {
-            const c = global.ArrowColors.get(a.color);
+            const c = global.ArrowColors.get(this.liveColor(a));
             this.fx.burst('glint', mid.x, mid.y, 4, 60, '#FFFFFF', 0.6, 10, 0, 0);
             this.fx.burst('puff', mid.x, mid.y, 5, 50, c.light, 0.5, 8, 0, 0);
           }
@@ -1065,8 +1151,8 @@
       let ropes = 0;
       for (const a of s.arrows) if (!a.removing && a.color === color) ropes++;
       for (let i = 0; i < s.dock.length; i++) {
-        if (s.dock[i] === color) ropes++;
-        if (s.dockIncoming[i] === color) ropes++;
+        if (s.dock[i] && this.entryTrue(s.dock[i]) === color) ropes++;
+        if (s.dockIncoming[i] && this.entryTrue(s.dockIncoming[i]) === color) ropes++;
       }
       return spools - ropes;
     }
@@ -1103,6 +1189,8 @@
 
     replaceBox(boxIdx) {
       const s = this.state;
+      s.cleared = (s.cleared | 0) + 1; // chameleon thread flips
+      if (s.arrows.some((a) => a.cham && !a.removing) || s.dock.some((d) => d && d.indexOf('~') > 0)) s.chamFlip = 1;
       if (s.boxQueue.length > 0) {
         const lock = s.boxLocks.shift();
         // a locked holder arriving after the board is empty opens straight away (no soft-lock)
@@ -1111,6 +1199,8 @@
       } else {
         s.activeBoxes[boxIdx] = null;
       }
+      // other open holders take parked chameleons that just flipped to their color
+      for (let i = 0; i < s.activeBoxes.length; i++) if (i !== boxIdx) this.pullChameleons(i);
       this.checkWinOrLose();
     }
 
@@ -1124,7 +1214,7 @@
       this.sound.play('dock');
       const pin = this.renderer.layout.dockSlots[dockIdx];
       if (this.fx) {
-        const c = global.ArrowColors.get(colorId);
+        const c = global.ArrowColors.get(this.entryShows(colorId));
         this.fx.burst('default', pin.x, pin.yBase - pin.sh * 0.5, 6, 120, [c.fill, c.light], 0.45, 3, 300, 40);
       }
       const free = s.dock.filter((d, i) => d === null && !s.dockIncoming[i]).length;
@@ -1133,7 +1223,9 @@
         this.fx.text('Last pin!', pin.x < this.renderer.width / 2 ? this.renderer.width * 0.5 : this.renderer.width * 0.5, pin.yBase + pin.sw * 0.2, '#FFB703', '#7A3D00', 26, 1.2);
       }
 
-      const boxIdx = this.findOpenBoxIndex(colorId);
+      // a parked chameleon only goes while it shows its true color (its disguise has no holder)
+      const shows = this.entryShows(colorId);
+      const boxIdx = shows === this.entryTrue(colorId) ? this.findOpenBoxIndex(shows) : -1;
       if (boxIdx !== -1) {
         this.transferDockToBox(dockIdx, boxIdx);
       } else {
@@ -1151,12 +1243,25 @@
           this.transferDockToBox(i, boxIdx);
         }
       }
+      this.pullChameleons(boxIdx);
       // then rainbow thread parked on the dock, if this color is short
       for (let i = 0; i < s.dock.length; i++) {
         if (box.filled + box.pending >= 3) break;
         if (s.dock[i] === RAINBOW && this.colorNeed(box.color) > 0) {
           this.transferDockToBox(i, boxIdx);
         }
+      }
+    }
+
+    // parked chameleons currently showing this holder's (true) color
+    pullChameleons(boxIdx) {
+      const s = this.state;
+      const box = s.activeBoxes[boxIdx];
+      if (!box || box.lock > 0 || box.leaving) return;
+      for (let i = 0; i < s.dock.length; i++) {
+        if (box.filled + box.pending >= 3) break;
+        const d = s.dock[i];
+        if (d && d.indexOf('~') > 0 && this.entryTrue(d) === box.color && this.entryShows(d) === box.color) this.transferDockToBox(i, boxIdx);
       }
     }
 
@@ -1182,7 +1287,7 @@
       const turnH = (to.coilBottom - to.coilTop) / global.ArrowRenderer.COIL_TURNS;
       s.flyingRopes.push({
         kind: 'transfer',
-        color: colorId,
+        color: this.entryShows(colorId),
         path,
         ropeLen: s.dockLen[dockIdx] || layout.grid.cellSize * 2,
         boardLen: 0,
@@ -1542,10 +1647,10 @@
     }
 
     // Build a solver snapshot of the current board, or null while animations are pending
-    solverSnapshot() {
+    solverSnapshot(modelIn) {
       const s = this.state;
       const S = global.ArrowSolver;
-      const model = this.solverModel;
+      const model = modelIn || this.solverModel;
       if (!S || !model) return null;
       if (s.flyingRopes.length > 0) return null;
       if (s.activeBoxes.some((b) => b && (b.completeTimer >= 0 || b.leaving))) return null;
@@ -1561,6 +1666,7 @@
       st.boxes = s.activeBoxes.map((b) => (b ? { c: b.color, f: b.filled, lk: b.lock | 0 } : null));
       st.qi = model.queue.length - s.boxQueue.length;
       st.dock = s.dock.filter((c) => c);
+      st.cl = (s.cleared | 0) % 2;
       return { model, st, idx };
     }
 
@@ -1676,6 +1782,7 @@
         if (a.tug > 0) a.tug = Math.max(0, a.tug - dt * 3);
         if (a.revealAnim > 0) a.revealAnim = Math.max(0, a.revealAnim - dt * 2.5);
       }
+      if (s.chamFlip > 0) s.chamFlip = Math.max(0, s.chamFlip - dt * 2.5);
       if (s.reveal) s.reveal.t += dt;
       s.time = (s.time || 0) + dt;
       if (this.fx) this.fx.update(dt * 1000);
@@ -1684,6 +1791,9 @@
         if (s.toast.t <= 0) s.toast = null;
       }
       if (s.blockerFlash > 0) s.blockerFlash = Math.max(0, s.blockerFlash - dt * 2.4);
+      for (const p of s.pulleys || []) {
+        if (p.spin > 0) { p.spinAngle = (p.spinAngle || 0) + dt * 14 * p.spin; p.spin = Math.max(0, p.spin - dt * 1.2); }
+      }
       for (const b of s.buttons || []) {
         if (b.pop > 0) b.pop = Math.max(0, b.pop - dt * 2.6);
         if (b.shake > 0) b.shake = Math.max(0, b.shake - dt * 2.8);

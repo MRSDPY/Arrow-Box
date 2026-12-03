@@ -87,7 +87,7 @@ async function main() {
   await shot('01_home');
 
   // replays every level's solver solution through the real game; returns failures
-  const replayAll = `(async()=>{const g=arrowBoxGame,S=ArrowSolver;g.save.seen={hint:1,cut:1,spool:1,reveal:1,magnet:1};const bad=[];
+  const replayAll = `(async()=>{const g=arrowBoxGame,S=ArrowSolver;g.save.seen={hint:1,cut:1,spool:1,reveal:1,magnet:1,shuffle:1};const bad=[];
     const N=ArrowLevels.count();for(let n=1;n<=N;n++){await g.startLevel(n);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
       const s=g.state;const sol=S.solve(g.solverModel,null,{budget:200000});if(!sol.solved){bad.push(n+':nosolution');continue;}
       const busy=()=>s.flyingRopes.length||s.activeBoxes.some(b=>b&&(b.completeTimer>=0||b.leaving))||s.arrows.some(a=>a.bonk);
@@ -143,10 +143,15 @@ async function main() {
       g.onArrowTap(x);let k=0;while(busy()&&k++<400)g.update(0.05);}
     g.save.level=Math.max(g.save.level,51);g.save.coins=1000;g.save.skins={owned:['classic'],equip:'classic'};g.showScreen('home');
     const shown=getComputedStyle(document.getElementById('btnSkins')).display!=='none';g.skins.open();
-    g.skins.choose('silk',document.querySelector('[data-skin=silk]'));const r={pair:!!a,launched,shown,coins:g.save.coins,skin:ArrowRenderer.getSkin()};
-    g.skins.choose('classic',document.querySelector('[data-skin=classic]'));g.skins.close();return JSON.stringify(r);})()`));
+    g.skins.choose('thread:silk',document.querySelector('[data-skin="thread:silk"]'));const r={pair:!!a,launched,shown,coins:g.save.coins,skin:ArrowRenderer.getSkin()};
+    g.skins.choose('thread:classic',document.querySelector('[data-skin="thread:classic"]'));g.skins.close();return JSON.stringify(r);})()`));
   ok(pr.pair && pr.launched === 2, 'stitched pair on L51 leaves together (' + pr.launched + ' ropes)');
   ok(pr.shown && pr.coins === 700 && pr.skin === 'silk', 'thread skin shop: buy Silk for 300 and equip');
+  const sh = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame;await g.startLevel(72);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
+    const s=g.state;const before=s.arrows.map(a=>a.color).join();g.save.boosters.shuffle=1;g.onBoosterButton('shuffle');
+    const after=s.arrows.map(a=>a.color).join();const snap=g.solverSnapshot();const res=ArrowSolver.solve(snap.model,snap.st,{budget:200000});
+    const cham=s.arrows.filter(a=>a.cham).length;return JSON.stringify({changed:before!==after,left:g.save.boosters.shuffle,solvable:res.solved,cham});})()`));
+  ok(sh.changed && sh.left === 0 && sh.solvable && sh.cham === 1, 'shuffle re-deals L72 into a winnable layout (chameleons: ' + sh.cham + ')');
 
   console.log('3. fail + continue');
   await size(390, 844, true);

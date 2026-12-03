@@ -24,6 +24,10 @@
 //    matching ropes (then rainbows) from the dock like a newly arrived holder. Once the board is
 //    empty nothing can count a lock down, so every lock opens at once (no soft-lock), and a locked
 //    holder arriving later opens on arrival.
+//  - Pulleys (def.pulleys = [[r, c, 'cw'|'ccw'], ...]) sit on board cells. A line of fire that
+//    reaches a pulley turns a quarter turn (clockwise / counter-clockwise) and carries on; the
+//    pulley itself never blocks. trace() is the one ray tracer shared by solver, game, renderer and
+//    generator. A ray that loops forever, or comes back through its own rope, can never leave.
 //  - Stitched pairs (def.pairs = [[idA, idB], ...]): two ropes sewn together leave together.
 //    The pair can move when both are free (each ignores its partner as a blocker) and both find
 //    a spool (A is placed first, then B). It is one move: A then B, both tick the locks.
@@ -35,6 +39,37 @@
   'use strict';
 
   const DIRS = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] };
+  const TURN = { cw: { U: 'R', R: 'D', D: 'L', L: 'U' }, ccw: { U: 'L', L: 'D', D: 'R', R: 'U' } };
+
+  // pulley lookup: 'r,c' -> 'cw' | 'ccw'
+  function pulleyMap(list) {
+    const m = new Map();
+    for (const p of list || []) m.set(p[0] + ',' + p[1], p[2] === 'ccw' ? 'ccw' : 'cw');
+    return m;
+  }
+
+  // Line of fire from `head` going `dir`, turning at pulleys.
+  // Returns { cells: [[r,c], ...] (in order, head excluded), exitDir, loop }.
+  function trace(rows, cols, head, dir, pulleys) {
+    const cells = [];
+    const seen = new Set();
+    let [r, c] = head;
+    let d = dir;
+    for (;;) {
+      const [dr, dc] = DIRS[d];
+      r += dr;
+      c += dc;
+      if (r < 0 || r >= rows || c < 0 || c >= cols) return { cells, exitDir: d, loop: false };
+      cells.push([r, c]);
+      const turn = pulleys && pulleys.get(r + ',' + c);
+      if (turn) {
+        const key = r + ',' + c + d;
+        if (seen.has(key)) return { cells, exitDir: d, loop: true };
+        seen.add(key);
+        d = TURN[turn][d];
+      }
+    }
+  }
   const RAINBOW = 'rainbow';
 
   function buildModel(def) {
@@ -54,19 +89,16 @@
     });
     const buttonAt = new Map();
     (def.buttons || []).forEach(([br, bc], j) => buttonAt.set(br + ',' + bc, j));
+    const pulleys = pulleyMap(def.pulleys);
     const blockers = def.arrows.map((a, i) => {
       const set = new Set();
-      const head = a.cells[a.cells.length - 1];
-      const [dr, dc] = DIRS[a.dir];
-      let r = head[0] + dr;
-      let c = head[1] + dc;
-      while (r >= 0 && r < def.rows && c >= 0 && c < def.cols) {
+      const ray = trace(def.rows, def.cols, a.cells[a.cells.length - 1], a.dir, pulleys);
+      if (ray.loop) set.add(i); // circles forever between pulleys: can never leave
+      for (const [r, c] of ray.cells) {
         const o = owner.get(r + ',' + c);
-        if (o !== undefined && o !== i) set.add(o);
+        if (o !== undefined) set.add(o); // o === i: the bent ray runs back through its own rope
         const bj = buttonAt.get(r + ',' + c);
         if (bj !== undefined) for (const t of buttons[bj]) set.add(t); // may include i itself = stuck
-        r += dr;
-        c += dc;
       }
       return Array.from(set);
     });
@@ -80,9 +112,12 @@
       pair[j] = i;
     }
     for (let i = 0; i < n; i++) if (pair[i] >= 0) blockers[i] = blockers[i].filter((b) => b !== pair[i]);
+    const cham = def.arrows.map((a) => (a.cham ? { alt: a.cham.alt, p: a.cham.p | 0 } : null));
     return {
       n,
       pair,
+      cham,
+      hasCham: cham.some(Boolean),
       locks: def.boxQueue.map((_, q) => (def.boxLocks && def.boxLocks[q]) | 0),
       colors: def.arrows.map((a) => a.color),
       ids: def.arrows.map((a) => a.id),
@@ -101,7 +136,7 @@
       boxes.push({ c: model.queue[qi], f: 0, lk: model.locks[qi] });
       qi++;
     }
-    return { removed: new Uint8Array(model.n), boxes, qi, dock: [], left: model.n };
+    return { removed: new Uint8Array(model.n), boxes, qi, dock: [], left: model.n, cl: 0 };
   }
 
   function cloneState(st) {
@@ -110,7 +145,8 @@
       boxes: st.boxes.map((b) => (b ? { c: b.c, f: b.f, lk: b.lk | 0 } : null)),
       qi: st.qi,
       dock: st.dock.slice(),
-      left: st.left
+      left: st.left,
+      cl: st.cl | 0
     };
   }
 
@@ -135,8 +171,39 @@
     for (let q = st.qi; q < model.queue.length; q++) if (model.queue[q] === color) spools += 3;
     let ropes = 0;
     for (let i = 0; i < model.n; i++) if (!st.removed[i] && model.colors[i] === color) ropes++;
-    for (const d of st.dock) if (d === color) ropes++;
+    for (const d of st.dock) if (trueColor(d) === color) ropes++;
     return spools - ropes;
+  }
+
+  // dock entries: a color id, 'rainbow', or a parked chameleon 'true~alt~p'
+  function trueColor(d) {
+    const k = d.indexOf('~');
+    return k < 0 ? d : d.slice(0, k);
+  }
+  function chamShows(d, cl) {
+    const [t, alt, p] = d.split('~');
+    return (cl + (p | 0)) % 2 === 0 ? t : alt;
+  }
+  // the color a rope shows right now (chameleons flip on every holder clear)
+  function liveColor(model, st, i) {
+    const ch = model.cham && model.cham[i];
+    if (!ch) return model.colors[i];
+    return ((st.cl | 0) + ch.p) % 2 === 0 ? model.colors[i] : ch.alt;
+  }
+  // pull from the dock into holder `slot`: plain ropes of its color, then chameleons showing it,
+  // then rainbows it is short of (same order as the game)
+  function pullInto(model, st, slot) {
+    const nb = st.boxes[slot];
+    for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
+      if (st.dock[k] === nb.c) { st.dock.splice(k, 1); nb.f++; }
+    }
+    for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
+      const d = st.dock[k];
+      if (d.indexOf('~') > 0 && trueColor(d) === nb.c && chamShows(d, st.cl | 0) === nb.c) { st.dock.splice(k, 1); nb.f++; }
+    }
+    for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
+      if (st.dock[k] === RAINBOW && need(model, st, nb.c) > 0) { st.dock.splice(k, 1); nb.f++; }
+    }
   }
 
   function openBox(model, st, color) {
@@ -155,45 +222,36 @@
     else completeSlot(model, st, slot);
   }
 
-  // an open holder takes its own color from the dock, then rainbows it is short of
+  // an open holder takes its own color from the dock (then chameleons, then rainbows)
   function pullDock(model, st, slot) {
-    const nb = st.boxes[slot];
-    for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
-      if (st.dock[k] === nb.c) {
-        st.dock.splice(k, 1);
-        nb.f++;
-      }
-    }
-    for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
-      if (st.dock[k] === RAINBOW && need(model, st, nb.c) > 0) {
-        st.dock.splice(k, 1);
-        nb.f++;
-      }
-    }
-    if (nb.f >= 3) finish(model, st, slot);
+    pullInto(model, st, slot);
+    if (st.boxes[slot].f >= 3) finish(model, st, slot);
   }
 
   function completeSlot(model, st, slot) {
+    st.cl = (st.cl | 0) ^ 1; // a holder cleared: every chameleon flips
     if (st.qi < model.queue.length) {
       const lk = st.left === 0 ? 0 : model.locks[st.qi]; // board empty: nothing could open it
       const nb = { c: model.queue[st.qi++], f: 0, lk };
       st.boxes[slot] = nb;
-      if (lk > 0) return; // locked: waits for ropes to leave the board
-      for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
-        if (st.dock[k] === nb.c) {
-          st.dock.splice(k, 1);
-          nb.f++;
-        }
-      }
-      for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
-        if (st.dock[k] === RAINBOW && need(model, st, nb.c) > 0) {
-          st.dock.splice(k, 1);
-          nb.f++;
-        }
-      }
-      if (nb.f >= 3) completeSlot(model, st, slot);
+      if (!(lk > 0)) pullInto(model, st, slot); // locked: waits for ropes to leave the board
     } else {
       st.boxes[slot] = null;
+    }
+    // other open holders now take parked chameleons that flipped to their color
+    if (model.hasCham) {
+      for (let i = 0; i < st.boxes.length; i++) {
+        const b = st.boxes[i];
+        if (i === slot || !b || b.lk > 0 || b.f >= 3) continue;
+        for (let k = st.dock.length - 1; k >= 0 && b.f < 3; k--) {
+          const d = st.dock[k];
+          if (d.indexOf('~') > 0 && trueColor(d) === b.c && chamShows(d, st.cl) === b.c) { st.dock.splice(k, 1); b.f++; }
+        }
+      }
+    }
+    for (let i = 0; i < st.boxes.length; i++) {
+      const b = st.boxes[i];
+      if (b && b.f >= 3 && !(st._defer && st._defer.includes(i))) { finish(model, st, i); break; }
     }
   }
 
@@ -216,7 +274,7 @@
   }
 
   function applySingle(model, st, i, dockSize) {
-    const color = model.colors[i];
+    const color = liveColor(model, st, i);
     const bi = openBox(model, st, color);
     const cap = dockSize == null ? model.dockSize : dockSize;
     if (bi === -1 && st.dock.length >= cap) return null;
@@ -232,7 +290,8 @@
       if (b.f >= 3) finish(model, st, bi);
       res = 'box';
     } else {
-      st.dock.push(color);
+      const ch = model.cham && model.cham[i];
+      st.dock.push(ch ? model.colors[i] + '~' + ch.alt + '~' + ch.p : color);
       res = 'dock';
     }
     if (locked) {
@@ -256,7 +315,7 @@
     for (let i = 0; i < st.removed.length; i++) k += st.removed[i] ? '1' : '0';
     k += '|' + st.qi + '|';
     for (const b of st.boxes) k += b ? b.c + b.f + (b.lk ? 'L' + b.lk : '') + ',' : '-,';
-    k += '|' + st.dock.slice().sort().join(',');
+    k += '|' + st.dock.slice().sort().join(',') + '|' + (st.cl | 0);
     return k;
   }
 
@@ -265,7 +324,7 @@
   function safeMoves(model, st) {
     const out = [];
     for (let i = 0; i < model.n; i++) {
-      if (!isFree(model, st, i) || openBox(model, st, model.colors[i]) === -1) continue;
+      if (!isFree(model, st, i) || openBox(model, st, liveColor(model, st, i)) === -1) continue;
       const j = model.pair ? model.pair[i] : -1;
       if (j >= 0 && !st.removed[j]) {
         // a pair is only "safe" when both ropes land straight in holders
@@ -394,8 +453,14 @@
 
   return {
     DIRS,
+    TURN,
+    pulleyMap,
+    trace,
     RAINBOW,
     need,
+    liveColor,
+    trueColor,
+    chamShows,
     buildModel,
     initialState,
     cloneState,

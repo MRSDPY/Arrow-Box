@@ -19,8 +19,67 @@
 
   const BLOCKER_COLOR = { fill: '#FF5A6E', dark: '#B81E37', light: '#FFA3AF' };
   const HIDDEN_COLOR = { fill: '#AEB8C6', dark: '#6F7B8E', light: '#DCE2EA' };
+  // chameleon thread: color it shows now / a parked dock entry 'true~alt~p'
+  function chamLive(arrow, state) {
+    if (!arrow.cham) return arrow.color;
+    return ((state.cleared | 0) + arrow.cham.p) % 2 === 0 ? arrow.color : arrow.cham.alt;
+  }
+  function entryShows(d, state) {
+    if (!d || d.indexOf('~') < 0) return d;
+    const [t, alt, p] = d.split('~');
+    return ((state.cleared | 0) + (p | 0)) % 2 === 0 ? t : alt;
+  }
+
   // thread skin (cosmetic rope surface): classic | silk | candy | wool | glitter
   let currentSkin = 'classic';
+  // holder skin (cosmetic box finish): classic | wood | velvet | gingham | gold
+  let currentHolderSkin = 'classic';
+
+  // finish drawn over a holder's back wall + front lip; colors stay the holder's own
+  function drawHolderSkin(ctx, skin, x, w, backY, backH, lipY, lipH, c) {
+    if (!skin || skin === 'classic') return;
+    ctx.save();
+    if (skin === 'wood') {
+      roundRectPath(ctx, x, lipY, w, lipH, 13); ctx.clip();
+      ctx.strokeStyle = 'rgba(70,40,10,0.28)'; ctx.lineWidth = Math.max(1, lipH * 0.06);
+      for (let k = 1; k < 4; k++) {
+        const yy = lipY + lipH * (k / 4);
+        ctx.beginPath(); ctx.moveTo(x, yy);
+        for (let xx = x; xx <= x + w; xx += 6) ctx.lineTo(xx, yy + Math.sin(xx * 0.09 + k) * lipH * 0.05);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(70,40,10,0.35)';
+      for (const fx of [0.12, 0.88]) { ctx.beginPath(); ctx.arc(x + w * fx, lipY + lipH * 0.5, Math.max(1.6, lipH * 0.08), 0, Math.PI * 2); ctx.fill(); }
+    } else if (skin === 'velvet') {
+      roundRectPath(ctx, x + 5, backY + 4, w - 10, backH, 11); ctx.clip();
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.2;
+      const st = Math.max(10, w * 0.14);
+      for (let k = -backH; k < w + backH; k += st) {
+        ctx.beginPath(); ctx.moveTo(x + k, backY); ctx.lineTo(x + k + backH, backY + backH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + k + backH, backY); ctx.lineTo(x + k, backY + backH); ctx.stroke();
+      }
+      ctx.restore(); ctx.save();
+      roundRectPath(ctx, x + 2, lipY + 1, w - 4, lipH - 2, 12);
+      ctx.strokeStyle = '#F4C430'; ctx.lineWidth = Math.max(1.5, lipH * 0.08); ctx.stroke();
+    } else if (skin === 'gingham') {
+      roundRectPath(ctx, x, lipY, w, lipH, 13); ctx.clip();
+      const sq = Math.max(5, lipH * 0.28);
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      for (let yy = lipY; yy < lipY + lipH; yy += sq) for (let xx = x; xx < x + w; xx += sq) {
+        if ((Math.round((xx - x) / sq) + Math.round((yy - lipY) / sq)) % 2 === 0) ctx.fillRect(xx, yy, sq, sq);
+      }
+    } else if (skin === 'gold') {
+      roundRectPath(ctx, x + 1.5, lipY + 1.5, w - 3, lipH - 3, 12);
+      ctx.strokeStyle = '#FFD54A'; ctx.lineWidth = Math.max(2, lipH * 0.1); ctx.stroke();
+      roundRectPath(ctx, x + 2, backY + 1, w - 4, backH + lipH * 0.3, 13);
+      ctx.strokeStyle = 'rgba(255,213,74,0.8)'; ctx.lineWidth = Math.max(1.5, lipH * 0.07); ctx.stroke();
+      ctx.fillStyle = '#FFE58A';
+      for (const fx of [0.08, 0.92]) for (const fy of [0.28, 0.72]) {
+        ctx.beginPath(); ctx.arc(x + w * fx, lipY + lipH * fy, Math.max(1.4, lipH * 0.07), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
 
   const COIL_TURNS = 5;
 
@@ -675,15 +734,14 @@
       const cached = this.pathCache.get(arrow.id);
       if (cached) return cached;
       const g = this.layout.grid;
-      const d = DIRS[arrow.dir];
       const raw = arrow.cells.map(([r, c]) => this.cellCenter(r, c));
       const head = arrow.cells[arrow.cells.length - 1];
-      let r = head[0], c = head[1];
-      while (r + d.dr >= 0 && r + d.dr < state.rows && c + d.dc >= 0 && c + d.dc < state.cols) {
-        r += d.dr;
-        c += d.dc;
-      }
-      const edge = this.cellCenter(r, c);
+      // follow the line of fire through any pulleys; only the turning points matter for the path
+      const ray = global.ArrowSolver.trace(state.rows, state.cols, head, arrow.dir, state.pulleyMap);
+      const d = DIRS[ray.exitDir];
+      for (const [pr, pc] of ray.cells) if (state.pulleyMap && state.pulleyMap.has(pr + ',' + pc)) raw.push(this.cellCenter(pr, pc));
+      const last = ray.cells.length ? ray.cells[ray.cells.length - 1] : head;
+      const edge = this.cellCenter(last[0], last[1]);
       const exit = { x: edge.x + d.dc * g.cellSize * 1.1, y: edge.y + d.dr * g.cellSize * 1.1 };
       raw.push(exit);
       const path = buildPath(raw, g.cellSize * 0.42);
@@ -865,6 +923,7 @@
         roundRectPath(ctx, x + 7, lipY + 2.5, w - 14, Math.max(2.5, lipH * 0.18), 3);
         ctx.fillStyle = 'rgba(255,255,255,0.5)';
         ctx.fill();
+        drawHolderSkin(ctx, currentHolderSkin, x, w, backY, backH, lipY, lipH, c);
         // progress slots on the lip
         for (let s = 0; s < 3; s++) {
           const px = rect.slots[s].x;
@@ -1016,7 +1075,7 @@
       ctx.restore();
 
       for (let i = 0; i < slots.length; i++) {
-        const colorId = state.dock[i] || state.dockIncoming[i] || state.dockOutgoing[i];
+        const colorId = entryShows(state.dock[i] || state.dockIncoming[i] || state.dockOutgoing[i], state);
         const pop = state.dockPop[i] || 0;
         drawPin(ctx, slots[i], colorId, state.dockWind[i], {
           spin: state.dockWind[i],
@@ -1203,6 +1262,7 @@
       }
 
       this.drawButtons(ctx, state, now);
+      this.drawPulleys(ctx, state, now);
 
       const w = this.layout.ropeWidth;
       for (const arrow of state.arrows) {
@@ -1212,7 +1272,7 @@
 
         const isHint = state.hintArrowId === arrow.id;
         const isBlocker = state.blockerArrowId === arrow.id && state.blockerFlash > 0;
-        let color = arrow.hidden ? HIDDEN_COLOR : global.ArrowColors.get(arrow.color);
+        let color = arrow.hidden ? HIDDEN_COLOR : global.ArrowColors.get(chamLive(arrow, state));
         let sx = 0, sy = 0;
         if (isBlocker) {
           color = BLOCKER_COLOR;
@@ -1246,6 +1306,19 @@
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('?', mid.x, mid.y + 1);
+        }
+        if (arrow.cham && !arrow.hidden) {
+          // two-tone badge: big half = color it shows now, small half = the one it flips to next
+          const mid = pointAt(bt.path, bt.ropeLen * 0.5 + off);
+          const now2 = chamLive(arrow, state);
+          const next = now2 === arrow.color ? arrow.cham.alt : arrow.color;
+          const R = w * 0.82 * (1 + 0.35 * Math.sin((state.chamFlip || 0) * Math.PI));
+          ctx.beginPath(); ctx.arc(mid.x, mid.y, R + 2, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+          ctx.beginPath(); ctx.moveTo(mid.x, mid.y); ctx.arc(mid.x, mid.y, R, -Math.PI * 0.5, Math.PI * 0.9); ctx.closePath();
+          ctx.fillStyle = global.ArrowColors.get(now2).fill; ctx.fill();
+          ctx.beginPath(); ctx.moveTo(mid.x, mid.y); ctx.arc(mid.x, mid.y, R, Math.PI * 0.9, Math.PI * 1.5); ctx.closePath();
+          ctx.fillStyle = global.ArrowColors.get(next).fill; ctx.fill();
+          ctx.beginPath(); ctx.arc(mid.x, mid.y, R, 0, Math.PI * 2); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(40,40,70,0.35)'; ctx.stroke();
         }
         ctx.restore();
       }
@@ -1339,6 +1412,54 @@
       ctx.fillStyle = '#7A4E00';
       ctx.fillText(String(box.lock), 0, 7);
       ctx.restore();
+    }
+
+    // Pulleys: brass wheels; the curved arrow shows which way they turn a rope's path
+    drawPulleys(ctx, state, now) {
+      if (!state.pulleys || !state.pulleys.length || state.reveal) return;
+      const cs = this.layout.grid.cellSize;
+      for (const p of state.pulleys) {
+        const pt = this.cellCenter(p.r, p.c);
+        const R = cs * 0.4;
+        const sgn = p.turn === 'ccw' ? -1 : 1;
+        const rot = (p.spinAngle || 0) * sgn;
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        // shadow + rim
+        ctx.beginPath(); ctx.arc(0, R * 0.12, R, 0, Math.PI * 2); ctx.fillStyle = 'rgba(25,45,80,0.25)'; ctx.fill();
+        const g = ctx.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R);
+        g.addColorStop(0, '#FFE9A8'); g.addColorStop(0.65, '#E0A93A'); g.addColorStop(1, '#A8721C');
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+        ctx.lineWidth = Math.max(1, R * 0.1); ctx.strokeStyle = '#7A4E12'; ctx.stroke();
+        // groove
+        ctx.beginPath(); ctx.arc(0, 0, R * 0.74, 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(1.5, R * 0.16); ctx.strokeStyle = 'rgba(122,78,18,0.55)'; ctx.stroke();
+        // spokes (spin with ropes passing through)
+        ctx.save();
+        ctx.rotate(rot);
+        ctx.strokeStyle = 'rgba(122,78,18,0.7)'; ctx.lineWidth = Math.max(1, R * 0.09);
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI / 2;
+          ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * 0.2, Math.sin(a) * R * 0.2); ctx.lineTo(Math.cos(a) * R * 0.6, Math.sin(a) * R * 0.6); ctx.stroke();
+        }
+        ctx.restore();
+        // turning arrow (3/4 circle) in white
+        const ar = R * 0.46;
+        const a0 = -Math.PI * 0.75, a1 = a0 + sgn * Math.PI * 1.25;
+        ctx.beginPath(); ctx.arc(0, 0, ar, a0, a1, sgn < 0);
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(2, R * 0.17); ctx.lineCap = 'round'; ctx.stroke();
+        const hx = Math.cos(a1) * ar, hy = Math.sin(a1) * ar;
+        const tx = -Math.sin(a1) * sgn, ty = Math.cos(a1) * sgn; // tangent in travel direction
+        const hs = R * 0.3;
+        ctx.beginPath();
+        ctx.moveTo(hx + tx * hs, hy + ty * hs);
+        ctx.lineTo(hx - ty * hs * 0.8, hy + tx * hs * 0.8);
+        ctx.lineTo(hx + ty * hs * 0.8, hy - tx * hs * 0.8);
+        ctx.closePath(); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+        // hub
+        ctx.beginPath(); ctx.arc(0, 0, R * 0.14, 0, Math.PI * 2); ctx.fillStyle = '#7A4E12'; ctx.fill();
+        ctx.restore();
+      }
     }
 
     // Buttons: cream sewing buttons stitched to the board; they block ropes and pop off when free
@@ -1530,6 +1651,27 @@
   ArrowRenderer.spoolEntry = spoolEntry;
   ArrowRenderer.pointAt = pointAt;
   ArrowRenderer.setSkin = (k) => { currentSkin = k || 'classic'; };
+  ArrowRenderer.setHolderSkin = (k) => { currentHolderSkin = k || 'classic'; };
+  ArrowRenderer.getHolderSkin = () => currentHolderSkin;
+  // preview: a small holder box in `colorId` with the given finish (skin shop cards)
+  ArrowRenderer.drawHolderSample = function (canvas, skin, colorId) {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const c = global.ArrowColors.get(colorId || 'blue');
+    const w = W * 0.62, h = H * 0.82, x = (W - w) / 2, y = H * 0.08;
+    const backY = y + h * 0.16, backH = h * 0.66, lipY = y + h * 0.77, lipH = h * 0.27;
+    roundRectPath(ctx, x + 1, backY, w - 2, backH + lipH * 0.5, 12); ctx.fillStyle = c.dark; ctx.fill();
+    roundRectPath(ctx, x + 5, backY + 4, w - 10, backH, 10); ctx.fillStyle = shade(c.dark, -0.25); ctx.fill();
+    ctx.fillStyle = '#E8B878';
+    for (let k = 0; k < 3; k++) { const sx = x + w * (0.22 + k * 0.28); roundRectPath(ctx, sx - w * 0.07, backY + backH * 0.15, w * 0.14, backH * 0.75, 4); ctx.fill(); }
+    roundRectPath(ctx, x, lipY + 3, w, lipH, 12); ctx.fillStyle = shade(c.dark, -0.25); ctx.fill();
+    roundRectPath(ctx, x, lipY, w, lipH, 12);
+    const lg = ctx.createLinearGradient(0, lipY, 0, lipY + lipH);
+    lg.addColorStop(0, c.light); lg.addColorStop(0.5, c.fill); lg.addColorStop(1, c.dark);
+    ctx.fillStyle = lg; ctx.fill();
+    drawHolderSkin(ctx, skin, x, w, backY, backH, lipY, lipH, c);
+  };
   ArrowRenderer.getSkin = () => currentSkin;
   // preview: a short S-curve rope in `colorId` drawn with `skin` (skin shop cards)
   ArrowRenderer.drawRopeSample = function (canvas, skin, colorId) {

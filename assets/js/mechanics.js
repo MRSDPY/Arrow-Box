@@ -315,5 +315,69 @@
     }
   });
 
+  register('pulleys', {
+    title: 'Pulleys',
+    text: 'A pulley turns a rope’s path a <b>quarter turn</b> — its arrow shows which way. Follow the bend to see what blocks it!',
+    detect: (def) => !!(def.pulleys && def.pulleys.length),
+    demo(ctx, w, h, t) {
+      // loop (3.6 s): rope slides right, wraps round the pulley and leaves upwards
+      const p = t % 3.6;
+      const col = C('orange');
+      const px = w * 0.66, py = h * 0.66;
+      // pulley
+      const spin = ease((p - 0.6) / 1.6) * 6;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fillStyle = '#E0A93A'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#7A4E12'; ctx.stroke();
+      ctx.rotate(-spin);
+      ctx.strokeStyle = 'rgba(122,78,18,0.7)'; ctx.lineWidth = 2;
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 4, Math.sin(a) * 4); ctx.lineTo(Math.cos(a) * 11, Math.sin(a) * 11); ctx.stroke(); }
+      ctx.restore();
+      label(ctx, px, py, '↺', 18, '#FFFFFF');
+      // rope as a polyline: start left, run to the pulley, turn up
+      const len = 90;
+      const total = (px - w * 0.12) + py + 30;
+      const go = ease((p - 0.5) / 1.8) * total;
+      const at = (d) => (d <= px - w * 0.12 ? [w * 0.12 + d, py] : [px, py - (d - (px - w * 0.12))]);
+      const fade = p > 3.1 ? 1 - ease((p - 3.1) / 0.3) : 1;
+      ctx.save();
+      ctx.globalAlpha = p > 3.4 ? ease((p - 3.4) / 0.2) : fade;
+      const d0 = p > 3.4 ? 0 : go;
+      for (const [cc, wd] of [[col.dark, 17], [col.fill, 13]]) {
+        ctx.beginPath();
+        for (let d = d0; d <= d0 + len; d += 3) { const q = at(d); d === d0 ? ctx.moveTo(q[0], q[1]) : ctx.lineTo(q[0], q[1]); }
+        ctx.strokeStyle = cc; ctx.lineWidth = wd; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+      }
+      ctx.restore();
+    }
+  });
+
+  register('chameleon', {
+    title: 'Chameleon Thread',
+    text: 'Its color flips every time a holder is cleared — the badge shows what comes next. Send it while it <b>matches a holder</b>; in disguise it just waits on the dock.',
+    detect: (def) => def.arrows.some((a) => !!a.cham),
+    demo(ctx, w, h, t) {
+      // loop (4 s): holder clears -> rope flips mint -> pink -> it flies into the pink holder
+      const p = t % 4;
+      const pink = C('pink'), mint = C('mint');
+      const flipped = p > 1.2;
+      const cur = flipped ? pink : mint, nxt = flipped ? mint : pink;
+      holder(ctx, w * 0.76, h * 0.5, pink, p > 3.1 ? 1 : 0, p > 3.1 ? (p - 3.1) / 0.35 : 0);
+      const go = ease((p - 2.0) / 1.0);
+      const x = w * 0.26 + go * (w * 0.76 - 30 - w * 0.26);
+      if (p < 3.1) {
+        rope(ctx, x, h * 0.5, w * 0.26 * (1 - go * 0.6), 14 - go * 5, cur, 1);
+        const R = 9 * (1 + 0.4 * Math.sin(Math.max(0, Math.min(1, (p - 1.2) / 0.3)) * Math.PI));
+        ctx.save();
+        ctx.beginPath(); ctx.arc(x, h * 0.5, R + 2, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x, h * 0.5); ctx.arc(x, h * 0.5, R, -Math.PI * 0.5, Math.PI * 0.9); ctx.closePath(); ctx.fillStyle = cur.fill; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x, h * 0.5); ctx.arc(x, h * 0.5, R, Math.PI * 0.9, Math.PI * 1.5); ctx.closePath(); ctx.fillStyle = nxt.fill; ctx.fill();
+        ctx.restore();
+      }
+      if (p > 0.9 && p < 1.5) label(ctx, w * 0.26, h * 0.18, 'holder cleared!', 12, '#5B7190');
+    }
+  });
+
   global.GameMechanics = { register, newIn, get: (k) => byKey[k], list: () => list.slice(), rope, label, ease, color: C };
 })(window);

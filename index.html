@@ -130,7 +130,7 @@
     }
     .booster:active { transform: scale(0.86); }
     .b-ring {
-      position: relative; width: 58px; height: 58px; border-radius: 50%;
+      position: relative; width: min(58px, 13.5vw); height: min(58px, 13.5vw); border-radius: 50%;
       display: flex; align-items: center; justify-content: center; color: #FFFFFF;
       background: var(--bg, #FFC531);
       box-shadow: 0 5px 0 var(--edge, #C98F00), 0 8px 12px rgba(0,0,0,0.18), inset 0 3px 0 rgba(255,255,255,0.45), inset 0 -4px 0 rgba(0,0,0,0.08);
@@ -142,6 +142,7 @@
     .booster[data-booster="spool"] { --bg: linear-gradient(180deg, #7CC8FF, #2E8BFF); --edge: #1663C7; }
     .booster[data-booster="reveal"] { --bg: linear-gradient(180deg, #C9A2FF, #8B5CF6); --edge: #5B33B5; }
     .booster[data-booster="magnet"] { --bg: linear-gradient(180deg, #6EE7D8, #14B8A6); --edge: #0B7C72; }
+    .booster[data-booster="shuffle"] { --bg: linear-gradient(180deg, #FFB25B, #F27A1A); --edge: #B5520A; }
     .b-label { font-size: 12px; font-weight: 700; letter-spacing: 0.3px; }
     .b-badge {
       position: absolute; top: -4px; right: 0; min-width: 24px; height: 24px; padding: 0 7px;
@@ -341,7 +342,9 @@
 
     /* thread skins */
     .skins-btn { color: #2E8BFF; }
-    .skins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .skins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-height: min(62vh, 560px); overflow-y: auto; padding: 2px 4px 4px; }
+    .skin-section { grid-column: 1 / -1; text-align: left; font-size: 13px; font-weight: 700; letter-spacing: 1.5px; color: var(--ink-soft); margin-top: 4px; }
+    .skin-card.locked { opacity: 0.55; }
     .skin-card { border-radius: 16px; padding: 6px 6px 10px; background: linear-gradient(180deg, #F2F7FF, #DDE9FA); box-shadow: 0 3px 0 #B9CDEA; }
     .skin-card.on { background: linear-gradient(180deg, #E2F9EE, #BDF0D7); box-shadow: 0 3px 0 #1DC07B, 0 0 0 3px #FFFFFF; }
     .skin-card canvas { width: 100%; height: auto; display: block; }
@@ -638,6 +641,7 @@
       <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12"/></symbol>
       <symbol id="i-spool" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="3.5" rx="1.5"/><rect x="5" y="18" width="14" height="3.5" rx="1.5"/><path d="M7.5 6v12M16.5 6v12M7.5 9l9 2M7.5 12.5l9 2M7.5 16l9-1"/></symbol>
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+      <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.5c3 0 4.5 10 8 10H20"/><path d="M3 17h3.5c1.4 0 2.4-2 3.3-4.3M14 10.4c.9-1.9 1.8-3.4 3-3.4H20"/><path d="M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5"/></symbol>
       <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 3h4v8a2 2 0 0 0 4 0V3h4"/><path d="M6 7h4M14 7h4"/></symbol>
       <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></symbol>
@@ -735,6 +739,7 @@
         <button class="booster" data-booster="spool"><span class="b-ring"><svg class="ico main"><use href="#i-spool"/></svg><svg class="ico b-lock"><use href="#i-lock"/></svg></span><span class="b-label">+1 Pin</span><span class="b-badge"></span></button>
         <button class="booster" data-booster="reveal"><span class="b-ring"><svg class="ico main"><use href="#i-eye"/></svg><svg class="ico b-lock"><use href="#i-lock"/></svg></span><span class="b-label">Reveal</span><span class="b-badge"></span></button>
         <button class="booster" data-booster="magnet"><span class="b-ring"><svg class="ico main"><use href="#i-magnet"/></svg><svg class="ico b-lock"><use href="#i-lock"/></svg></span><span class="b-label">Magnet</span><span class="b-badge"></span></button>
+        <button class="booster" data-booster="shuffle"><span class="b-ring"><svg class="ico main"><use href="#i-shuffle"/></svg><svg class="ico b-lock"><use href="#i-lock"/></svg></span><span class="b-label">Shuffle</span><span class="b-badge"></span></button>
       </footer>
     </section>
 
@@ -803,9 +808,9 @@
     <!-- Thread Skins Modal (assets/js/threadSkins.js) -->
     <div id="modalSkins" class="overlay">
       <div class="modal-card skins-card">
-        <div class="ribbon blue shine">THREAD SKINS<i class="ribbon-sheen"></i></div>
+        <div class="ribbon blue shine">SKIN SHOP<i class="ribbon-sheen"></i></div>
         <button id="btnSkinsClose" class="modal-close press" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>
-        <p class="daily-sub">New looks for your ropes — colors stay the same.</p>
+        <p class="daily-sub">New looks for ropes and holders — colors stay the same.</p>
         <div id="skinsGrid" class="skins-grid"></div>
       </div>
     </div>
