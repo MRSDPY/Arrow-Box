@@ -144,6 +144,16 @@ Safe to ignore; delete when convenient (confirm with the owner first):
   the locks of the holders showing at that moment (`tickLocks()`, after the rope's own target is
   chosen); at 0 it opens and pulls its color (then rainbows) from the dock. A locked holder arriving
   from the queue does not pull from the dock. Solver mirrors this in `applyMove` (`b.lk`, `pullDock`).
+  **No soft-lock:** when the last rope leaves the board, every lock opens at once, and a locked
+  holder that arrives after the board is empty opens on arrival (bug found by the owner on L50: all
+  ropes parked on the dock, lock 1 left, nothing could count it down).
+- **Stitched pairs** (`pairs: [[idA, idB], ...]`, World 6+): two touching ropes sewn together (thread +
+  cross-stitch drawn between their nearest cells). Tapping either launches both (tapped one first).
+  Both must be free — partners never block each other — and both need a spool (`placeTargets()`
+  reserves spools to check, then releases); otherwise the blocked one bumps / "No room" toast.
+  Scissors and Magnet take the partner along. Solver: `pair[]`, `isFree` requires the partner free,
+  `applyMove` places A then B atomically; holder completions during the pair are deferred (`_defer`)
+  because the game replaces holders only after an animation — keep this in sync if rules change.
 - **Magnet booster** (unlock L41, 90 coins, 2 free): fills the first open holder that can be helped —
   its color from the dock first, then board ropes (free ones first, then blocked/mystery, launched
   like Scissors). Shows "Wait a moment…" while ropes are flying.
@@ -167,7 +177,8 @@ Safe to ignore; delete when convenient (confirm with the owner first):
   never hidden) and `scale: f` (nearest-neighbour upscale of the shape + accents for bigger boards,
   capped at `MAX_BOARD = 12` cells per side so small phones keep ≥15px cells), `buttons: n`
   (n button cells, edge cells preferred), `locks: n` + `lockN: [lo, hi]` (+ optional `lockAt: [queue
-indices]`; random queue entries except the first, intro L41 pins it to the 2nd visible holder). A board is kept only if ≥1 button truly "matters" (removing
+indices]`; random queue entries except the first, intro L41 pins it to the 2nd visible holder),
+`pairs: n` (n pairs of touching non-rainbow ropes). A board is kept only if ≥1 button truly "matters" (removing
   it would free some rope earlier); more mattering buttons score higher. In practice most World 4
   levels have 1 mattering button (L40 has 2): inside the picture the ropes beside a button usually
   block the same line already, so extra buttons mostly act as obstacles that pay a coin.
@@ -197,7 +208,13 @@ tutorial level. `ArrowLevels.getLevel()` now deep-copies level defs, so new per-
 through without touching `arrowLevels.js`. Registered so far: `hidden` (Mystery Thread, L11),
 `rainbow` (Rainbow Thread, L13), `long` (Long Threads, L21 — detected when ≥35% of ropes have ≥4 cells,
 since short-rope boards occasionally contain one 4-cell rope), `buttons` (Stuck Buttons, L31),
-`locks` (Locked Holders, L41).
+`locks` (Locked Holders, L41), `pairs` (Stitched Pairs, L51).
+
+### Thread skins (`assets/js/threadSkins.js`)
+Unlocks at level 51: spool button in the home top bar (dot until first opened) → `#modalSkins`.
+Classic (free), Silk 300, Candy 400, Wool 500, Glitter 800 coins. Skins change only the rope surface
+pattern in `drawRope` (module var `currentSkin`, `ArrowRenderer.setSkin/getSkin/drawRopeSample`),
+never colors. `save.skins = {owned, equip}`.
 
 ### Daily reward (`assets/js/dailyReward.js`)
 Unlocks at level 31. Gift button (top bar, red dot when ready) + `#modalDaily` 7-tile calendar:
@@ -213,15 +230,15 @@ on the home screen when claimable. `save.daily = {day, last}`. Debug menu: "Dail
 | 3 Quilt Meadow | 21–30 | long bendy ropes + bigger boards ✅ | star chest every 30★ |
 | 4 Yarn Mountain | 31–40 | Buttons ✅ (10 new pictures: Mitten…Yarn Ball) | daily reward ✅ |
 | 5 Lace Lagoon | 41–50 | Locked holders ✅ (open after N ropes; 10 sea pictures Shell…Chest) | Magnet booster ✅ |
-| 6 Velvet Castle | 51–60 | Stitched pairs (leave together, both must be free) | thread skins |
+| 6 Velvet Castle | 51–60 | Stitched pairs ✅ (10 castle pictures Shield…Dragon) | thread skins ✅ |
 | 7 Ribbon Railway | 61–70 | Pulleys (turn the ray 90°) | holder skins |
 | 8 Silk Garden | 71–80 | Chameleon thread (changes color when a holder clears) — breaks the solver's "safe move" shortcut, needs extra solver work | Shuffle booster |
 | 9 Tapestry Sky | 81–90 | holders with 2 or 4 spools, tighter docks | album bonus page |
 | 10 Golden Loom | 91–100 | remix + giant boss pictures | phase-1 finale |
 Per mechanic: rule in `arrowSolver.js` (+ casual sim) → renderer → game logic → `GameMechanics.register`
 → generator option → 10 levels → owner playtest. ~70 more shapes are needed (add a shape import/draw tool).
-- The map shows all 100 nodes now; levels past the authored count (50) still loop (`loopAfterX`),
-  so level 51+ replays old boards until worlds 6+ are authored.
+- The map shows all 100 nodes now; levels past the authored count (60) still loop (`loopAfterX`),
+  so level 61+ replays old boards until worlds 7+ are authored.
 - World 4 pictures are drawn at full size in `SHAPES` (no `scale`). Preview new shapes as finished
   pictures before generating (see how `tools/e2e-out/shapes.html` was built from `G.parseShape` +
   `ArrowRenderer.drawPicture`); white details need a tint (`#E4EEF9`) to show on the cream board.
@@ -256,7 +273,7 @@ polylines (`buildPath`, `pointAt`, `traceSub`); `boardTrack()` = arrow cells + r
 ## 7. Meta systems
 
 **Save** (`localStorage['arrow_box_puzzle_save_v1']`):
-`{ level, sfx, music, coins, boosters:{hint,cut,spool,reveal,magnet}, seen:{booster:true, m_<mechanic>:true}, stars:{levelNum:1..3}, daily:{day,last} }`
+`{ level, sfx, music, coins, boosters:{hint,cut,spool,reveal,magnet}, seen:{booster:true, m_<mechanic>:true}, stars:{levelNum:1..3}, daily:{day,last}, skins:{owned,equip} }`
 - `level` = highest unlocked; replays never lower it.
 
 **Economy** (constants at the top of `arrowGame.js`): start 100 coins;

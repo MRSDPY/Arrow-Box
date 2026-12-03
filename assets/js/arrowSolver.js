@@ -21,7 +21,12 @@
 //  - Locked holders (def.boxLocks[q] = N for queue entry q): the holder takes no ropes until N
 //    more ropes have left the board after it appeared. Each launch ticks the locks of the holders
 //    that were already showing (the rope's own target is chosen first); a holder that opens pulls
-//    matching ropes (then rainbows) from the dock like a newly arrived holder.
+//    matching ropes (then rainbows) from the dock like a newly arrived holder. Once the board is
+//    empty nothing can count a lock down, so every lock opens at once (no soft-lock), and a locked
+//    holder arriving later opens on arrival.
+//  - Stitched pairs (def.pairs = [[idA, idB], ...]): two ropes sewn together leave together.
+//    The pair can move when both are free (each ignores its partner as a blocker) and both find
+//    a spool (A is placed first, then B). It is one move: A then B, both tick the locks.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -65,8 +70,19 @@
       }
       return Array.from(set);
     });
+    // stitched pairs: partner index per arrow (-1 = single); partners never block each other
+    const pair = new Array(n).fill(-1);
+    const idx = new Map(def.arrows.map((a, i) => [a.id, i]));
+    for (const [pa, pb] of def.pairs || []) {
+      const i = idx.get(pa), j = idx.get(pb);
+      if (i === undefined || j === undefined) continue;
+      pair[i] = j;
+      pair[j] = i;
+    }
+    for (let i = 0; i < n; i++) if (pair[i] >= 0) blockers[i] = blockers[i].filter((b) => b !== pair[i]);
     return {
       n,
+      pair,
       locks: def.boxQueue.map((_, q) => (def.boxLocks && def.boxLocks[q]) | 0),
       colors: def.arrows.map((a) => a.color),
       ids: def.arrows.map((a) => a.id),
@@ -98,11 +114,18 @@
     };
   }
 
-  function isFree(model, st, i) {
+  function ownFree(model, st, i) {
     if (st.removed[i]) return false;
     const bl = model.blockers[i];
     for (let k = 0; k < bl.length; k++) if (bl[k] === i || !st.removed[bl[k]]) return false;
     return true;
+  }
+
+  // a stitched rope can only go when its partner is free too
+  function isFree(model, st, i) {
+    if (!ownFree(model, st, i)) return false;
+    const j = model.pair ? model.pair[i] : -1;
+    return j < 0 || st.removed[j] ? true : ownFree(model, st, j);
   }
 
   // spools of `color` still to fill minus ropes of `color` still to come (board + dock)
@@ -125,6 +148,13 @@
     return -1;
   }
 
+  // a full holder is replaced by the next queued one; while a stitched pair is being placed the
+  // replacement waits until both ropes have a spool (the game animates completion afterwards)
+  function finish(model, st, slot) {
+    if (st._defer) st._defer.push(slot);
+    else completeSlot(model, st, slot);
+  }
+
   // an open holder takes its own color from the dock, then rainbows it is short of
   function pullDock(model, st, slot) {
     const nb = st.boxes[slot];
@@ -140,12 +170,12 @@
         nb.f++;
       }
     }
-    if (nb.f >= 3) completeSlot(model, st, slot);
+    if (nb.f >= 3) finish(model, st, slot);
   }
 
   function completeSlot(model, st, slot) {
     if (st.qi < model.queue.length) {
-      const lk = model.locks[st.qi];
+      const lk = st.left === 0 ? 0 : model.locks[st.qi]; // board empty: nothing could open it
       const nb = { c: model.queue[st.qi++], f: 0, lk };
       st.boxes[slot] = nb;
       if (lk > 0) return; // locked: waits for ropes to leave the board
@@ -167,8 +197,25 @@
     }
   }
 
-  // Mutates st. Returns 'box' | 'dock' | null (illegal).
+  // Mutates st. Returns 'box' | 'dock' | null (illegal). A stitched pair moves as one: A then B,
+  // and only if both find a spool (otherwise st is untouched).
   function applyMove(model, st, i, dockSize) {
+    const j = model.pair ? model.pair[i] : -1;
+    if (j < 0 || st.removed[j]) return applySingle(model, st, i, dockSize);
+    const nx = cloneState(st);
+    nx._defer = [];
+    const r1 = applySingle(model, nx, i, dockSize);
+    if (!r1) return null;
+    const r2 = applySingle(model, nx, j, dockSize);
+    if (!r2) return null;
+    const done = nx._defer;
+    delete nx._defer;
+    for (const slot of done) if (nx.boxes[slot] && nx.boxes[slot].f >= 3) completeSlot(model, nx, slot);
+    st.removed = nx.removed; st.boxes = nx.boxes; st.qi = nx.qi; st.dock = nx.dock; st.left = nx.left;
+    return r1 === 'box' && r2 === 'box' ? 'box' : 'dock';
+  }
+
+  function applySingle(model, st, i, dockSize) {
     const color = model.colors[i];
     const bi = openBox(model, st, color);
     const cap = dockSize == null ? model.dockSize : dockSize;
@@ -182,7 +229,7 @@
     if (bi !== -1) {
       const b = st.boxes[bi];
       b.f++;
-      if (b.f >= 3) completeSlot(model, st, bi);
+      if (b.f >= 3) finish(model, st, bi);
       res = 'box';
     } else {
       st.dock.push(color);
@@ -193,6 +240,7 @@
         const slot = st.boxes.indexOf(b);
         if (slot === -1) continue;
         b.lk--;
+        if (st.left === 0) b.lk = 0; // last rope left the board: every lock opens
         if (b.lk === 0) pullDock(model, st, slot);
       }
     }
@@ -217,7 +265,15 @@
   function safeMoves(model, st) {
     const out = [];
     for (let i = 0; i < model.n; i++) {
-      if (isFree(model, st, i) && openBox(model, st, model.colors[i]) !== -1) out.push(i);
+      if (!isFree(model, st, i) || openBox(model, st, model.colors[i]) === -1) continue;
+      const j = model.pair ? model.pair[i] : -1;
+      if (j >= 0 && !st.removed[j]) {
+        // a pair is only "safe" when both ropes land straight in holders
+        if (j < i) continue;
+        const nx = cloneState(st);
+        if (applyMove(model, nx, i) !== 'box') continue;
+      }
+      out.push(i);
     }
     return out;
   }
@@ -257,7 +313,7 @@
         cands.sort((a, b) => unblockScore(model, st, b) - unblockScore(model, st, a));
         for (const i of cands) {
           const nx = cloneState(st);
-          applyMove(model, nx, i, dockSize);
+          if (!applyMove(model, nx, i, dockSize)) continue; // e.g. a pair that needs two dock pins
           const p2 = path.slice();
           p2.push(i);
           if (dfs(nx, p2)) {
@@ -303,7 +359,14 @@
         const free = [];
         for (let i = 0; i < model.n; i++) if (isFree(model, st, i)) free.push(i);
         if (free.length === 0 || st.dock.length >= model.dockSize) break;
-        applyMove(model, st, free[Math.floor(rng() * free.length)]);
+        // a random legal parking move (a pair may not fit); none left = stuck
+        let moved = false;
+        while (free.length && !moved) {
+          const k = Math.floor(rng() * free.length);
+          moved = !!applyMove(model, st, free[k]);
+          free.splice(k, 1);
+        }
+        if (!moved) break;
       }
     }
     return wins / trials;

@@ -104,7 +104,9 @@
             boosters: Object.assign({ hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0 }, parsed.boosters || {}),
             seen: Object.assign({}, parsed.seen || {}),
             stars: Object.assign({}, parsed.stars || {}),
-            daily: parsed.daily && typeof parsed.daily === 'object' ? { day: (parsed.daily.day | 0) % 7, last: parsed.daily.last || null } : null
+            daily: parsed.daily && typeof parsed.daily === 'object' ? { day: (parsed.daily.day | 0) % 7, last: parsed.daily.last || null } : null,
+            skins: parsed.skins && Array.isArray(parsed.skins.owned)
+              ? { owned: Array.from(new Set(['classic'].concat(parsed.skins.owned))), equip: parsed.skins.equip || 'classic' } : null
           };
         }
       } catch (_) {}
@@ -466,6 +468,9 @@
         }
         for (const a of board) {
           if (room <= 0) break;
+          if (a.removing) continue;
+          const mate = this.partnerOf(a);
+          if (mate && !this.placeTargets([a, mate])) continue;
           a.hidden = false;
           if (this.fx) {
             const bt = this.renderer.boardTrack(a, s);
@@ -474,6 +479,11 @@
           }
           this.launchArrow(a);
           room--;
+          if (mate) {
+            mate.hidden = false;
+            this.launchArrow(mate);
+            if (mate.color === box.color) room--;
+          }
         }
         this.revealFreeRopes();
         return;
@@ -612,6 +622,8 @@
       if (name === 'home') {
         if (!this.daily && global.DailyReward) this.daily = new global.DailyReward(this);
         if (this.daily) this.daily.onHome();
+        if (!this.skins && global.ThreadSkins) this.skins = new global.ThreadSkins(this);
+        if (this.skins) this.skins.onHome();
       }
       this.sound.setMuffled(false);
       if (name !== 'game' && this.platform) this.platform.gameplayStop();
@@ -660,6 +672,7 @@
           dir: a.dir,
           cells: a.cells,
           hidden: !!a.hidden,
+          partner: null,
           revealAnim: 0,
           removing: false,
           bonk: null
@@ -691,6 +704,10 @@
         status: 'playing' // 'playing' | 'won' | 'lost'
       };
 
+      for (const [pa, pb] of def.pairs || []) {
+        const A = this.state.arrows.find((a) => a.id === pa), B = this.state.arrows.find((a) => a.id === pb);
+        if (A && B) { A.partner = pb; B.partner = pa; }
+      }
       this.solverModel = global.ArrowSolver ? global.ArrowSolver.buildModel(def) : null;
       this.levelToken = (this.levelToken || 0) + 1;
       if (this.fx) this.fx.clear();
@@ -747,7 +764,7 @@
       const s = this.state;
       const cellToArrow = new Map();
       for (const other of s.arrows) {
-        if (other.id === arrow.id || other.removing) continue;
+        if (other.id === arrow.id || other.removing || other.id === arrow.partner) continue; // stitched partner leaves too
         for (const [r, c] of other.cells) {
           cellToArrow.set(r + ',' + c, other);
         }
@@ -789,23 +806,77 @@
       const s = this.state;
       if (arrow.bonk) return;
       const cell = this.renderer.layout.grid.cellSize;
-      const blocked = this.findBlocker(arrow);
-      if (blocked) {
+      const mate = this.partnerOf(arrow);
+      if (mate && mate.bonk) return;
+      // a stitched pair goes together: the first blocked rope of the two bumps
+      for (const a of mate ? [arrow, mate] : [arrow]) {
+        const blocked = this.findBlocker(a);
+        if (!blocked) continue;
         // Slide forward until the tip touches the blocking rope, then spring back
-        this.startBonk(arrow, Math.max(cell * 0.15, (blocked.steps - 0.52) * cell), blocked.arrow);
-        arrow.bonk.button = blocked.button || null;
+        this.startBonk(a, Math.max(cell * 0.15, (blocked.steps - 0.52) * cell), blocked.arrow);
+        a.bonk.button = blocked.button || null;
+        if (a !== arrow) { this.startBonk(arrow, cell * 0.12, null); this.stitchTug(arrow); }
         return;
       }
-
+      if (mate) return this.launchPair(arrow, mate);
       this.launchArrow(arrow);
+    }
+
+    partnerOf(arrow) {
+      if (arrow.partner == null) return null;
+      const m = this.state.arrows.find((a) => a.id === arrow.partner);
+      return m && !m.removing ? m : null;
+    }
+
+    // Where would these ropes go if launched now, in order? ['box'|'dock', ...] or null if one has
+    // nowhere to go. Spools are reserved on the fly and released again (nothing changes).
+    placeTargets(arrows) {
+      const s = this.state;
+      const undo = [];
+      const out = [];
+      for (const a of arrows) {
+        const bi = this.findOpenBoxIndex(a.color);
+        if (bi !== -1) { s.activeBoxes[bi].pending++; undo.push(() => s.activeBoxes[bi].pending--); out.push('box'); continue; }
+        const di = this.findOpenDockIndex();
+        if (di !== -1) { s.dockIncoming[di] = '?'; undo.push(() => { s.dockIncoming[di] = null; }); out.push('dock'); continue; }
+        out.length = 0;
+        break;
+      }
+      while (undo.length) undo.pop()();
+      return out.length === arrows.length ? out : null;
+    }
+
+    // both stitched ropes leave in one go (tapped one first, like the solver)
+    launchPair(a, b) {
+      const s = this.state;
+      if (!this.placeTargets([a, b])) {
+        this.startBonk(a, this.renderer.layout.grid.cellSize * 0.22, null);
+        s.toast = { text: 'No room for both stitched ropes', t: 1.4 };
+        this.checkLoseCondition();
+        return;
+      }
+      this.stitchSnip(a, b);
+      this.launchArrow(a);
+      this.launchArrow(b);
+    }
+
+    stitchTug(a) { a.tug = 1; const m = this.partnerOf(a); if (m) m.tug = 1; }
+
+    stitchSnip(a, b) {
+      if (!this.fx) return;
+      const pa = this.renderer.arrowMid(a, this.state), pb = this.renderer.arrowMid(b, this.state);
+      const mx = (pa.x + pb.x) / 2, my = (pa.y + pb.y) / 2;
+      this.fx.burst('glint', mx, my, 4, 70, '#FFFFFF', 0.5, 9, 0, 0);
+      this.fx.burst('default', mx, my, 8, 200, ['#FFE58A', '#FFFFFF', '#FF8FA3'], 0.4, 3, 300, 40);
     }
 
     // Scissors booster: free a rope regardless of what blocks it
     cutArrow(arrow) {
       const s = this.state;
       if (arrow.bonk || arrow.removing) return;
-      if (this.findOpenBoxIndex(arrow.color) === -1 && this.findOpenDockIndex() === -1) {
-        s.toast = { text: 'No free spool for that rope', t: 1.4 };
+      const mate = this.partnerOf(arrow);
+      if (!this.placeTargets(mate ? [arrow, mate] : [arrow])) {
+        s.toast = { text: mate ? 'No room for both stitched ropes' : 'No free spool for that rope', t: 1.4 };
         return;
       }
       if (!this.payBooster('cut')) return;
@@ -823,6 +894,7 @@
       }
       this.sound.play('snip');
       this.launchArrow(arrow);
+      if (mate) { mate.hidden = false; this.launchArrow(mate); }
     }
 
     // Send a free rope to a matching holder, or to the dock
@@ -889,10 +961,12 @@
     // every rope leaving the board counts down the padlocks on the holders showing right now
     tickLocks() {
       const s = this.state;
+      // once the last rope has left the board nothing could count a lock down: open them all
+      const boardEmpty = !s.arrows.some((a) => !a.removing);
       for (let i = 0; i < s.activeBoxes.length; i++) {
         const b = s.activeBoxes[i];
         if (!b || !(b.lock > 0)) continue;
-        b.lock--;
+        b.lock = boardEmpty ? 0 : b.lock - 1;
         b.lockPop = 1;
         if (b.lock > 0) continue;
         this.sound.play('toggle');
@@ -936,6 +1010,20 @@
         this.updateCoinsUI(true);
         this.sound.play('coin');
       }
+    }
+
+    // free to go: not blocked, and a stitched partner isn't blocked either
+    canLaunch(a) {
+      if (a.removing || this.findBlocker(a)) return false;
+      const m = this.partnerOf(a);
+      return !m || !this.findBlocker(m);
+    }
+
+    // would this rope (and its stitched partner) wind straight onto holder spools?
+    allToBoxes(a) {
+      const m = this.partnerOf(a);
+      const t = this.placeTargets(m ? [a, m] : [a]);
+      return !!t && t.every((x) => x === 'box');
     }
 
     // Mystery ropes show their color once nothing blocks them
@@ -1016,7 +1104,9 @@
     replaceBox(boxIdx) {
       const s = this.state;
       if (s.boxQueue.length > 0) {
-        s.activeBoxes[boxIdx] = this.newBox(s.boxQueue.shift(), s.boxLocks.shift());
+        const lock = s.boxLocks.shift();
+        // a locked holder arriving after the board is empty opens straight away (no soft-lock)
+        s.activeBoxes[boxIdx] = this.newBox(s.boxQueue.shift(), s.arrows.some((a) => !a.removing) ? lock : 0);
         if (!s.activeBoxes[boxIdx].lock) this.pullMatchingFromDock(boxIdx);
       } else {
         s.activeBoxes[boxIdx] = null;
@@ -1169,7 +1259,7 @@
       // Dock is full: check if ANY unblocked arrow on the board can go directly into an active box
       const activeArrows = s.arrows.filter((a) => !a.removing);
       for (const a of activeArrows) {
-        if (!this.findBlocker(a) && this.findOpenBoxIndex(a.color) !== -1) {
+        if (this.canLaunch(a) && this.allToBoxes(a)) {
           return; // Still has a valid move!
         }
       }
@@ -1481,7 +1571,7 @@
 
       // 1. A free rope that goes straight into a holder is always a good move
       for (const a of activeArrows) {
-        if (!this.findBlocker(a) && this.findOpenBoxIndex(a.color) !== -1) {
+        if (this.canLaunch(a) && this.allToBoxes(a)) {
           s.hintArrowId = a.id;
           return true;
         }
@@ -1583,6 +1673,7 @@
 
       for (const a of s.arrows) {
         if (a.bonk) this.updateBonk(a, dt);
+        if (a.tug > 0) a.tug = Math.max(0, a.tug - dt * 3);
         if (a.revealAnim > 0) a.revealAnim = Math.max(0, a.revealAnim - dt * 2.5);
       }
       if (s.reveal) s.reveal.t += dt;

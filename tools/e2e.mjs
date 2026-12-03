@@ -17,7 +17,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 
@@ -135,6 +135,19 @@ async function main() {
     return JSON.stringify({lockedAtStart,pulled,left:g.save.boosters.magnet,lockAfter:s.activeBoxes.map(b=>b&&b.lock)});})()`));
   ok(mag.lockedAtStart === 1 && mag.pulled === 3 && mag.left === 0, 'locked holder on L41; magnet pulls 3 ropes (locks now ' + JSON.stringify(mag.lockAfter) + ')');
 
+  const pr = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame;await g.startLevel(51);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
+    const s=g.state;const S=ArrowSolver;const sol=S.solve(g.solverModel,null,{budget:200000});
+    const busy=()=>s.flyingRopes.length||s.activeBoxes.some(b=>b&&(b.completeTimer>=0||b.leaving))||s.arrows.some(x=>x.bonk);
+    let a=null,launched=0;for(const i of sol.path){const x=s.arrows.find(y=>y.id===g.solverModel.ids[i]);
+      if(x.partner!=null){const before=s.arrows.filter(y=>y.removing).length;g.onArrowTap(x);launched=s.arrows.filter(y=>y.removing).length-before;a=x;break;}
+      g.onArrowTap(x);let k=0;while(busy()&&k++<400)g.update(0.05);}
+    g.save.level=Math.max(g.save.level,51);g.save.coins=1000;g.save.skins={owned:['classic'],equip:'classic'};g.showScreen('home');
+    const shown=getComputedStyle(document.getElementById('btnSkins')).display!=='none';g.skins.open();
+    g.skins.choose('silk',document.querySelector('[data-skin=silk]'));const r={pair:!!a,launched,shown,coins:g.save.coins,skin:ArrowRenderer.getSkin()};
+    g.skins.choose('classic',document.querySelector('[data-skin=classic]'));g.skins.close();return JSON.stringify(r);})()`));
+  ok(pr.pair && pr.launched === 2, 'stitched pair on L51 leaves together (' + pr.launched + ' ropes)');
+  ok(pr.shown && pr.coins === 700 && pr.skin === 'silk', 'thread skin shop: buy Silk for 300 and equip');
+
   console.log('3. fail + continue');
   await size(390, 844, true);
   await ev(`(async()=>{const g=arrowBoxGame;g.save.coins=500;await g.startLevel(6);g.triggerLose();return 1})()`);
@@ -168,7 +181,16 @@ async function main() {
 main()
   .catch((e) => { console.error(e); failures++; })
   .finally(() => {
-    chrome.kill();
+    // Windows: killing the parent leaves Edge/Chrome child processes alive (and the game's music
+    // playing in them), so take down the whole process tree
+    // Windows: Edge's launcher hands off to new processes, so killing our child misses them (and
+    // the game's music keeps playing in them). Kill every browser process using this run's profile.
+    if (process.platform === 'win32') {
+      const dir = path.basename(profile).replace(/'/g, '');
+      spawnSync('powershell', ['-NoProfile', '-Command',
+        `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${dir}*' -and $_.ProcessId -ne $PID } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch {} }`],
+      { stdio: 'ignore' });
+    } else chrome.kill();
     server.close();
     try { fs.rmSync(profile, { recursive: true, force: true }); } catch (_) {}
     console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');

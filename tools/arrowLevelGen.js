@@ -66,6 +66,17 @@ const SHAPES = {
   Teapot: ['.....##.....', '....####....', '..########..', '###########.', '#.##########', '#.#########.', '###########.', '..########..', '...######...'],
   Sweater: ['...##..##...', '..########..', '.##########.', '############', '##.######.##', '##.######.##', '##.######.##', '##.######.##', '...######...', '...######...'],
   Bear: ['.##.....##.', '###.....###', '.#########.', '###########', '###########', '##.#####.##', '###########', '###########', '.#########.', '..#######..'],
+  // World 6 - Velvet Castle
+  Shield: ['##########', '##########', '##########', '##########', '##########', '.########.', '.########.', '..######..', '...####...', '....##....'],
+  Key: ['..######..', '.########.', '.##....##.', '.##....##.', '.########.', '..######..', '....##....', '....##....', '....####..', '....##....', '....###...', '....##....'],
+  Potion: ['...###...', '...###...', '...###...', '..#####..', '.#######.', '#########', '#########', '#########', '#########', '.#######.', '..#####..'],
+  Helmet: ['...####...', '..######..', '.########.', '##########', '##########', '#........#', '##########', '##.####.##', '##########', '.########.'],
+  Tower: ['#.#.#.#.#', '#########', '.#######.', '.#######.', '.###.###.', '.###.###.', '.#######.', '.#######.', '.#######.', '.#######.', '.##...##.', '#########'],
+  Ring: ['....###....', '...#####...', '....###....', '..#######..', '.##.....##.', '##.......##', '##.......##', '##.......##', '.##.....##.', '..#######..'],
+  Throne: ['.#.####.#.', '.########.', '.########.', '.########.', '.########.', '##########', '##########', '##########', '.##....##.', '.##....##.', '.##....##.', '###....###'],
+  Sword: ['....#....', '...###...', '...###...', '...###...', '...###...', '...###...', '...###...', '#########', '.#######.', '...###...', '...###...', '..#####..'],
+  Unicorn: ['........#..', '.......##..', '..#..####..', '..########.', '.#########.', '###.######.', '##########.', '##..######.', '....######.', '....#######', '...########'],
+  Dragon: ['.........##.', '........####', '..#.#...###.', '.#####..###.', '##########..', '.#########..', '..########..', '..##..##....', '..##..##....'],
   // World 5 - Lace Lagoon
   Shell: ['....###....', '..#######..', '.#########.', '###########', '###########', '###########', '.#########.', '..#######..', '...#####...', '....###....'],
   Starfish: ['.....#.....', '....###....', '....###....', '###########', '.#########.', '..#######..', '..#######..', '.####.####.', '.###...###.', '##.......##'],
@@ -132,7 +143,17 @@ const ART = {
   Lighthouse: { '#': '#E63946', a: '#E4EEF9', b: '#FFD23F' },
   Dolphin: { '#': '#5FA8D3', a: '#D6ECFA' },
   Octopus: { '#': '#FF70A6', a: '#3D2A1C' },
-  Chest: { '#': '#A0522D', a: '#F4C430' }
+  Chest: { '#': '#A0522D', a: '#F4C430' },
+  Shield: { '#': '#4A6FD0', a: '#F4C430' },
+  Key: { '#': '#F4C430', a: '#C98F00' },
+  Potion: { '#': '#BDE0FE', a: '#FF70A6', b: '#8D5524' },
+  Helmet: { '#': '#9AA6B8', a: '#E63946' },
+  Tower: { '#': '#B08968', a: '#7F5539' },
+  Ring: { '#': '#F4C430', a: '#3FC6E0' },
+  Throne: { '#': '#F4C430', a: '#C2253F' },
+  Sword: { '#': '#8D5524', a: '#C9D3E0', b: '#F4C430' },
+  Unicorn: { '#': '#E6DDF5', a: '#FF8FB1', b: '#F4C430' },
+  Dragon: { '#': '#52B788', a: '#2D6A4F', b: '#FFD166' }
 };
 // Overlay rows (by row index) that recolor cells of a shape
 const ACCENTS = {
@@ -180,7 +201,17 @@ const ACCENTS = {
   Lighthouse: { 1: '...bbb...', 2: '..bbbbb..', 4: '...aaa...', 7: '..aaaaa..', 10: 'aaaaaaaaa' },
   Dolphin: { 4: '.aaaaaa.....', 5: '...aaaa.....' },
   Octopus: { 3: '...a....a...' },
-  Chest: { 1: 'aaaaaaaaaaa', 3: '....a.a....', 4: '.....a.....', 8: '.aaaaaaaaa.' }
+  Chest: { 1: 'aaaaaaaaaaa', 3: '....a.a....', 4: '.....a.....', 8: '.aaaaaaaaa.' },
+  Shield: { 0: '....aa....', 1: '....aa....', 2: '....aa....', 3: 'aaaaaaaaaa', 4: '....aa....', 5: '....aa....', 6: '....aa....', 7: '....aa....', 8: '....aa....' },
+  Key: { 8: '......aa..', 10: '......a...' },
+  Potion: { 0: '...bbb...', 1: '...bbb...', 6: 'aaaaaaaaa', 7: 'aaaaaaaaa', 8: 'aaaaaaaaa', 9: '.aaaaaaa.', 10: '..aaaaa..' },
+  Helmet: { 0: '...aaaa...' },
+  Tower: { 11: 'aaaaaaaaa', 10: '.aa...aa.' },
+  Ring: { 0: '....aaa....', 1: '...aaaaa...', 2: '....aaa....' },
+  Throne: { 1: '..aaaaaa..', 2: '..aaaaaa..', 3: '..aaaaaa..', 4: '..aaaaaa..', 6: '.aaaaaaaa.' },
+  Sword: { 0: '....a....', 1: '...aaa...', 2: '...aaa...', 3: '...aaa...', 4: '...aaa...', 5: '...aaa...', 6: '...aaa...', 7: 'bbbbbbbbb', 8: '.bbbbbbb.', 11: '..bbbbb..' },
+  Unicorn: { 0: '........b..', 1: '.......bb..', 3: '.........a.', 4: '.........a.', 5: '.........a.', 6: '.........a.', 7: '.........a.', 8: '.........a.', 9: '.........aa', 10: '.........aa' },
+  Dragon: { 2: '..a.a.......', 3: '.aaaaa......', 6: '..bbbbbbbb..' }
 };
 
 // Difficulty curve. rate = target success fraction of the casual player.
@@ -243,7 +274,18 @@ const PLAN = [
   { shape: 'Lighthouse', k: 5, A: 3, len: [2, 4], rate: [0.6, 0.74], locks: 2, lockN: [4, 7], buttons: 2 },
   { shape: 'Dolphin', k: 5, A: 2, len: [2, 5], rate: [0.56, 0.7], locks: 2, lockN: [4, 7], hidden: 0.25, rainbow: 1 },
   { shape: 'Octopus', k: 5, A: 3, len: [2, 5], rate: [0.5, 0.65], locks: 2, lockN: [5, 8], buttons: 2, hidden: 0.25 },
-  { shape: 'Chest', k: 6, A: 3, len: [2, 5], rate: [0.26, 0.42], locks: 3, lockN: [4, 8], hidden: 0.3, rainbow: 1, tag: 'super' }
+  { shape: 'Chest', k: 6, A: 3, len: [2, 5], rate: [0.26, 0.42], locks: 3, lockN: [4, 8], hidden: 0.3, rainbow: 1, tag: 'super' },
+  // World 6 - Velvet Castle: stitched pairs (intro at L51), mixed with everything so far
+  { shape: 'Shield', k: 3, A: 2, len: [2, 4], rate: [0.86, 0.97], pairs: 1 },
+  { shape: 'Key', k: 4, A: 2, len: [2, 4], rate: [0.76, 0.9], pairs: 2 },
+  { shape: 'Potion', k: 4, A: 3, len: [2, 4], rate: [0.7, 0.84], pairs: 2, hidden: 0.2 },
+  { shape: 'Helmet', k: 4, A: 2, len: [2, 4], rate: [0.64, 0.78], pairs: 2, locks: 1, lockN: [4, 6] },
+  { shape: 'Tower', k: 5, A: 3, len: [2, 5], rate: [0.45, 0.6], pairs: 3, buttons: 1, hidden: 0.25, tag: 'hard' },
+  { shape: 'Ring', k: 4, A: 3, len: [2, 4], rate: [0.8, 0.92], pairs: 1, rainbow: 1 },
+  { shape: 'Throne', k: 5, A: 3, len: [2, 5], rate: [0.6, 0.74], pairs: 2, locks: 1, lockN: [4, 7], hidden: 0.2 },
+  { shape: 'Sword', k: 5, A: 2, len: [2, 5], rate: [0.56, 0.7], pairs: 3, rainbow: 1 },
+  { shape: 'Unicorn', k: 5, A: 3, len: [2, 5], rate: [0.5, 0.65], pairs: 3, buttons: 2, hidden: 0.25 },
+  { shape: 'Dragon', k: 6, A: 3, len: [2, 5], rate: [0.26, 0.42], pairs: 3, locks: 2, lockN: [4, 8], hidden: 0.25, rainbow: 1, tag: 'super' }
 ];
 
 function mulberry32(seed) {
@@ -445,8 +487,34 @@ function makeLocks(queue, plan, rng) {
   return locks;
 }
 
-function asDef(shape, arrows, colors, queue, A, dock, locks) {
+// Stitched pairs (World 6+): `plan.pairs` pairs of ropes that touch each other (4-neighbour
+// cells), never rainbow ones. Returns [[idA, idB], ...] (ids are index + 1, as in asDef).
+function makePairs(arrows, colors, plan, rng) {
+  if (!plan.pairs) return null;
+  const owner = new Map();
+  arrows.forEach((a, i) => a.cells.forEach(([r, c]) => owner.set(r + ',' + c, i)));
+  const cand = [];
+  arrows.forEach((a, i) => {
+    const seen = new Set();
+    for (const [r, c] of a.cells) for (const [dr, dc] of NB) {
+      const j = owner.get(r + dr + ',' + (c + dc));
+      if (j !== undefined && j > i && !seen.has(j)) { seen.add(j); cand.push([i, j]); }
+    }
+  });
+  const used = new Set();
+  const out = [];
+  for (const [i, j] of shuffle(cand, rng)) {
+    if (out.length >= plan.pairs) break;
+    if (used.has(i) || used.has(j) || colors[i] === 'rainbow' || colors[j] === 'rainbow') continue;
+    used.add(i); used.add(j);
+    out.push([i + 1, j + 1]);
+  }
+  return out.length ? out : null;
+}
+
+function asDef(shape, arrows, colors, queue, A, dock, locks, pairs) {
   return {
+    ...(pairs && pairs.length ? { pairs } : {}),
     ...(locks && locks.some((n) => n > 0) ? { boxLocks: locks } : {}),
     ...(shape.buttons && shape.buttons.length ? { buttons: shape.buttons } : {}),
     rows: shape.rows,
@@ -606,7 +674,7 @@ function generateLevel(idx, plan) {
       const ac = assignColors(board, plan, rng);
       const queue = ac.queue;
       const colors = applyRainbow(ac.colors, board, plan, rng);
-      const def = asDef(board.shape, board.arrows, colors, queue, plan.A, dock, makeLocks(queue, plan, rng));
+      const def = asDef(board.shape, board.arrows, colors, queue, plan.A, dock, makeLocks(queue, plan, rng), makePairs(board.arrows, colors, plan, rng));
       const model = Solver.buildModel(def);
       const rate = Solver.casualSuccessRate(model, 160, rng);
       if (rate < plan.rate[0] - 0.08 || rate > plan.rate[1] + 0.08) continue;
@@ -700,7 +768,7 @@ function checkFile() {
       (ok ? 'OK  ' : 'BAD ') + lv.levelId.padEnd(9) + (lv.name || '').padEnd(10) +
       ' arrows=' + String(lv.arrows.length).padStart(2) + ' colors=' + colors + ' holders=' + lv.activeBoxCount +
       ' dock=' + lv.dockSize + ' minDock=' + minDock(lv) + ' casualWin=' + (rate * 100).toFixed(0).padStart(3) + '%' +
-      ' hidden=' + lv.arrows.filter((a) => a.hidden).length + (rb ? ' rainbow=' + rb : '') + (lv.buttons ? ' buttons=' + lv.buttons.length : '') + (lv.boxLocks ? ' locks=' + lv.boxLocks.filter((n) => n).join('/') : '') +
+      ' hidden=' + lv.arrows.filter((a) => a.hidden).length + (rb ? ' rainbow=' + rb : '') + (lv.buttons ? ' buttons=' + lv.buttons.length : '') + (lv.boxLocks ? ' locks=' + lv.boxLocks.filter((n) => n).join('/') : '') + (lv.pairs ? ' pairs=' + lv.pairs.length : '') +
       ' len=' + Math.min(...lv.arrows.map((a) => a.cells.length)) + '-' + Math.max(...lv.arrows.map((a) => a.cells.length)) + (lv.tag ? ' [' + lv.tag + ']' : '')
     );
   }

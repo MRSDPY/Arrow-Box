@@ -287,5 +287,33 @@
     }
   });
 
+  register('pairs', {
+    title: 'Stitched Pairs',
+    text: 'Two ropes sewn together leave <b>together</b>! Both must be free (they never block each other) and both need a spool.',
+    detect: (def) => !!(def.pairs && def.pairs.length),
+    demo(ctx, w, h, t) {
+      // loop (3.6 s): pink + blue ropes joined by a stitch slide off together
+      const p = t % 3.6;
+      const go = ease((p - 0.8) / 0.9) * w * 0.9;
+      const fade = p > 2.9 ? 1 - ease((p - 2.9) / 0.3) : 1;
+      const back = p > 3.2 ? ease((p - 3.2) / 0.4) : 0;
+      const al = p > 3.2 ? back : fade;
+      const x0 = p > 3.2 ? 0 : go;
+      const y1 = h * 0.36, y2 = h * 0.66, cx = w * 0.42 + x0;
+      rope(ctx, cx, y1, w * 0.34, 14, C('pink'), al);
+      rope(ctx, cx, y2, w * 0.34, 14, C('blue'), al);
+      ctx.save();
+      ctx.globalAlpha = al;
+      ctx.strokeStyle = '#FFE3EC'; ctx.lineWidth = 3; ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.moveTo(cx, y1 + 7); ctx.lineTo(cx, y2 - 7); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#E8607E'; ctx.lineWidth = 2.6;
+      const my = (y1 + y2) / 2;
+      ctx.beginPath(); ctx.moveTo(cx - 5, my - 5); ctx.lineTo(cx + 5, my + 5); ctx.moveTo(cx + 5, my - 5); ctx.lineTo(cx - 5, my + 5); ctx.stroke();
+      ctx.restore();
+      if (p < 0.8) label(ctx, w * 0.42, h * 0.12, 'tap one…', 13, '#5B7190');
+    }
+  });
+
   global.GameMechanics = { register, newIn, get: (k) => byKey[k], list: () => list.slice(), rope, label, ease, color: C };
 })(window);

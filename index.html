@@ -339,6 +339,21 @@
     .overlay.open #boosterIcon .b-ring { animation: dropIn 0.9s var(--spring) both 0.1s, bob 2.4s ease-in-out infinite 1s; }
     @keyframes dropIn { from { transform: translateY(-160px) scale(0.4) rotate(-40deg); } }
 
+    /* thread skins */
+    .skins-btn { color: #2E8BFF; }
+    .skins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .skin-card { border-radius: 16px; padding: 6px 6px 10px; background: linear-gradient(180deg, #F2F7FF, #DDE9FA); box-shadow: 0 3px 0 #B9CDEA; }
+    .skin-card.on { background: linear-gradient(180deg, #E2F9EE, #BDF0D7); box-shadow: 0 3px 0 #1DC07B, 0 0 0 3px #FFFFFF; }
+    .skin-card canvas { width: 100%; height: auto; display: block; }
+    .skin-name { font-size: 13px; font-weight: 700; color: var(--ink); margin: 2px 0 6px; }
+    .skin-btn { border: none; border-radius: 12px; padding: 6px 10px; font-family: inherit; font-weight: 700; font-size: 13px; color: #FFFFFF;
+      background: linear-gradient(180deg, #6FB9FF, #2E8BFF); box-shadow: 0 3px 0 #1663C7; display: inline-flex; align-items: center; gap: 4px; }
+    .skin-btn.buy { background: linear-gradient(180deg, #FFE066, #FFB703); box-shadow: 0 3px 0 #C98600; color: #7A4E00; }
+    .skin-btn.on { background: #1DC07B; box-shadow: 0 3px 0 #138F5B; }
+    .skin-btn img { width: 16px; height: 16px; }
+    .skin-btn.shake { animation: shakeX 0.4s; }
+    @keyframes shakeX { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
     /* daily reward */
     .home-top-right { display: flex; gap: 10px; }
     .daily-btn { position: relative; color: #8B5CF6; }
@@ -652,6 +667,7 @@
       <div class="home-top">
         <div class="coin-pill"><img src="assets/UI/Icon-Coin-Button.svg" alt="" /><span class="coinCount">0</span></div>
         <div class="home-top-right">
+          <button id="btnSkins" class="icon-btn press daily-btn skins-btn" aria-label="Thread skins" style="display:none"><svg class="ico"><use href="#i-spool"/></svg><i class="dot"></i></button>
           <button id="btnDaily" class="icon-btn press daily-btn" aria-label="Daily reward" style="display:none"><svg class="ico"><use href="#i-gift"/></svg><i class="dot"></i></button>
           <button id="btnSettingsHome" class="icon-btn press" aria-label="Settings"><svg class="ico"><use href="#i-gear"/></svg></button>
         </div>
@@ -784,6 +800,16 @@
       </div>
     </div>
 
+    <!-- Thread Skins Modal (assets/js/threadSkins.js) -->
+    <div id="modalSkins" class="overlay">
+      <div class="modal-card skins-card">
+        <div class="ribbon blue shine">THREAD SKINS<i class="ribbon-sheen"></i></div>
+        <button id="btnSkinsClose" class="modal-close press" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+        <p class="daily-sub">New looks for your ropes — colors stay the same.</p>
+        <div id="skinsGrid" class="skins-grid"></div>
+      </div>
+    </div>
+
     <!-- Daily Reward Modal (assets/js/dailyReward.js) -->
     <div id="modalDaily" class="overlay">
       <div class="modal-card daily-card">
@@ -850,6 +876,7 @@
   <script src="assets/js/levelMap.js"></script>
   <script src="assets/js/mechanics.js"></script>
   <script src="assets/js/dailyReward.js"></script>
+  <script src="assets/js/threadSkins.js"></script>
   <script src="assets/js/arrowGame.js"></script>
   <!-- DEBUG MENU: remove this line for release builds -->
   <script src="assets/js/debugMenu.js"></script>

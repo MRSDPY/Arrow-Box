@@ -19,6 +19,8 @@
 
   const BLOCKER_COLOR = { fill: '#FF5A6E', dark: '#B81E37', light: '#FFA3AF' };
   const HIDDEN_COLOR = { fill: '#AEB8C6', dark: '#6F7B8E', light: '#DCE2EA' };
+  // thread skin (cosmetic rope surface): classic | silk | candy | wool | glitter
+  let currentSkin = 'classic';
 
   const COIL_TURNS = 5;
 
@@ -207,37 +209,92 @@
       ctx.stroke();
     }
 
-    // Twisted strands: slanted grooves + highlights fixed in rope material space
-    const spacing = Math.max(4, w * 0.62);
+    // Surface pattern (thread skin), fixed in rope material space so it travels with the rope
     const mat = opts.matStart || 0;
-    let first = s0 + ((spacing - ((s0 - mat) % spacing)) % spacing);
+    const skin = opts.skin || currentSkin;
     ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let s = first; s <= s1; s += spacing) {
-      const p = pointAt(path, s);
-      const nx = -p.ty, ny = p.tx;
-      const a = hw * 0.66, b = hw * 0.48;
-      ctx.moveTo(p.x + nx * a - p.tx * b, p.y + ny * a - p.ty * b);
-      ctx.lineTo(p.x - nx * a + p.tx * b, p.y - ny * a + p.ty * b);
+    const along = (spacing, offset, fn) => {
+      let first = s0 + ((spacing - ((s0 - mat - (offset || 0)) % spacing)) % spacing);
+      for (let s = first; s <= s1; s += spacing) {
+        const p = pointAt(path, s);
+        fn(p, -p.ty, p.tx, s);
+      }
+    };
+    if (skin === 'silk') {
+      // satin: smooth body with a long glossy highlight and a soft lower shade
+      traceSub(ctx, path, s0, s1, -hw * 0.05, -hw * 0.28);
+      ctx.strokeStyle = c.light; ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(1.4, w * 0.16); ctx.stroke();
+      traceSub(ctx, path, s0, s1, 0, hw * 0.3);
+      ctx.strokeStyle = c.dark; ctx.globalAlpha = 0.3; ctx.lineWidth = Math.max(1.2, w * 0.14); ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (skin === 'candy') {
+      // candy cane: bold white diagonal bands
+      ctx.beginPath();
+      along(Math.max(6, w * 0.9), 0, (p, nx, ny) => {
+        const a = hw * 0.62, b = hw * 0.5;
+        ctx.moveTo(p.x + nx * a - p.tx * b, p.y + ny * a - p.ty * b);
+        ctx.lineTo(p.x - nx * a + p.tx * b, p.y - ny * a + p.ty * b);
+      });
+      ctx.strokeStyle = '#FFFFFF'; ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(2, w * 0.24); ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (skin === 'wool') {
+      // chunky knit: little "v" stitches down the middle and fuzzy fibres on the edges
+      ctx.beginPath();
+      along(Math.max(5, w * 0.55), 0, (p, nx, ny) => {
+        const a = hw * 0.42, b = hw * 0.28;
+        ctx.moveTo(p.x + nx * a - p.tx * b, p.y + ny * a - p.ty * b);
+        ctx.lineTo(p.x + p.tx * b * 0.4, p.y + p.ty * b * 0.4);
+        ctx.lineTo(p.x - nx * a - p.tx * b, p.y - ny * a - p.ty * b);
+      });
+      ctx.strokeStyle = c.dark; ctx.globalAlpha = 0.45; ctx.lineWidth = Math.max(1.2, w * 0.12); ctx.stroke();
+      ctx.beginPath();
+      along(Math.max(3, w * 0.32), 0, (p, nx, ny, sv) => {
+        const side = Math.floor(sv / Math.max(3, w * 0.32)) % 2 ? 1 : -1;
+        const r = hw * 0.95;
+        ctx.moveTo(p.x + nx * r * side, p.y + ny * r * side);
+        ctx.lineTo(p.x + nx * (r + hw * 0.22) * side + p.tx * hw * 0.1, p.y + ny * (r + hw * 0.22) * side + p.ty * hw * 0.1);
+      });
+      ctx.strokeStyle = c.light; ctx.globalAlpha = 0.7; ctx.lineWidth = Math.max(1, w * 0.08); ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else {
+      // classic twisted strands: slanted grooves + highlights (glitter adds twinkling sparkles)
+      const spacing = Math.max(4, w * 0.62);
+      ctx.beginPath();
+      along(spacing, 0, (p, nx, ny) => {
+        const a = hw * 0.66, b = hw * 0.48;
+        ctx.moveTo(p.x + nx * a - p.tx * b, p.y + ny * a - p.ty * b);
+        ctx.lineTo(p.x - nx * a + p.tx * b, p.y - ny * a + p.ty * b);
+      });
+      ctx.strokeStyle = c.dark;
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = Math.max(1.2, w * 0.13);
+      ctx.stroke();
+      ctx.beginPath();
+      along(spacing, spacing * 0.5, (p, nx, ny) => {
+        const a = hw * 0.45, b = hw * 0.3;
+        ctx.moveTo(p.x + nx * a - p.tx * b, p.y + ny * a - p.ty * b);
+        ctx.lineTo(p.x - nx * a * 0.2 + p.tx * b * 0.2, p.y - ny * a * 0.2 + p.ty * b * 0.2);
+      });
+      ctx.strokeStyle = c.light;
+      ctx.globalAlpha = 0.75;
+      ctx.lineWidth = Math.max(1, w * 0.12);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (skin === 'glitter') {
+        const now = performance.now();
+        along(Math.max(5, w * 0.7), w * 0.2, (p, nx, ny, sv) => {
+          const ph = Math.sin(now * 0.006 + sv * 0.7);
+          if (ph < 0.2) return;
+          const off = Math.sin(sv * 1.7) * hw * 0.45;
+          const x = p.x + nx * off, y = p.y + ny * off, r = hw * 0.28 * ph;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.3, y - r * 0.3); ctx.lineTo(x + r, y); ctx.lineTo(x + r * 0.3, y + r * 0.3);
+          ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.3, y + r * 0.3); ctx.lineTo(x - r, y); ctx.lineTo(x - r * 0.3, y - r * 0.3);
+          ctx.closePath(); ctx.fill();
+        });
+      }
     }
-    ctx.strokeStyle = c.dark;
-    ctx.globalAlpha = 0.5;
-    ctx.lineWidth = Math.max(1.2, w * 0.13);
-    ctx.stroke();
-
-    ctx.beginPath();
-    for (let s = first + spacing * 0.5; s <= s1; s += spacing) {
-      const p = pointAt(path, s);
-      const nx = -p.ty, ny = p.tx;
-      const a = hw * 0.45, b = hw * 0.3;
-      ctx.moveTo(p.x + nx * a - p.tx * b, p.y + ny * a - p.ty * b);
-      ctx.lineTo(p.x - nx * a * 0.2 + p.tx * b * 0.2, p.y - ny * a * 0.2 + p.ty * b * 0.2);
-    }
-    ctx.strokeStyle = c.light;
-    ctx.globalAlpha = 0.75;
-    ctx.lineWidth = Math.max(1, w * 0.12);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
 
     // Tail: little knotted rope end
     if (opts.tail) {
@@ -1192,6 +1249,56 @@
         }
         ctx.restore();
       }
+      this.drawStitches(ctx, state, now);
+    }
+
+    // midpoint of a rope on the board (for effects)
+    arrowMid(arrow, state) {
+      const bt = this.boardTrack(arrow, state);
+      return pointAt(bt.path, bt.ropeLen * 0.5);
+    }
+
+    // Stitched pairs: a short sewn thread with a cross-stitch joins the two ropes' nearest cells
+    drawStitches(ctx, state, now) {
+      const cs = this.layout.grid.cellSize;
+      const byId = new Map(state.arrows.map((a) => [a.id, a]));
+      for (const a of state.arrows) {
+        if (a.partner == null || a.removing || a.id > a.partner) continue;
+        const b = byId.get(a.partner);
+        if (!b || b.removing) continue;
+        let best = null;
+        for (const [r1, c1] of a.cells) for (const [r2, c2] of b.cells) {
+          const d = Math.abs(r1 - r2) + Math.abs(c1 - c2);
+          if (!best || d < best.d) best = { d, r1, c1, r2, c2 };
+        }
+        const p1 = this.cellCenter(best.r1, best.c1), p2 = this.cellCenter(best.r2, best.c2);
+        const tug = Math.max(a.tug || 0, b.tug || 0);
+        const wob = Math.sin(now * 0.05) * cs * 0.06 * tug;
+        const mx = (p1.x + p2.x) / 2 + wob, my = (p1.y + p2.y) / 2 - wob;
+        const len = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
+        const nx = -(p2.y - p1.y) / len, ny = (p2.x - p1.x) / len;
+        ctx.save();
+        ctx.lineCap = 'round';
+        // thread
+        for (const [col, wd] of [['rgba(120,40,70,0.6)', Math.max(4, cs * 0.2)], ['#FFE3EC', Math.max(2.4, cs * 0.11)]]) {
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.quadraticCurveTo(mx + nx * cs * 0.12, my + ny * cs * 0.12, p2.x, p2.y);
+          ctx.strokeStyle = col; ctx.lineWidth = wd;
+          ctx.setLineDash(col === '#FFE3EC' ? [cs * 0.12, cs * 0.08] : []);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        // knot badge: white disc with a pink cross-stitch, readable at any board size
+        const R = Math.max(6, cs * 0.24);
+        ctx.beginPath(); ctx.arc(mx, my + R * 0.15, R, 0, Math.PI * 2); ctx.fillStyle = 'rgba(25,45,80,0.25)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(mx, my, R, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+        ctx.lineWidth = Math.max(1.5, R * 0.16); ctx.strokeStyle = '#E8607E'; ctx.stroke();
+        const k = R * 0.45;
+        ctx.lineWidth = Math.max(2, R * 0.26);
+        ctx.beginPath(); ctx.moveTo(mx - k, my - k); ctx.lineTo(mx + k, my + k); ctx.moveTo(mx + k, my - k); ctx.lineTo(mx - k, my + k); ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Locked holder: frosted cover with a padlock and the number of ropes still to clear
@@ -1422,6 +1529,21 @@
 
   ArrowRenderer.spoolEntry = spoolEntry;
   ArrowRenderer.pointAt = pointAt;
+  ArrowRenderer.setSkin = (k) => { currentSkin = k || 'classic'; };
+  ArrowRenderer.getSkin = () => currentSkin;
+  // preview: a short S-curve rope in `colorId` drawn with `skin` (skin shop cards)
+  ArrowRenderer.drawRopeSample = function (canvas, skin, colorId) {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const pts = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      pts.push({ x: W * 0.12 + t * W * 0.7, y: H * 0.5 + Math.sin(t * Math.PI * 1.6) * H * 0.2 });
+    }
+    const path = buildPath(pts, 0);
+    drawRope(ctx, path, 0, path.len, { color: global.ArrowColors.get(colorId || 'pink'), width: H * 0.22, head: true, tail: true, matStart: 0, skin });
+  };
   ArrowRenderer.COIL_TURNS = COIL_TURNS;
   global.ArrowRenderer = ArrowRenderer;
 })(window);
