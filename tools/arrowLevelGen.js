@@ -1,0 +1,515 @@
+#!/usr/bin/env node
+/*
+ * Arrow Box Puzzle level generator.
+ *
+ *   node tools/arrowLevelGen.js            regenerate assets/Data/levels.json + levelOrder.json
+ *   node tools/arrowLevelGen.js --check    only verify the current levels.json
+ *
+ * Every level is an object silhouette (heart, cat, rocket...) completely filled with
+ * interlocking rope arrows. Colors and the holder queue are then chosen so that:
+ *   - fewer holders are visible than there are colors on the board (you can't take
+ *     everything; some ropes must wait in the dock),
+ *   - the level is PROVEN solvable by the solver (assets/js/arrowSolver.js),
+ *   - a "casual player" (always fills holders when possible, otherwise parks a random
+ *     free rope) succeeds only a target fraction of the time -> that is the difficulty.
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const Solver = require('../assets/js/arrowSolver.js');
+
+const ROOT = path.join(__dirname, '..');
+const LEVELS_PATH = path.join(ROOT, 'assets/Data/levels.json');
+const ORDER_PATH = path.join(ROOT, 'assets/Data/levelOrder.json');
+const COLORS = ['mint', 'pink', 'purple', 'orange', 'blue', 'yellow'];
+
+// '#' = cell that is part of the object
+const SHAPES = {
+  Gem: ['.####.', '######', '######', '.####.', '..##..'],
+  Heart: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'],
+  Mushroom: ['..####..', '.######.', '########', '########', '...##...', '...##...', '..####..'],
+  Fish: ['..####...#', '.######.##', '##.#######', '##########', '.######.##', '..####...#'],
+  Apple: ['....##..', '...##...', '.######.', '########', '########', '########', '.######.', '..##.##.'],
+  House: ['....#....', '...###...', '..#####..', '.#######.', '#########', '.#######.', '.##.#.##.', '.#######.', '.###.###.'],
+  IceCream: ['..###..', '.#####.', '#######', '#######', '.#####.', '#######', '.#####.', '..###..', '..###..', '...#...'],
+  Cat: ['#.......#', '##.....##', '#########', '##.###.##', '#########', '####.####', '.#######.', '..#####..'],
+  Duck: ['...###...', '..#####..', '###.###..', '..#####..', '...###.##', '.#######.', '#########', '.#######.', '..#####..'],
+  Rocket: ['...#...', '..###..', '..###..', '.#####.', '.##.##.', '.#####.', '.#####.', '#######', '##.#.##', '#..#..#', '...#...'],
+  Bell: ['....#....', '...###...', '..#####..', '..#####..', '.#######.', '.#######.', '#########', '#########', '....#....'],
+  Ghost: ['..####..', '.######.', '########', '##.##.##', '########', '########', '########', '########', '##.##.##'],
+  Star: ['....#....', '...###...', '...###...', '#########', '.#######.', '..#####..', '.#######.', '.###.###.', '##.....##'],
+  Cup: ['#######..', '#######..', '########.', '#######.#', '#######.#', '########.', '.#####...', '..###....', '#######..'],
+  Tree: ['....#....', '...###...', '..#####..', '...###...', '..#####..', '.#######.', '..#####..', '.#######.', '#########', '...###...', '...###...'],
+  Crown: ['#...#...#', '##.###.##', '#########', '#########', '##.#.#.##', '#########', '#########'],
+  Butterfly: ['##.....##', '###.#.###', '#########', '#########', '.#######.', '#########', '###.#.###', '##.....##'],
+  Umbrella: ['....#....', '..#####..', '.#######.', '#########', '#.#.#.#.#', '....#....', '....#....', '..#.#....', '..###....'],
+  Owl: ['#.......#', '##.....##', '#########', '#..###..#', '#..###..#', '#########', '####.####', '.#######.', '..#.#.#..'],
+  Robot: ['....#....', '...###...', '.#######.', '.#.###.#.', '.#######.', '.##.#.##.', '.#######.', '#########', '#.#####.#', '#.#####.#', '..##.##..'],
+  Car: ['..#####...', '.##.#.##..', '##########', '##########', '##########', '.##....##.'],
+  Turtle: ['...####...', '..######..', '.########.', '.#########', '.########.', '.##....##.'],
+  Sailboat: ['....#....', '...##.#..', '..###.##.', '.####.###', '#####.###', '....#....', '#########', '.#######.', '..#####..'],
+  Snowman: ['..###..', '..###..', '.#####.', '..###..', '.#####.', '#######', '#######', '.#####.', '#######', '#######', '.#####.'],
+  Cactus: ['...###...', '...###..#', '#..###..#', '#..######', '######...', '...###...', '...###...', '.#######.', '.#######.', '..#####..'],
+  Flower: ['..##.##..', '.#######.', '##.###.##', '.#######.', '..##.##..', '....#....', '##..#..##', '.##.#.##.', '..#####..', '....#....'],
+  Bunny: ['.##...##.', '.##...##.', '.##...##.', '..#####..', '.#######.', '##.###.##', '#########', '####.####', '.#######.', '..#####..'],
+  Anchor: ['...###...', '...#.#...', '...###...', '....#....', '.#######.', '....#....', '#...#...#', '##..#..##', '.#######.', '..#####..'],
+  Castle: ['#.#.##.#.#', '##########', '##########', '.########.', '.##.##.##.', '.########.', '.########.', '.###..###.', '.###..###.'],
+  Trophy: ['#########', '#.#####.#', '#.#####.#', '.#######.', '..#####..', '...###...', '....#....', '...###...', '..#####..', '..#####..']
+};
+
+// Picture colors revealed when the level is cleared. '#' = main color; letters come
+// from ACCENTS overlays (same grid, only letters matter) and pick a second/third color.
+const ART = {
+  Gem: { '#': '#3FC6E0' },
+  Heart: { '#': '#FF4D6D' },
+  Mushroom: { '#': '#E8453C', a: '#F6E7CB', b: '#FFFFFF' },
+  Fish: { '#': '#FF9F1C', a: '#FFD166' },
+  Apple: { '#': '#E63946', a: '#52B788', b: '#8D5524' },
+  House: { '#': '#F4D58D', a: '#D1495B', b: '#8D5524' },
+  IceCream: { '#': '#FF8FB1', a: '#E3A857', b: '#E63946' },
+  Cat: { '#': '#F4A259', a: '#FF8FA3' },
+  Duck: { '#': '#FFC93C', a: '#FF7F11' },
+  Rocket: { '#': '#7E97BA', a: '#FF7F11', b: '#E63946' },
+  Bell: { '#': '#F7B32B', a: '#B5651D' },
+  Ghost: { '#': '#B8C0FF' },
+  Star: { '#': '#FFC21A' },
+  Cup: { '#': '#4FB3D9', a: '#A1887F' },
+  Tree: { '#': '#2DBE6C', a: '#8D5524', b: '#FFD23F' },
+  Crown: { '#': '#F9C80E', a: '#E63946' },
+  Butterfly: { '#': '#C77DFF', a: '#5A189A' },
+  Umbrella: { '#': '#EF476F', a: '#8D5524' },
+  Owl: { '#': '#B5835A', a: '#FFB703' },
+  Robot: { '#': '#7E97BA', a: '#E63946' },
+  Car: { '#': '#E63946', a: '#3D405B' },
+  Turtle: { '#': '#52B788', a: '#95D5B2' },
+  Sailboat: { '#': '#F1FAEE', a: '#8D5524', b: '#4895EF' },
+  Snowman: { '#': '#DDEEFF', a: '#3D405B', b: '#FF7F11' },
+  Cactus: { '#': '#40A060', a: '#D9824B' },
+  Flower: { '#': '#FF70A6', a: '#52B788', b: '#FFD23F' },
+  Bunny: { '#': '#F49CBB', a: '#FFFFFF' },
+  Anchor: { '#': '#3D5A80' },
+  Castle: { '#': '#B08968', a: '#E63946' },
+  Trophy: { '#': '#F4C430', a: '#8D5524' }
+};
+// Overlay rows (by row index) that recolor cells of a shape
+const ACCENTS = {
+  Mushroom: { 1: '..b..b..', 2: '.b....b.', 4: '...aa...', 5: '...aa...', 6: '..aaaa..' },
+  Fish: { 0: '.........a', 1: '........aa', 2: '.........a', 3: '.........a', 4: '........aa', 5: '.........a' },
+  Apple: { 0: '....aa..', 1: '...bb...' },
+  House: { 0: '....a....', 1: '...aaa...', 2: '..aaaaa..', 3: '.aaaaaaa.', 8: '.bbb.bbb.' },
+  IceCream: { 0: '..bbb..', 7: '..aaa..', 8: '..aaa..', 9: '...a...' },
+  Cat: { 5: '....a....' },
+  Duck: { 2: 'aa.......' },
+  Rocket: { 0: '...b...', 8: 'bb.....', 9: 'a..a..a', 10: '...a...' },
+  Bell: { 8: '....a....' },
+  Cup: { 8: 'aaaaaaa..' },
+  Tree: { 0: '....b....', 9: '...aaa...', 10: '...aaa...' },
+  Crown: { 4: '...a.a...' },
+  Butterfly: { 1: '....a....', 2: '....a....', 3: '....a....', 4: '....a....', 5: '....a....', 6: '....a....' },
+  Umbrella: { 5: '....a....', 6: '....a....', 7: '..a.a....', 8: '..aaa....' },
+  Owl: { 6: '....a....' },
+  Robot: { 0: '....a....' },
+  Car: { 5: '.aa....aa.' },
+  Turtle: { 3: '.........a', 5: '.aa....aa.' },
+  Sailboat: { 6: 'aaaaaaaaa', 7: 'aaaaaaaaa', 8: 'aaaaaaaaa', 1: '......b..', 2: '......bb.', 3: '......bbb', 4: '......bbb' },
+  Snowman: { 0: 'aaaaaaa', 1: 'aaaaaaa', 3: '...b...' },
+  Cactus: { 7: 'aaaaaaaaa', 8: 'aaaaaaaaa', 9: 'aaaaaaaaa' },
+  Flower: { 2: '...bbb...', 5: '....a....', 6: 'aa..a..aa', 7: '.aa.a.aa.', 8: '..aaaaa..', 9: '....a....' },
+  Bunny: { 1: '.a.....a.', 2: '.a.....a.' },
+  Castle: { 0: 'a.a.aa.a.a' },
+  Trophy: { 7: '...aaa...', 8: '..aaaaa..', 9: '..aaaaa..' }
+};
+
+// Difficulty curve. rate = target success fraction of the casual player.
+// k = colors, A = visible holders, len = rope length range, hidden = share of "?" ropes.
+const PLAN = [
+  { shape: 'Gem', k: 2, A: 2, len: [2, 3], rate: [0.99, 1] },
+  { shape: 'Heart', k: 3, A: 2, len: [2, 3], rate: [0.9, 1] },
+  { shape: 'Mushroom', k: 3, A: 2, len: [2, 3], rate: [0.8, 0.97] },
+  { shape: 'Fish', k: 3, A: 2, len: [2, 3], rate: [0.7, 0.92] },
+  { shape: 'Apple', k: 4, A: 2, len: [2, 3], rate: [0.7, 0.9] },
+  { shape: 'House', k: 4, A: 2, len: [2, 3], rate: [0.6, 0.85] },
+  { shape: 'IceCream', k: 4, A: 3, len: [2, 3], rate: [0.6, 0.85] },
+  { shape: 'Cat', k: 4, A: 2, len: [2, 3], rate: [0.5, 0.75] },
+  { shape: 'Duck', k: 4, A: 2, len: [2, 3], rate: [0.45, 0.7] },
+  { shape: 'Rocket', k: 5, A: 3, len: [2, 3], rate: [0.25, 0.45] },
+  { shape: 'Bell', k: 4, A: 3, len: [2, 3], rate: [0.75, 0.95] },
+  { shape: 'Ghost', k: 4, A: 2, len: [2, 3], rate: [0.45, 0.7], hidden: 0.2 },
+  { shape: 'Star', k: 5, A: 3, len: [2, 3], rate: [0.4, 0.65], hidden: 0.2 },
+  { shape: 'Cup', k: 5, A: 2, len: [2, 3], rate: [0.35, 0.6] },
+  { shape: 'Tree', k: 5, A: 3, len: [2, 3], rate: [0.3, 0.55], hidden: 0.25 },
+  { shape: 'Crown', k: 4, A: 2, len: [2, 3], rate: [0.7, 0.9] },
+  { shape: 'Butterfly', k: 5, A: 2, len: [2, 3], rate: [0.3, 0.55], hidden: 0.25 },
+  { shape: 'Umbrella', k: 5, A: 3, len: [2, 3], rate: [0.3, 0.55] },
+  { shape: 'Owl', k: 5, A: 2, len: [2, 3], rate: [0.25, 0.5], hidden: 0.3 },
+  { shape: 'Robot', k: 6, A: 3, len: [2, 3], rate: [0.12, 0.3], hidden: 0.3 },
+  { shape: 'Car', k: 4, A: 2, len: [2, 3], rate: [0.65, 0.9] },
+  { shape: 'Turtle', k: 5, A: 2, len: [2, 3], rate: [0.3, 0.55], hidden: 0.3 },
+  { shape: 'Sailboat', k: 5, A: 3, len: [2, 3], rate: [0.25, 0.5], hidden: 0.3 },
+  { shape: 'Snowman', k: 5, A: 2, len: [2, 3], rate: [0.2, 0.45], dock: 4 },
+  { shape: 'Cactus', k: 6, A: 3, len: [2, 3], rate: [0.2, 0.45], hidden: 0.35 },
+  { shape: 'Flower', k: 5, A: 3, len: [2, 3], rate: [0.55, 0.8] },
+  { shape: 'Bunny', k: 6, A: 3, len: [2, 3], rate: [0.18, 0.4], hidden: 0.35 },
+  { shape: 'Anchor', k: 6, A: 2, len: [2, 3], rate: [0.15, 0.4], dock: 4 },
+  { shape: 'Castle', k: 6, A: 3, len: [2, 3], rate: [0.12, 0.35], hidden: 0.4 },
+  { shape: 'Trophy', k: 6, A: 3, len: [2, 3], rate: [0.08, 0.28], hidden: 0.4 }
+];
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle(arr, rng) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const NB = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const DIR_OF = { '-1,0': 'U', '1,0': 'D', '0,-1': 'L', '0,1': 'R' };
+
+function parseShape(rowsTxt, accents) {
+  const rows = rowsTxt.length;
+  const cols = Math.max(...rowsTxt.map((r) => r.length));
+  const cells = [];
+  rowsTxt.forEach((line, r) => {
+    for (let c = 0; c < cols; c++) if (line[c] === '#') cells.push([r, c]);
+  });
+  const set = new Set(cells.map(([r, c]) => r + ',' + c));
+  for (const [r, c] of cells) {
+    if (!NB.some(([dr, dc]) => set.has(r + dr + ',' + (c + dc)))) {
+      throw new Error('isolated cell at ' + r + ',' + c);
+    }
+  }
+  const mask = rowsTxt.map((l, r) => {
+    const line = l.padEnd(cols, '.').split('');
+    const ov = accents && accents[r];
+    if (ov) for (let c = 0; c < cols; c++) if (line[c] === '#' && /[a-z]/.test(ov[c] || '')) line[c] = ov[c];
+    return line.join('');
+  });
+  return { rows, cols, cells, set, mask };
+}
+
+// Split the silhouette into snake paths (every cell used exactly once)
+function partition(shape, rng, minLen, maxLen) {
+  const free = new Set(shape.set);
+  const owner = new Map();
+  const paths = [];
+  const freeDeg = (k) => {
+    const [r, c] = k.split(',').map(Number);
+    let d = 0;
+    for (const [dr, dc] of NB) if (free.has(r + dr + ',' + (c + dc))) d++;
+    return d;
+  };
+  const nbrs = (k) => {
+    const [r, c] = k.split(',').map(Number);
+    return NB.map(([dr, dc]) => r + dr + ',' + (c + dc));
+  };
+  while (free.size > 0) {
+    // start from the most constrained cell to avoid leaving orphans
+    let best = null, bestD = 9;
+    for (const k of shuffle(Array.from(free), rng)) {
+      const d = freeDeg(k);
+      if (d < bestD) { bestD = d; best = k; }
+    }
+    const target = minLen + Math.floor(rng() * (maxLen - minLen + 1));
+    const p = [best];
+    free.delete(best);
+    let lastDir = null;
+    const grow = (atEnd) => {
+      while (p.length < target) {
+        const end = atEnd ? p[p.length - 1] : p[0];
+        const cand = nbrs(end).filter((k) => free.has(k));
+        if (cand.length === 0) return;
+        let pick;
+        const scored = cand.map((k) => {
+          const [r, c] = k.split(',').map(Number);
+          const [er, ec] = end.split(',').map(Number);
+          const dir = r - er + ',' + (c - ec);
+          let s = rng() * 2 - freeDeg(k) * 0.8;
+          if (dir === lastDir) s += 0.6; // mild preference for straight runs
+          return { k, s, dir };
+        });
+        scored.sort((a, b) => b.s - a.s);
+        pick = scored[0];
+        lastDir = pick.dir;
+        free.delete(pick.k);
+        if (atEnd) p.push(pick.k); else p.unshift(pick.k);
+      }
+    };
+    grow(true);
+    lastDir = null;
+    grow(false);
+    if (p.length < 2) {
+      // attach the orphan to the end of a neighbouring path
+      let ok = false;
+      for (const nk of shuffle(nbrs(p[0]), rng)) {
+        const pi = owner.get(nk);
+        if (pi === undefined) continue;
+        const q = paths[pi];
+        if (q.length >= maxLen + 1) continue;
+        if (q[q.length - 1] === nk) { q.push(p[0]); ok = true; }
+        else if (q[0] === nk) { q.unshift(p[0]); ok = true; }
+        if (ok) { owner.set(p[0], pi); break; }
+      }
+      if (!ok) return null;
+      continue;
+    }
+    for (const k of p) owner.set(k, paths.length);
+    paths.push(p);
+  }
+  return paths.map((p) => p.map((k) => k.split(',').map(Number)));
+}
+
+function orient(cells) {
+  const n = cells.length;
+  const h = cells[n - 1], pv = cells[n - 2];
+  return DIR_OF[h[0] - pv[0] + ',' + (h[1] - pv[1])];
+}
+function selfBlocked(cells, dir, rows, cols) {
+  const own = new Set(cells.slice(0, -1).map(([r, c]) => r + ',' + c));
+  const [dr, dc] = Solver.DIRS[dir];
+  let [r, c] = cells[cells.length - 1];
+  r += dr; c += dc;
+  while (r >= 0 && r < rows && c >= 0 && c < cols) {
+    if (own.has(r + ',' + c)) return true;
+    r += dr; c += dc;
+  }
+  return false;
+}
+
+function makeArrows(paths, shape, rng) {
+  const arrows = [];
+  for (const p of paths) {
+    const opts = [p, p.slice().reverse()].filter((cs) => !selfBlocked(cs, orient(cs), shape.rows, shape.cols));
+    if (opts.length === 0) return null;
+    const cs = opts[Math.floor(rng() * opts.length)];
+    arrows.push({ cells: cs, dir: orient(cs), alt: opts.length > 1 });
+  }
+  return arrows;
+}
+
+function asDef(shape, arrows, colors, queue, A, dock) {
+  return {
+    rows: shape.rows,
+    cols: shape.cols,
+    activeBoxCount: A,
+    dockSize: dock,
+    boxQueue: queue,
+    arrows: arrows.map((a, i) => ({ id: i + 1, color: colors ? colors[i] : 'mint', dir: a.dir, cells: a.cells }))
+  };
+}
+
+// Flip stuck arrows until the board can be fully peeled
+function repair(shape, arrows, rng) {
+  for (let it = 0; it < arrows.length * 6; it++) {
+    const model = Solver.buildModel(asDef(shape, arrows, null, [], 1, 5));
+    const layers = Solver.peelLayers(model);
+    if (layers) return layers;
+    // collect stuck arrows
+    const st = Solver.initialState(model);
+    let progress = true;
+    while (progress) {
+      progress = false;
+      for (let i = 0; i < model.n; i++) {
+        if (Solver.isFree(model, st, i)) { st.removed[i] = 1; progress = true; }
+      }
+    }
+    const stuck = [];
+    for (let i = 0; i < model.n; i++) if (!st.removed[i] && arrows[i].alt) stuck.push(i);
+    if (stuck.length === 0) return null;
+    const i = stuck[Math.floor(rng() * stuck.length)];
+    const cs = arrows[i].cells.slice().reverse();
+    arrows[i] = { cells: cs, dir: orient(cs), alt: true };
+  }
+  return null;
+}
+
+function buildBoard(shape, plan, rng) {
+  let best = null;
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const paths = partition(shape, rng, plan.len[0], plan.len[1]);
+    if (!paths || paths.length % 3 !== 0) continue;
+    const arrows = makeArrows(paths, shape, rng);
+    if (!arrows) continue;
+    const layers = repair(shape, arrows, rng);
+    if (!layers) continue;
+    const depth = Math.max(...layers) + 1;
+    const free0 = layers.filter((l) => l === 0).length;
+    // prefer deep, interlocked boards with few free ropes at the start
+    const score = depth * 2 - free0 * 0.7 + rng();
+    if (!best || score > best.score) best = { arrows, layers, score, depth, free0 };
+    if (attempt > 60 && best) break;
+  }
+  return best;
+}
+
+function assignColors(board, plan, rng) {
+  const n = board.arrows.length;
+  const T = n / 3;
+  const k = Math.min(plan.k, T);
+  const palette = shuffle(COLORS, rng).slice(0, k);
+  // triples per color
+  const per = new Array(k).fill(Math.floor(T / k));
+  for (const i of shuffle([...Array(k).keys()], rng).slice(0, T % k)) per[i]++;
+  let queue = [];
+  per.forEach((cnt, i) => { for (let j = 0; j < cnt; j++) queue.push(palette[i]); });
+  queue = shuffle(queue, rng);
+  // first visible holders show distinct colors when possible
+  for (let i = 1; i < Math.min(plan.A, queue.length); i++) {
+    for (let j = i; j < queue.length; j++) {
+      if (!queue.slice(0, i).includes(queue[j])) { [queue[i], queue[j]] = [queue[j], queue[i]]; break; }
+    }
+  }
+  // Ropes for early holders sit at shallow peel layers (easy: things flow) or at deep
+  // layers (hard: ropes surface long before their holder and must wait in the dock).
+  const sign = [1, 0.5, 0, -0.5, -1][Math.floor(rng() * 5)];
+  const noise = rng() * 5;
+  const key = board.layers.map((l) => l * sign + rng() * noise);
+  const order = [...Array(n).keys()].sort((a, b) => key[a] - key[b]);
+  const slots = [];
+  for (const c of queue) slots.push(c, c, c);
+  const colors = new Array(n);
+  order.forEach((ai, idx) => { colors[ai] = slots[idx]; });
+  return { colors, queue };
+}
+
+function generateLevel(idx, plan) {
+  const shape = parseShape(SHAPES[plan.shape], ACCENTS[plan.shape]);
+  const dock = plan.dock || 5;
+  const mid = (plan.rate[0] + plan.rate[1]) / 2;
+  let best = null;
+  for (let b = 0; b < 12; b++) {
+    const rng = mulberry32(1000 * (idx + 1) + b * 7919);
+    const board = buildBoard(shape, plan, rng);
+    if (!board) continue;
+    for (let t = 0; t < 120; t++) {
+      const { colors, queue } = assignColors(board, plan, rng);
+      const def = asDef(shape, board.arrows, colors, queue, plan.A, dock);
+      const model = Solver.buildModel(def);
+      const rate = Solver.casualSuccessRate(model, 160, rng);
+      if (rate < plan.rate[0] - 0.08 || rate > plan.rate[1] + 0.08) continue;
+      const sol = Solver.solve(model, null, { budget: 60000 });
+      if (!sol.solved) continue;
+      const inBand = rate >= plan.rate[0] && rate <= plan.rate[1];
+      const err = Math.abs(rate - mid) + (inBand ? 0 : 1);
+      if (!best || err < best.err) best = { err, def, rate, board, shape, inBand };
+      if (inBand && err < 0.03) break;
+    }
+    if (best && best.inBand) break;
+  }
+  if (!best) throw new Error('could not generate level ' + (idx + 1) + ' (' + plan.shape + ')');
+
+  // Mystery ropes: deeper ropes show "?" until nothing blocks them
+  if (plan.hidden) {
+    const rng = mulberry32(31337 + idx);
+    const deep = best.def.arrows.map((a, i) => i).filter((i) => best.board.layers[i] >= 2);
+    const pick = shuffle(deep, rng).slice(0, Math.round(best.def.arrows.length * plan.hidden));
+    for (const i of pick) best.def.arrows[i].hidden = true;
+  }
+
+  const id = 'level_' + String(idx + 1).padStart(2, '0');
+  return {
+    level: Object.assign({ levelId: id, name: plan.shape.replace(/([a-z])([A-Z])/g, '$1 $2'), art: ART[plan.shape] || { '#': '#FF8A2B' }, mask: best.shape.mask }, best.def),
+    stats: { rate: best.rate, inBand: best.inBand, arrows: best.def.arrows.length, depth: best.board.depth, colors: new Set(best.def.boxQueue).size }
+  };
+}
+
+function minDock(def) {
+  const model = Solver.buildModel(def);
+  for (let d = 0; d <= model.dockSize; d++) {
+    if (Solver.solve(model, null, { dockSize: d, budget: 60000 }).solved) return d;
+  }
+  return null;
+}
+
+function writeLevels(levels) {
+  const body = levels.map((lv) => {
+    const arrows = lv.arrows
+      .map((a) => '        ' + JSON.stringify({ id: a.id, color: a.color, dir: a.dir, cells: a.cells, ...(a.hidden ? { hidden: true } : {}) }))
+      .join(',\n');
+    const head = { ...lv };
+    delete head.arrows;
+    const headTxt = Object.entries(head)
+      .map(([k, v]) => '      ' + JSON.stringify(k) + ': ' + JSON.stringify(v))
+      .join(',\n');
+    return '    {\n' + headTxt + ',\n      "arrows": [\n' + arrows + '\n      ]\n    }';
+  });
+  const txt =
+    '// assets/Data/levels.json\n' +
+    '//\n' +
+    '// 30 Arrow Box Puzzle levels generated by tools/arrowLevelGen.js.\n' +
+    '// Each level is an object silhouette (`mask`, `#` = cell) filled with rope arrows.\n' +
+    '// All levels are proven solvable by assets/js/arrowSolver.js. Ropes with "hidden": true\n' +
+    '// show as "?" until nothing blocks them. Whole-line // comments are stripped before JSON.parse.\n' +
+    '{\n  "levels": [\n' + body.join(',\n') + '\n  ]\n}\n';
+  fs.writeFileSync(LEVELS_PATH, txt);
+  const order =
+    '// assets/Data/levelOrder.json\n//\n// Progression order for Arrow Box Puzzle levels defined in assets/Data/levels.json.\n' +
+    '// After the last level, play loops back to index `loopAfterX`.\n' +
+    '// Whole-line // comments are stripped before JSON.parse.\n' +
+    JSON.stringify({ order: levels.map((l) => l.levelId), loopAfterX: 5 }, null, 2) + '\n';
+  fs.writeFileSync(ORDER_PATH, order);
+}
+
+function checkFile() {
+  const txt = fs.readFileSync(LEVELS_PATH, 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  const data = JSON.parse(txt);
+  let bad = 0;
+  const rng = mulberry32(42);
+  for (const lv of data.levels) {
+    const model = Solver.buildModel(lv);
+    const sol = Solver.solve(model, null, { budget: 200000 });
+    const colors = new Set(lv.arrows.map((a) => a.color)).size;
+    const counts = {};
+    lv.arrows.forEach((a) => (counts[a.color] = (counts[a.color] || 0) + 1));
+    const q = {};
+    lv.boxQueue.forEach((c) => (q[c] = (q[c] || 0) + 3));
+    const consistent = Object.keys(counts).every((c) => counts[c] === q[c]) && Object.keys(q).every((c) => counts[c] === q[c]);
+    const rate = Solver.casualSuccessRate(model, 400, rng);
+    const ok = sol.solved && consistent;
+    if (!ok) bad++;
+    console.log(
+      (ok ? 'OK  ' : 'BAD ') + lv.levelId.padEnd(9) + (lv.name || '').padEnd(10) +
+      ' arrows=' + String(lv.arrows.length).padStart(2) + ' colors=' + colors + ' holders=' + lv.activeBoxCount +
+      ' dock=' + lv.dockSize + ' minDock=' + minDock(lv) + ' casualWin=' + (rate * 100).toFixed(0).padStart(3) + '%' +
+      ' hidden=' + lv.arrows.filter((a) => a.hidden).length
+    );
+  }
+  console.log(bad ? bad + ' bad level(s)' : 'all ' + data.levels.length + ' levels solvable');
+  process.exitCode = bad ? 1 : 0;
+}
+
+module.exports = { SHAPES, PLAN, parseShape, partition, makeArrows, repair, buildBoard, assignColors, asDef, mulberry32 };
+
+if (require.main !== module) {
+  // required as a library
+} else if (process.argv.includes('--check')) {
+  checkFile();
+} else {
+  const only = process.argv.find((a) => /^\d+$/.test(a));
+  const levels = [];
+  PLAN.forEach((plan, i) => {
+    if (only && Number(only) !== i + 1) return;
+    const t0 = Date.now();
+    const { level, stats } = generateLevel(i, plan);
+    levels.push(level);
+    console.log(
+      level.levelId, plan.shape.padEnd(10), 'arrows', stats.arrows, 'depth', stats.depth, 'colors', stats.colors,
+      'casual', (stats.rate * 100).toFixed(0) + '%', stats.inBand ? '' : '(OUT OF BAND ' + plan.rate + ')', (Date.now() - t0) + 'ms'
+    );
+  });
+  if (!only) {
+    writeLevels(levels);
+    checkFile();
+  }
+}

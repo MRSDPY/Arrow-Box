@@ -1,0 +1,263 @@
+// Logical model + solver for Arrow Box Puzzle (rope arrows, spool holders, holding dock).
+// Shared by the game (hints) and tools/arrowLevelGen.js (level generation & verification).
+//
+// Rules mirrored from arrowGame.js:
+//  - An arrow can leave when no other remaining arrow occupies a cell on the ray from
+//    its head to the board edge.
+//  - A leaving rope goes to the first active holder of its color with a free spool,
+//    otherwise to a free dock spool. No holder and a full dock = illegal move.
+//  - A holder with 3 spools wound completes; the next queued holder takes its place and
+//    immediately pulls matching ropes from the dock.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ArrowSolver = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const DIRS = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] };
+
+  function buildModel(def) {
+    const n = def.arrows.length;
+    const owner = new Map();
+    def.arrows.forEach((a, i) => {
+      for (const [r, c] of a.cells) owner.set(r + ',' + c, i);
+    });
+    const blockers = def.arrows.map((a, i) => {
+      const set = new Set();
+      const head = a.cells[a.cells.length - 1];
+      const [dr, dc] = DIRS[a.dir];
+      let r = head[0] + dr;
+      let c = head[1] + dc;
+      while (r >= 0 && r < def.rows && c >= 0 && c < def.cols) {
+        const o = owner.get(r + ',' + c);
+        if (o !== undefined && o !== i) set.add(o);
+        r += dr;
+        c += dc;
+      }
+      return Array.from(set);
+    });
+    return {
+      n,
+      colors: def.arrows.map((a) => a.color),
+      ids: def.arrows.map((a) => a.id),
+      blockers,
+      queue: def.boxQueue.slice(),
+      activeCount: def.activeBoxCount,
+      dockSize: def.dockSize || 5
+    };
+  }
+
+  function initialState(model) {
+    const boxes = [];
+    let qi = 0;
+    for (let i = 0; i < model.activeCount && qi < model.queue.length; i++) {
+      boxes.push({ c: model.queue[qi++], f: 0 });
+    }
+    return { removed: new Uint8Array(model.n), boxes, qi, dock: [], left: model.n };
+  }
+
+  function cloneState(st) {
+    return {
+      removed: st.removed.slice(),
+      boxes: st.boxes.map((b) => (b ? { c: b.c, f: b.f } : null)),
+      qi: st.qi,
+      dock: st.dock.slice(),
+      left: st.left
+    };
+  }
+
+  function isFree(model, st, i) {
+    if (st.removed[i]) return false;
+    const bl = model.blockers[i];
+    for (let k = 0; k < bl.length; k++) if (!st.removed[bl[k]]) return false;
+    return true;
+  }
+
+  function openBox(st, color) {
+    for (let i = 0; i < st.boxes.length; i++) {
+      const b = st.boxes[i];
+      if (b && b.c === color && b.f < 3) return i;
+    }
+    return -1;
+  }
+
+  function completeSlot(model, st, slot) {
+    if (st.qi < model.queue.length) {
+      const nb = { c: model.queue[st.qi++], f: 0 };
+      st.boxes[slot] = nb;
+      for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
+        if (st.dock[k] === nb.c) {
+          st.dock.splice(k, 1);
+          nb.f++;
+        }
+      }
+      if (nb.f >= 3) completeSlot(model, st, slot);
+    } else {
+      st.boxes[slot] = null;
+    }
+  }
+
+  // Mutates st. Returns 'box' | 'dock' | null (illegal).
+  function applyMove(model, st, i, dockSize) {
+    const color = model.colors[i];
+    const bi = openBox(st, color);
+    const cap = dockSize == null ? model.dockSize : dockSize;
+    if (bi === -1 && st.dock.length >= cap) return null;
+    st.removed[i] = 1;
+    st.left--;
+    if (bi !== -1) {
+      const b = st.boxes[bi];
+      b.f++;
+      if (b.f >= 3) completeSlot(model, st, bi);
+      return 'box';
+    }
+    st.dock.push(color);
+    return 'dock';
+  }
+
+  function isWon(model, st) {
+    return st.left === 0 && st.dock.length === 0 && st.qi >= model.queue.length && st.boxes.every((b) => !b);
+  }
+
+  function stateKey(st) {
+    let k = '';
+    for (let i = 0; i < st.removed.length; i++) k += st.removed[i] ? '1' : '0';
+    k += '|' + st.qi + '|';
+    for (const b of st.boxes) k += b ? b.c + b.f + ',' : '-,';
+    k += '|' + st.dock.slice().sort().join(',');
+    return k;
+  }
+
+  // Free arrows that go straight into a holder. Sending these is never harmful, so the
+  // solver applies them greedily and only branches on which rope to park in the dock.
+  function safeMoves(model, st) {
+    const out = [];
+    for (let i = 0; i < model.n; i++) {
+      if (isFree(model, st, i) && openBox(st, model.colors[i]) !== -1) out.push(i);
+    }
+    return out;
+  }
+
+  function closure(model, st, path, rng) {
+    for (;;) {
+      const m = safeMoves(model, st);
+      if (m.length === 0) return;
+      const pick = rng ? m[Math.floor(rng() * m.length)] : m[0];
+      applyMove(model, st, pick);
+      if (path) path.push(pick);
+    }
+  }
+
+  // Depth-first search with failure memo. Returns { solved, path, nodes, exhausted }.
+  function solve(model, startState, opts) {
+    opts = opts || {};
+    const dockSize = opts.dockSize == null ? model.dockSize : opts.dockSize;
+    const budget = opts.budget || 200000;
+    const failed = new Set();
+    let nodes = 0;
+    let exhausted = false;
+
+    function dfs(st, path) {
+      if (++nodes > budget) {
+        exhausted = true;
+        return false;
+      }
+      closure(model, st, path);
+      if (isWon(model, st)) return true;
+      const key = stateKey(st);
+      if (failed.has(key)) return false;
+      if (st.dock.length < dockSize) {
+        // Try arrows that unblock the most first
+        const cands = [];
+        for (let i = 0; i < model.n; i++) if (isFree(model, st, i)) cands.push(i);
+        cands.sort((a, b) => unblockScore(model, st, b) - unblockScore(model, st, a));
+        for (const i of cands) {
+          const nx = cloneState(st);
+          applyMove(model, nx, i, dockSize);
+          const p2 = path.slice();
+          p2.push(i);
+          if (dfs(nx, p2)) {
+            path.length = 0;
+            for (const x of p2) path.push(x);
+            return true;
+          }
+          if (exhausted) return false;
+        }
+      }
+      failed.add(key);
+      return false;
+    }
+
+    const st = cloneState(startState || initialState(model));
+    const path = [];
+    const solved = dfs(st, path);
+    return { solved, path: solved ? path : null, nodes, exhausted };
+  }
+
+  function unblockScore(model, st, i) {
+    // how many remaining arrows list i as a blocker
+    let s = 0;
+    for (let j = 0; j < model.n; j++) {
+      if (st.removed[j] || j === i) continue;
+      if (model.blockers[j].indexOf(i) !== -1) s++;
+    }
+    return s;
+  }
+
+  // A "casual player": always sends ropes into matching holders when possible, otherwise
+  // parks a random free rope. Returns the success fraction over `trials` plays.
+  function casualSuccessRate(model, trials, rng) {
+    let wins = 0;
+    for (let t = 0; t < trials; t++) {
+      const st = initialState(model);
+      for (;;) {
+        closure(model, st, null, rng);
+        if (isWon(model, st)) {
+          wins++;
+          break;
+        }
+        const free = [];
+        for (let i = 0; i < model.n; i++) if (isFree(model, st, i)) free.push(i);
+        if (free.length === 0 || st.dock.length >= model.dockSize) break;
+        applyMove(model, st, free[Math.floor(rng() * free.length)]);
+      }
+    }
+    return wins / trials;
+  }
+
+  // Peel layers: layer 0 = free at start, layer k = free once layers < k are gone.
+  function peelLayers(model) {
+    const st = initialState(model);
+    const layer = new Array(model.n).fill(-1);
+    let k = 0;
+    let remaining = model.n;
+    while (remaining > 0) {
+      const free = [];
+      for (let i = 0; i < model.n; i++) if (isFree(model, st, i)) free.push(i);
+      if (free.length === 0) return null;
+      for (const i of free) {
+        layer[i] = k;
+        st.removed[i] = 1;
+        remaining--;
+      }
+      k++;
+    }
+    return layer;
+  }
+
+  return {
+    DIRS,
+    buildModel,
+    initialState,
+    cloneState,
+    isFree,
+    openBox,
+    applyMove,
+    isWon,
+    safeMoves,
+    solve,
+    casualSuccessRate,
+    peelLayers
+  };
+});

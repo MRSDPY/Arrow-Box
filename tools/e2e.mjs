@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+/*
+ * End-to-end regression test for Arrow Box Puzzle (real game code in headless Chrome).
+ *
+ *   node tools/e2e.mjs                 run all checks
+ *   node tools/e2e.mjs --shots         also save screenshots to tools/e2e-out/
+ *   CHROME=/path/to/chrome node tools/e2e.mjs
+ *
+ * Starts its own static server, so nothing else needs to be running. Checks:
+ *   1. page loads with no JS errors, audio files decode
+ *   2. all levels are won by replaying solver solutions through the real game logic
+ *      (portrait 390x844 and landscape 800x450 layouts)
+ *   3. a forced loss shows the fail popup, and Continue resumes play
+ *   4. no page overflow at several screen sizes
+ * Exit code 0 = all good. Needs Node 22+ (global WebSocket) and Google Chrome.
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const SHOTS = process.argv.includes('--shots');
+const OUT = path.join(ROOT, 'tools', 'e2e-out');
+const PORT = 8800 + Math.floor(Math.random() * 100);
+const DBG = 9400 + Math.floor(Math.random() * 100);
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ttf': 'font/ttf' };
+
+const server = http.createServer((req, res) => {
+  const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
+  if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
+  fs.createReadStream(p).pipe(res);
+}).listen(PORT);
+
+const profile = fs.mkdtempSync('/tmp/abp-e2e-');
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${DBG}`, `--user-data-dir=${profile}`, '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let failures = 0;
+const ok = (cond, msg) => { console.log((cond ? '  PASS ' : '  FAIL ') + msg); if (!cond) failures++; };
+
+async function main() {
+  let tabs = null;
+  for (let i = 0; i < 40 && !tabs; i++) { await sleep(250); try { tabs = await (await fetch(`http://127.0.0.1:${DBG}/json`)).json(); } catch (_) {} }
+  const ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  await new Promise((r) => (ws.onopen = r));
+  let id = 0; const pend = {}; const errors = [];
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
+    else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  };
+  const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  const ev = async (expr) => (await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result.result?.value;
+  const size = (w, h, mobile) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: !!mobile });
+  const shot = async (name) => {
+    if (!SHOTS) return;
+    fs.mkdirSync(OUT, { recursive: true });
+    const r = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(OUT, name + '.png'), Buffer.from(r.result.data, 'base64'));
+  };
+
+  await send('Runtime.enable');
+  await size(390, 844, true);
+  await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/index.html` });
+  await sleep(2500);
+
+  console.log('1. load');
+  ok(await ev('typeof arrowBoxGame === "object"'), 'game boots');
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 5, y: 400, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 5, y: 400, button: 'left', clickCount: 1 });
+  await sleep(1500);
+  const audio = JSON.parse(await ev('JSON.stringify({b:Object.keys(arrowBoxGame.sound.buffers||{}).length,ctx:arrowBoxGame.sound.ctx&&arrowBoxGame.sound.ctx.state})'));
+  ok(audio.b >= 23, 'audio decoded (' + audio.b + ' buffers, context ' + audio.ctx + ')');
+  await shot('01_home');
+
+  // replays every level's solver solution through the real game; returns failures
+  const replayAll = `(async()=>{const g=arrowBoxGame,S=ArrowSolver;g.save.seen={hint:1,cut:1,spool:1,reveal:1};const bad=[];
+    for(let n=1;n<=30;n++){await g.startLevel(n);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
+      const s=g.state;const sol=S.solve(g.solverModel,null,{budget:200000});if(!sol.solved){bad.push(n+':nosolution');continue;}
+      const busy=()=>s.flyingRopes.length||s.activeBoxes.some(b=>b&&(b.completeTimer>=0||b.leaving))||s.arrows.some(a=>a.bonk);
+      let err=null;for(const i of sol.path){const a=s.arrows.find(x=>x.id===g.solverModel.ids[i]);if(a.removing||g.findBlocker(a)){err='blocked';break;}
+        g.onArrowTap(a);let k=0;while(busy()&&k++<400)g.update(0.05);}
+      if(err||s.status!=='won')bad.push(n+':'+(err||s.status));}
+    return JSON.stringify(bad);})()`;
+
+  console.log('2. all levels winnable (portrait)');
+  let bad = JSON.parse(await ev(replayAll));
+  ok(bad.length === 0, 'portrait replay ' + (bad.length ? 'failed: ' + bad.join(' ') : 'won 30/30'));
+  await size(800, 450);
+  await sleep(500);
+  console.log('   all levels winnable (landscape)');
+  bad = JSON.parse(await ev(replayAll));
+  ok(bad.length === 0, 'landscape replay ' + (bad.length ? 'failed: ' + bad.join(' ') : 'won 30/30'));
+  ok(await ev('arrowBoxGame.renderer.layout.landscape === true'), 'landscape layout active at 800x450');
+
+  console.log('3. fail + continue');
+  await size(390, 844, true);
+  await ev(`(async()=>{const g=arrowBoxGame;g.save.coins=500;await g.startLevel(6);g.triggerLose();return 1})()`);
+  await sleep(1200);
+  ok(await ev(`document.getElementById('overlayFail').classList.contains('open')`), 'fail popup opens');
+  await shot('02_fail');
+  await ev(`(document.getElementById('btnContinue').click(),1)`);
+  await sleep(300);
+  ok(await ev(`arrowBoxGame.state.status==='playing' && arrowBoxGame.state.dock.length===6`), 'continue resumes with an extra pin');
+
+  console.log('4. layouts');
+  for (const [w, h, m] of [[390, 844, 1], [360, 640, 1], [844, 390, 1], [800, 450, 0], [1920, 1080, 0], [820, 1180, 1]]) {
+    await size(w, h, m);
+    await ev(`(async()=>{document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));await arrowBoxGame.startLevel(8);return 1})()`);
+    await sleep(500);
+    const r = JSON.parse(await ev(`JSON.stringify({over:document.documentElement.scrollHeight>innerHeight+1,boardBottom:arrowBoxGame.renderer.layout.board.y+arrowBoxGame.renderer.layout.board.h,canvasH:arrowBoxGame.renderer.height})`));
+    ok(!r.over && r.boardBottom <= r.canvasH + 1, `${w}x${h}: fits (board bottom ${Math.round(r.boardBottom)} / canvas ${r.canvasH})`);
+    await shot(`03_game_${w}x${h}`);
+  }
+  await size(390, 844, true);
+  await ev(`(async()=>{await arrowBoxGame.openMap();return 1})()`);
+  await sleep(800);
+  ok(await ev(`document.querySelectorAll('.lv-node').length >= 30`), 'world map renders level nodes');
+  await shot('04_map');
+
+  ok(errors.length === 0, 'no JS errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+  ws.close();
+}
+
+main()
+  .catch((e) => { console.error(e); failures++; })
+  .finally(() => {
+    chrome.kill();
+    server.close();
+    try { fs.rmSync(profile, { recursive: true, force: true }); } catch (_) {}
+    console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
+    process.exit(failures ? 1 : 0);
+  });

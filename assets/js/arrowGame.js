@@ -1,0 +1,1459 @@
+// Core Game Controller for Arrow Box Puzzle (Arrow Puzzle + Screw Box Twist)
+(function (global) {
+  'use strict';
+
+  const STORAGE_KEY = 'arrow_box_puzzle_save_v1';
+
+  // Boosters unlock as the player progresses; each unlock comes with free charges.
+  // With no charges left a booster can be bought with coins.
+  const BOOSTERS = {
+    hint: { unlock: 1, price: 25, free: 3, icon: '💡', name: 'Hint', text: 'Shows a rope that is safe to pull right now.' },
+    cut: { unlock: 4, price: 50, free: 2, icon: '✂️', name: 'Scissors', text: 'Cut any rope free, even when another rope blocks it.' },
+    spool: { unlock: 7, price: 70, free: 2, icon: '🧵', name: '+1 Pin', text: 'Adds an extra pin to the dock so one more rope can wait.' },
+    reveal: { unlock: 12, price: 35, free: 2, icon: '👁️', name: 'Reveal', text: 'Shows the color of every mystery "?" rope.' }
+  };
+  const START_COINS = 100;
+  const CONTINUE_PRICE = 60;
+  const MAX_EXTRA_SPOOLS = 3;
+  function levelReward(level) {
+    return 10 + Math.floor(level / 3) * 2;
+  }
+
+  class ArrowBoxGame {
+    constructor() {
+      this.canvas = document.getElementById('gameCanvas');
+      this.renderer = new global.ArrowRenderer(this.canvas);
+      this.sound = new global.AudioEngine();
+
+      this.save = this.loadSave();
+      this.sound.sfxEnabled = this.save.sfx;
+      this.sound.musicEnabled = this.save.music;
+
+      this.state = null;
+      this.lastTime = performance.now();
+      this.running = false;
+
+      this.fx = global.FxParticles ? global.FxParticles.create(700, 24) : null;
+      if (global.UiFx) {
+        global.UiFx.init(document.getElementById('fxTop'), document.getElementById('fxBack'));
+        this.homeAmbient = global.UiFx.ambient(document.getElementById('homeAmbient'));
+      }
+      this.sky = global.SkyShader ? global.SkyShader.create(document.getElementById('skyBg')) : null;
+      if (this.sky) this.sky.start();
+      this.homeProps = global.HomeProps ? global.HomeProps.create(document.getElementById('homeProps')) : null;
+      this.levelMap = global.LevelMap ? new global.LevelMap(this) : null;
+      this.splitTitle();
+      this.bindUI();
+      this.bindInput();
+      this.bindButtonFx();
+      this.updateSettingsUI();
+      this.showScreen('home');
+
+      // Preload levels.json & levelOrder.json
+      this.levelsReady = global.ArrowLevels.load();
+
+      // Re-layout on any size / orientation change (window resize, rotation, portal iframe resize)
+      const relayout = () => {
+        if (this.state) this.renderer.resize();
+      };
+      window.addEventListener('gameviewport', relayout);
+      window.addEventListener('resize', relayout);
+      if (global.ResizeObserver) new ResizeObserver(relayout).observe(document.querySelector('.canvas-wrap'));
+
+      // Pause + mute while the tab/app is hidden (required by portals, saves battery on mobile)
+      document.addEventListener('visibilitychange', () => {
+        this.hidden = document.hidden;
+        this.sound.setMuted(this.hidden || this.adMuted);
+        if (!this.hidden) this.lastTime = performance.now();
+      });
+
+      // Portal SDK (no-op on plain web)
+      this.platform = global.Platform || null;
+      if (this.platform) {
+        this.platform.onMute((m) => {
+          this.adMuted = m;
+          this.sound.setMuted(m || this.hidden);
+        });
+        this.platform.init().then(() => this.levelsReady).then(() => this.platform.loadingFinished());
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && this.state && document.getElementById('screenGame').classList.contains('active')) {
+          const modal = document.getElementById('modalSettings');
+          if (modal.classList.contains('open')) document.getElementById('btnResume').click();
+          else if (this.state.status === 'playing') document.getElementById('btnSettings').click();
+        }
+      });
+
+      this.loop = this.loop.bind(this);
+      requestAnimationFrame(this.loop);
+    }
+
+    loadSave() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            level: Math.max(1, parsed.level | 0),
+            sfx: parsed.sfx !== false,
+            music: parsed.music !== false,
+            coins: typeof parsed.coins === 'number' ? parsed.coins : START_COINS,
+            boosters: Object.assign({ hint: 0, cut: 0, spool: 0, reveal: 0 }, parsed.boosters || {}),
+            seen: Object.assign({}, parsed.seen || {}),
+            stars: Object.assign({}, parsed.stars || {})
+          };
+        }
+      } catch (_) {}
+      return { level: 1, sfx: true, music: true, coins: START_COINS, boosters: { hint: 0, cut: 0, spool: 0, reveal: 0 }, seen: {}, stars: {} };
+    }
+
+    persistSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.save));
+      } catch (_) {}
+    }
+
+    bindUI() {
+      const $ = (id) => document.getElementById(id);
+
+      const play = (e) => {
+        this.sound.play('button');
+        this.sound.startMusic();
+        this.transition(() => this.startLevel(this.save.level), e, 'LEVEL ' + this.save.level);
+      };
+      $('btnPlay').addEventListener('click', play);
+      $('btnMap').addEventListener('click', (e) => {
+        this.sound.play('button');
+        this.sound.startMusic();
+        this.transition(() => this.openMap(), e, 'WORLD MAP');
+      });
+      $('btnMapBack').addEventListener('click', (e) => {
+        this.sound.play('button');
+        this.transition(() => this.showScreen('home'), e);
+      });
+      $('nextCard').addEventListener('click', play);
+
+      $('btnHome').addEventListener('click', (e) => {
+        this.sound.play('button');
+        $('modalSettings').classList.remove('open');
+        this.paused = false;
+        this.transition(() => this.showScreen('home'), e);
+      });
+
+      $('btnRestart').addEventListener('click', (e) => {
+        this.sound.play('button');
+        $('modalSettings').classList.remove('open');
+        this.paused = false;
+        this.transition(() => this.startLevel(this.state.level), e, 'LEVEL ' + this.state.level);
+      });
+
+      document.querySelectorAll('.booster-tray .booster').forEach((el) => {
+        el.addEventListener('click', () => this.onBoosterButton(el.dataset.booster));
+      });
+
+      $('btnBoosterOk').addEventListener('click', () => {
+        this.sound.play('button');
+        $('modalBooster').classList.remove('open');
+        const btn = this.lastUnlockBtn;
+        if (btn && global.UiFx) {
+          const p = global.UiFx.at(btn.querySelector('.b-ring'));
+          setTimeout(() => {
+            global.UiFx.pop(p.x, p.y, '#FFD23F');
+            this.sound.play('sparkle');
+          }, 120);
+        }
+        if (this.unlockQueue && this.unlockQueue.length) this.showNextUnlock();
+        else this.showLevelBanner();
+      });
+
+      $('btnContinue').addEventListener('click', () => this.continueAfterFail());
+
+      $('btnSettings').addEventListener('click', () => {
+        this.sound.play('button');
+        this.openSettings(true);
+      });
+
+      $('btnSettingsHome').addEventListener('click', () => {
+        this.sound.play('button');
+        this.openSettings(false);
+      });
+
+      const closeSettings = () => {
+        this.sound.play('button');
+        $('modalSettings').classList.remove('open');
+        this.sound.setMuffled(false);
+        this.paused = false;
+        if (this.platform && this.state && this.state.status === 'playing' && $('screenGame').classList.contains('active')) {
+          this.platform.gameplayStart();
+        }
+      };
+      $('btnCloseSettings').addEventListener('click', closeSettings);
+      $('btnResume').addEventListener('click', closeSettings);
+
+      $('toggleSfx').addEventListener('change', (e) => {
+        this.save.sfx = e.target.checked;
+        this.sound.sfxEnabled = this.save.sfx;
+        this.persistSave();
+      });
+
+      $('toggleMusic').addEventListener('change', (e) => {
+        this.save.music = e.target.checked;
+        this.sound.setMusicEnabled(this.save.music);
+        this.persistSave();
+      });
+
+      $('btnNextLevel').addEventListener('click', (e) => {
+        this.sound.play('button');
+        const next = this.state ? this.state.level + 1 : this.save.level;
+        this.transition(async () => {
+          this.closeWin();
+          if (this.platform) await this.platform.commercialBreak();
+          return this.startLevel(next);
+        }, e, 'LEVEL ' + next);
+      });
+
+      $('btnWinHome').addEventListener('click', (e) => {
+        this.sound.play('button');
+        const done = this.state ? this.state.level : null;
+        this.transition(() => {
+          this.closeWin();
+          return this.openMap({ celebrate: done });
+        }, e, 'WORLD MAP');
+      });
+
+      ['toggleSfx', 'toggleMusic'].forEach((id) => $(id).addEventListener('change', () => this.sound.play('toggle')));
+
+      $('btnRetry').addEventListener('click', (e) => {
+        this.sound.play('button');
+        this.stopCountdown();
+        this.transition(async () => {
+          $('overlayFail').classList.remove('open');
+          if (this.platform) await this.platform.commercialBreak();
+          return this.startLevel(this.state.level);
+        }, e, 'LEVEL ' + this.state.level);
+      });
+    }
+
+    // Circular wipe: cover from the tap point, run `fn` (may be async), reveal from center
+    async transition(fn, evt, label, sub) {
+      if (this.transitioning) return;
+      this.transitioning = true;
+      const el = document.getElementById('sceneWipe');
+      const shell = document.querySelector('.app-shell').getBoundingClientRect();
+      const w = shell.width, h = shell.height;
+      const cx = evt && evt.clientX != null ? evt.clientX - shell.left : w / 2;
+      const cy = evt && evt.clientY != null ? evt.clientY - shell.top : h / 2;
+      // generous radius so no corner ever peeks through (also covers zoom/safe-area offsets)
+      const R = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) * 1.08 + 60;
+      const ease = 'cubic-bezier(0.65, 0, 0.35, 1)';
+      try {
+        document.getElementById('wipeLabel').textContent = label || '';
+        document.getElementById('wipeSub').textContent = sub || '';
+        el.style.display = 'flex';
+        this.sound.play('whoosh', 0.45);
+        if (el.animate) {
+          await el.animate(
+            [{ clipPath: 'circle(0px at ' + cx + 'px ' + cy + 'px)' }, { clipPath: 'circle(' + R + 'px at ' + cx + 'px ' + cy + 'px)' }],
+            { duration: 460, easing: ease, fill: 'forwards' }
+          ).finished;
+        }
+        await fn();
+        await new Promise((r) => setTimeout(r, 220));
+        const R2 = Math.hypot(w / 2, h / 2) * 1.08 + 60;
+        if (el.animate) {
+          await el.animate(
+            [{ clipPath: 'circle(' + R2 + 'px at 50% 50%)' }, { clipPath: 'circle(0px at 50% 50%)' }],
+            { duration: 520, easing: ease, fill: 'forwards' }
+          ).finished;
+        }
+      } finally {
+        el.style.display = 'none';
+        this.transitioning = false;
+      }
+    }
+
+    // Home "next picture" card: mystery silhouette of the next level + collection progress
+    async refreshHomeCard() {
+      if (this.levelsReady) await this.levelsReady;
+      const lv = this.save.level;
+      const def = global.ArrowLevels.getLevel(lv);
+      const total = 30;
+      const collected = Math.min(total, lv - 1);
+      const cv = document.getElementById('nextPicture');
+      if (def.mask) global.ArrowRenderer.drawPicture(cv, def.mask, { '#': '#4A6FA8' });
+      else cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+      document.getElementById('nextName').textContent = 'Level ' + lv + ' · ???';
+      document.getElementById('collectBar').style.width = Math.round((collected / total) * 100) + '%';
+      document.getElementById('collectText').textContent = collected + ' / ' + total + ' pictures collected';
+    }
+
+    updateSettingsUI() {
+      document.getElementById('toggleSfx').checked = this.save.sfx;
+      document.getElementById('toggleMusic').checked = this.save.music;
+      document.getElementById('homeLevelBadge').textContent = 'Level ' + this.save.level;
+      this.updateCoinsUI();
+      if (document.getElementById('screenHome').classList.contains('active')) this.refreshHomeCard();
+    }
+
+    openSettings(inGame) {
+      const $ = (id) => document.getElementById(id);
+      $('settingsTitle').textContent = inGame ? 'PAUSED' : 'SETTINGS';
+      $('pauseActions').style.display = inGame ? 'flex' : 'none';
+      $('btnResume').style.display = inGame ? 'block' : 'none';
+      $('modalSettings').classList.add('open');
+      this.sound.setMuffled(true);
+      if (inGame) {
+        this.paused = true;
+        if (this.platform) this.platform.gameplayStop();
+      }
+    }
+
+    updateHud() {
+      const s = this.state;
+      if (!s) return;
+      const done = s.queueTotal - s.boxQueue.length - s.activeBoxes.filter((b) => b && !b.leaving).length;
+      const pct = s.status === 'won' ? 100 : Math.round((Math.max(0, done) / Math.max(1, s.queueTotal)) * 100);
+      if (pct !== this._hudPct) {
+        this._hudPct = pct;
+        document.getElementById('hudProgress').style.width = pct + '%';
+      }
+    }
+
+    updateCoinsUI(bump) {
+      const shown = this.displayCoins == null ? this.save.coins : this.displayCoins;
+      document.querySelectorAll('.coinCount').forEach((el) => (el.textContent = shown));
+      if (bump) {
+        const pill = document.getElementById('hudCoinPill');
+        pill.classList.remove('bump');
+        void pill.offsetWidth;
+        pill.classList.add('bump');
+      }
+    }
+
+    // ---------------------------------------------------------------- boosters
+    isUnlocked(key) {
+      const lv = this.state ? this.state.level : this.save.level;
+      return lv >= BOOSTERS[key].unlock || !!this.save.seen[key];
+    }
+
+    updateBoosterUI() {
+      const s = this.state;
+      document.querySelectorAll('.booster-tray .booster').forEach((el) => {
+        const key = el.dataset.booster;
+        const cfg = BOOSTERS[key];
+        const badge = el.querySelector('.b-badge');
+        const unlocked = this.isUnlocked(key);
+        el.classList.toggle('locked', !unlocked);
+        el.classList.toggle('active', !!(s && key === 'cut' && s.mode === 'cut'));
+        if (!unlocked) {
+          badge.className = 'b-badge';
+          badge.textContent = 'Lv' + cfg.unlock;
+          return;
+        }
+        const n = this.save.boosters[key] || 0;
+        if (n > 0) {
+          badge.className = 'b-badge';
+          badge.textContent = n;
+        } else {
+          badge.className = 'b-badge price';
+          badge.innerHTML = '<img src="assets/UI/Icon-Coin-Button.svg" alt="" />' + cfg.price;
+        }
+      });
+    }
+
+    // Spend a charge, or coins when out of charges. Returns true if paid.
+    payBooster(key) {
+      const cfg = BOOSTERS[key];
+      if ((this.save.boosters[key] || 0) > 0) {
+        this.save.boosters[key]--;
+      } else if (this.save.coins >= cfg.price) {
+        this.save.coins -= cfg.price;
+        this.updateCoinsUI(true);
+      } else {
+        this.state.toast = { text: 'Not enough coins', t: 1.4 };
+        return false;
+      }
+      this.state.boostersUsed++;
+      this.persistSave();
+      this.updateBoosterUI();
+      return true;
+    }
+
+    canAfford(key) {
+      return (this.save.boosters[key] || 0) > 0 || this.save.coins >= BOOSTERS[key].price;
+    }
+
+    onBoosterButton(key) {
+      const s = this.state;
+      if (!s || s.status !== 'playing') return;
+      this.sound.play('button');
+      if (!this.isUnlocked(key)) {
+        s.toast = { text: BOOSTERS[key].name + ' unlocks at level ' + BOOSTERS[key].unlock, t: 1.6 };
+        return;
+      }
+      if (!this.canAfford(key)) {
+        s.toast = { text: 'Not enough coins', t: 1.4 };
+        return;
+      }
+      if (key === 'hint') {
+        if (s.hintArrowId) return;
+        if (this.triggerHint()) this.payBooster('hint');
+      } else if (key === 'cut') {
+        s.mode = s.mode === 'cut' ? null : 'cut';
+        s.toast = s.mode === 'cut' ? { text: '✂️ Tap any rope to cut it free', t: 999 } : null;
+        this.updateBoosterUI();
+      } else if (key === 'spool') {
+        if (s.dock.length >= s.baseDock + MAX_EXTRA_SPOOLS) {
+          s.toast = { text: 'Dock is at max size', t: 1.4 };
+          return;
+        }
+        if (this.payBooster('spool')) this.addDockSpool();
+      } else if (key === 'reveal') {
+        const hidden = s.arrows.filter((a) => a.hidden && !a.removing);
+        if (hidden.length === 0) {
+          s.toast = { text: 'No mystery ropes here', t: 1.4 };
+          return;
+        }
+        if (this.payBooster('reveal')) {
+          for (const a of hidden) {
+            a.hidden = false;
+            a.revealAnim = 1;
+          }
+          this.sound.play('boxClear');
+        }
+      }
+    }
+
+    addDockSpool() {
+      const s = this.state;
+      s.dock.push(null);
+      s.dockLen.push(0);
+      s.dockWind.push(0);
+      s.dockIncoming.push(null);
+      s.dockOutgoing.push(null);
+      s.dockPop.push(1);
+      if (this.solverModel) this.solverModel.dockSize = s.dock.length;
+      this.renderer.computeLayout(s);
+      this.sound.play('dock');
+    }
+
+    continueAfterFail() {
+      const s = this.state;
+      if (!s || s.status !== 'lost') return;
+      const price = CONTINUE_PRICE + s.continues * 30;
+      if (this.save.coins < price) return;
+      this.sound.play('button');
+      this.stopCountdown();
+      this.save.coins -= price;
+      s.continues++;
+      this.persistSave();
+      this.updateCoinsUI(true);
+      document.getElementById('overlayFail').classList.remove('open');
+      s.status = 'playing';
+      if (this.platform) this.platform.gameplayStart();
+      this.addDockSpool();
+    }
+
+    // Queue "new booster" popups for boosters unlocked at this level
+    queueUnlocks(level) {
+      this.unlockQueue = Object.keys(BOOSTERS).filter((k) => level >= BOOSTERS[k].unlock && !this.save.seen[k]);
+      this.showNextUnlock();
+    }
+
+    showNextUnlock() {
+      if (!this.unlockQueue || this.unlockQueue.length === 0) return;
+      const key = this.unlockQueue.shift();
+      const cfg = BOOSTERS[key];
+      this.save.seen[key] = true;
+      this.save.boosters[key] = (this.save.boosters[key] || 0) + cfg.free;
+      this.persistSave();
+      this.updateBoosterUI();
+      const src = document.querySelector('.booster-tray .booster[data-booster="' + key + '"] .b-ring');
+      document.getElementById('boosterIcon').innerHTML =
+        '<div class="booster" data-booster="' + key + '" style="pointer-events:none;width:auto">' + (src ? src.outerHTML : cfg.icon) + '</div>';
+      document.getElementById('boosterText').innerHTML = '<b>' + cfg.name + '</b> — ' + cfg.text;
+      document.getElementById('btnBoosterOk').textContent = 'GOT IT · +' + cfg.free + ' FREE';
+      document.getElementById('modalBooster').classList.add('open');
+      this.sound.play('popup');
+      setTimeout(() => {
+        const ic = document.querySelector('#boosterIcon .b-ring');
+        if (ic && global.UiFx) {
+          const p = global.UiFx.at(ic);
+          global.UiFx.sparkles(p.x, p.y, { count: 14, radius: 70, stagger: 0.5 });
+        }
+      }, 650);
+      const btn = document.querySelector('.booster-tray .booster[data-booster="' + key + '"]');
+      this.lastUnlockBtn = btn;
+      if (btn) {
+        btn.classList.add('pulse');
+        setTimeout(() => btn.classList.remove('pulse'), 4500);
+      }
+    }
+
+    async openMap(opts) {
+      this.showScreen('map');
+      if (this.levelMap) await this.levelMap.open(opts);
+    }
+
+    showScreen(name) {
+      document.getElementById('screenHome').classList.toggle('active', name === 'home');
+      document.getElementById('screenGame').classList.toggle('active', name === 'game');
+      document.getElementById('screenMap').classList.toggle('active', name === 'map');
+      document.getElementById('overlayWin').classList.remove('open');
+      document.getElementById('overlayFail').classList.remove('open');
+      this.updateSettingsUI();
+      if (this.homeAmbient) {
+        if (name === 'home') this.homeAmbient.start();
+        else this.homeAmbient.stop();
+      }
+      if (this.homeProps) {
+        if (name === 'home') this.homeProps.start();
+        else this.homeProps.stop();
+      }
+      if (this.sky) this.sky.setCalm(name === 'home' ? 0 : name === 'map' ? 0.3 : 1);
+      this.sound.setTrack(name === 'game' ? 'game' : 'menu');
+      this.sound.setMuffled(false);
+      if (name !== 'game' && this.platform) this.platform.gameplayStop();
+      if (name === 'game') {
+        this.renderer.resize();
+      }
+    }
+
+    newBox(color) {
+      return {
+        color,
+        filled: 0,
+        pending: 0,
+        wind: [0, 0, 0],
+        slotPop: [0, 0, 0],
+        popAnim: 0,
+        enterAnim: 1,
+        completeTimer: -1,
+        leaveAnim: 0,
+        leaving: false
+      };
+    }
+
+    async startLevel(levelNum) {
+      if (this.levelsReady) await this.levelsReady;
+      const def = global.ArrowLevels.getLevel(levelNum);
+      this.levelDef = def;
+      const queue = def.boxQueue.slice();
+      const activeBoxes = [];
+      for (let i = 0; i < def.activeBoxCount && queue.length > 0; i++) {
+        activeBoxes.push(this.newBox(queue.shift()));
+      }
+      const n = def.dockSize;
+
+      this.state = {
+        level: def.level,
+        rows: def.rows,
+        cols: def.cols,
+        arrows: def.arrows.map((a) => ({
+          id: a.id,
+          color: a.color,
+          dir: a.dir,
+          cells: a.cells,
+          hidden: !!a.hidden,
+          revealAnim: 0,
+          removing: false,
+          bonk: null
+        })),
+        name: def.name || '',
+        art: def.art || null,
+        mask: def.mask || null,
+        baseDock: def.dockSize,
+        continues: 0,
+        mode: null,
+        reveal: null,
+        queueTotal: def.boxQueue.length,
+        toast: null,
+        activeBoxes,
+        boxQueue: queue,
+        dock: new Array(n).fill(null), // color of a rope fully stored on the dock spool
+        dockLen: new Array(n).fill(0),
+        dockWind: new Array(n).fill(0),
+        dockIncoming: new Array(n).fill(null),
+        dockOutgoing: new Array(n).fill(null),
+        dockPop: new Array(n).fill(0),
+        flyingRopes: [],
+        particles: [],
+        hintArrowId: null,
+        blockerArrowId: null,
+        blockerFlash: 0,
+        status: 'playing' // 'playing' | 'won' | 'lost'
+      };
+
+      this.solverModel = global.ArrowSolver ? global.ArrowSolver.buildModel(def) : null;
+      this.levelToken = (this.levelToken || 0) + 1;
+      if (this.fx) this.fx.clear();
+      this.state.fx = this.fx;
+      this.state.time = 0;
+      this.state.combo = 0;
+      this.state.lastClear = -99;
+      this.state.boostersUsed = 0;
+      this.state.warnedLastPin = false;
+      this.stopCountdown();
+      if (global.UiFx) global.UiFx.clear();
+      document.getElementById('overlayWin').classList.remove('open');
+      document.getElementById('overlayFail').classList.remove('open');
+      document.getElementById('hudCoinPill').classList.remove('raised');
+      this.difficulty = this.rateDifficulty();
+
+      document.getElementById('hudLevel').textContent = 'Level ' + def.level;
+      document.getElementById('modalBooster').classList.remove('open');
+      this.showScreen('game');
+      this.renderer.resize();
+      this.renderer.layout = null;
+      this.renderer.computeLayout(this.state);
+      this._hudPct = -1;
+      this.paused = false;
+      if (this.platform) this.platform.gameplayStart();
+      this.updateBoosterUI();
+      this.queueUnlocks(def.level);
+      if (!document.getElementById('modalBooster').classList.contains('open')) this.showLevelBanner();
+    }
+
+    bindInput() {
+      const handleTap = (clientX, clientY) => {
+        if (!this.state || this.state.status !== 'playing') return;
+        const rect = this.canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        const arrow = this.renderer.hitTestArrow(x, y, this.state);
+        if (arrow) {
+          if (this.state.mode === 'cut') this.cutArrow(arrow);
+          else this.onArrowTap(arrow);
+        }
+      };
+
+      this.canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.sound.startMusic();
+        handleTap(e.clientX, e.clientY);
+      });
+    }
+
+    // Returns { arrow, steps } for the first rope in this arrow's line of fire
+    findBlocker(arrow) {
+      const s = this.state;
+      const cellToArrow = new Map();
+      for (const other of s.arrows) {
+        if (other.id === arrow.id || other.removing) continue;
+        for (const [r, c] of other.cells) {
+          cellToArrow.set(r + ',' + c, other);
+        }
+      }
+      const head = arrow.cells[arrow.cells.length - 1];
+      const d = global.ArrowLevels.DIRS[arrow.dir];
+      let r = head[0] + d.dr;
+      let c = head[1] + d.dc;
+      let steps = 1;
+      while (r >= 0 && r < s.rows && c >= 0 && c < s.cols) {
+        const hit = cellToArrow.get(r + ',' + c);
+        if (hit) return { arrow: hit, steps };
+        r += d.dr;
+        c += d.dc;
+        steps++;
+      }
+      return null;
+    }
+
+    startBonk(arrow, dist, blocker) {
+      const cell = this.renderer.layout.grid.cellSize;
+      arrow.bonk = {
+        t: 0,
+        offset: 0,
+        dist,
+        tOut: Math.max(0.07, dist / (cell * 13)),
+        tHold: 0.05,
+        tBack: 0.26,
+        hit: false,
+        blocker
+      };
+    }
+
+    onArrowTap(arrow) {
+      const s = this.state;
+      if (arrow.bonk) return;
+      const cell = this.renderer.layout.grid.cellSize;
+      const blocked = this.findBlocker(arrow);
+      if (blocked) {
+        // Slide forward until the tip touches the blocking rope, then spring back
+        this.startBonk(arrow, Math.max(cell * 0.15, (blocked.steps - 0.52) * cell), blocked.arrow);
+        return;
+      }
+
+      this.launchArrow(arrow);
+    }
+
+    // Scissors booster: free a rope regardless of what blocks it
+    cutArrow(arrow) {
+      const s = this.state;
+      if (arrow.bonk || arrow.removing) return;
+      if (this.findOpenBoxIndex(arrow.color) === -1 && this.findOpenDockIndex() === -1) {
+        s.toast = { text: 'No free spool for that rope', t: 1.4 };
+        return;
+      }
+      if (!this.payBooster('cut')) return;
+      s.mode = null;
+      s.toast = null;
+      arrow.hidden = false;
+      this.updateBoosterUI();
+      const bt = this.renderer.boardTrack(arrow, s);
+      const mid = global.ArrowRenderer.pointAt(bt.path, bt.ropeLen * 0.5);
+      if (this.fx) {
+        this.fx.burst('spark', mid.x, mid.y, 14, 420, ['#FFFFFF', '#FFE58A'], 0.4, 6, 0, 0);
+        this.fx.burst('glint', mid.x, mid.y, 5, 90, '#FFFFFF', 0.6, 9, 0, 0);
+        this.fx.spawn('ring', mid.x, mid.y, 0, 0, 0.4, 26, '#FFFFFF', 0, 0);
+        this.fx.text('Snip!', mid.x, mid.y - 24, '#FFFFFF', '#C2253F', 30, 0.9);
+      }
+      this.sound.play('snip');
+      this.launchArrow(arrow);
+    }
+
+    // Send a free rope to a matching holder, or to the dock
+    launchArrow(arrow) {
+      const s = this.state;
+      const cell = this.renderer.layout.grid.cellSize;
+      s.hintArrowId = null;
+
+      const layout = this.renderer.layout;
+      const targetBoxIdx = this.findOpenBoxIndex(arrow.color);
+      let targetDockIdx = -1;
+      if (targetBoxIdx === -1) {
+        targetDockIdx = this.findOpenDockIndex();
+        if (targetDockIdx === -1) {
+          this.startBonk(arrow, cell * 0.22, null);
+          this.checkLoseCondition();
+          return;
+        }
+      }
+
+      arrow.removing = true;
+      this.sound.play('tap');
+      this.revealFreeRopes();
+
+      let spool, onWind, onArrive;
+      if (targetBoxIdx !== -1) {
+        const box = s.activeBoxes[targetBoxIdx];
+        const slotIdx = Math.min(2, box.filled + box.pending);
+        box.pending++;
+        spool = layout.boxRects[targetBoxIdx].slots[slotIdx];
+        onWind = (f) => { box.wind[slotIdx] = f; };
+        onArrive = () => this.onRopeArriveBox(box, targetBoxIdx, slotIdx);
+      } else {
+        const di = targetDockIdx;
+        s.dockIncoming[di] = arrow.color;
+        spool = layout.dockSlots[di];
+        onWind = (f) => { s.dockWind[di] = f; };
+      }
+
+      const entry = global.ArrowRenderer.spoolEntry(spool, 0);
+      const ft = this.renderer.flightTrack(arrow, s, entry);
+      const turnH = (spool.coilBottom - spool.coilTop) / global.ArrowRenderer.COIL_TURNS;
+      const rope = {
+        kind: 'launch',
+        color: arrow.color,
+        path: ft.path,
+        ropeLen: ft.ropeLen,
+        boardLen: ft.boardLen,
+        h: ft.ropeLen,
+        v: cell * 9,
+        endWidth: Math.max(3, turnH * 1.15),
+        onWind
+      };
+      if (targetDockIdx !== -1) {
+        const di = targetDockIdx;
+        onArrive = () => this.onRopeArriveDock(di, arrow.color, rope.ropeLen);
+      }
+      rope.onArrive = onArrive;
+      s.flyingRopes.push(rope);
+    }
+
+    // Mystery ropes show their color once nothing blocks them
+    revealFreeRopes() {
+      for (const a of this.state.arrows) {
+        if (a.hidden && !a.removing && !this.findBlocker(a)) {
+          a.hidden = false;
+          a.revealAnim = 1;
+          const bt = this.renderer.boardTrack(a, this.state);
+          const mid = global.ArrowRenderer.pointAt(bt.path, bt.ropeLen * 0.5);
+          if (this.fx) {
+            const c = global.ArrowColors.get(a.color);
+            this.fx.burst('glint', mid.x, mid.y, 4, 60, '#FFFFFF', 0.6, 10, 0, 0);
+            this.fx.burst('puff', mid.x, mid.y, 5, 50, c.light, 0.5, 8, 0, 0);
+          }
+        }
+      }
+    }
+
+    findOpenBoxIndex(colorId) {
+      const boxes = this.state.activeBoxes;
+      for (let i = 0; i < boxes.length; i++) {
+        const b = boxes[i];
+        if (b && !b.leaving && b.color === colorId && b.filled + b.pending < 3) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    findOpenDockIndex() {
+      const s = this.state;
+      for (let i = 0; i < s.dock.length; i++) {
+        if (s.dock[i] === null && !s.dockIncoming[i] && !s.dockOutgoing[i]) return i;
+      }
+      return -1;
+    }
+
+    onRopeArriveBox(box, boxIdx, slotIdx) {
+      const s = this.state;
+      if (s.activeBoxes[boxIdx] !== box) return;
+      box.pending = Math.max(0, box.pending - 1);
+      box.filled++;
+      box.wind[slotIdx] = 1;
+      box.slotPop[slotIdx] = 1;
+      if (box.filled < 3) this.sound.play('place' + Math.min(3, box.filled));
+
+      const spool = this.renderer.layout.boxRects[boxIdx].slots[slotIdx];
+      this.fxWind(spool.x, spool.yBase - spool.sh * 0.5, box.color);
+      if (box.filled >= 3) {
+        box.popAnim = 1;
+        box.completeTimer = 0.32;
+        this.sound.play('boxClear');
+        const rect = this.renderer.layout.boxRects[boxIdx];
+        this.fxHolderClear(rect, box.color);
+      } else {
+        this.checkWinOrLose();
+      }
+    }
+
+    replaceBox(boxIdx) {
+      const s = this.state;
+      if (s.boxQueue.length > 0) {
+        s.activeBoxes[boxIdx] = this.newBox(s.boxQueue.shift());
+        this.pullMatchingFromDock(boxIdx);
+      } else {
+        s.activeBoxes[boxIdx] = null;
+      }
+      this.checkWinOrLose();
+    }
+
+    onRopeArriveDock(dockIdx, colorId, ropeLen) {
+      const s = this.state;
+      s.dockIncoming[dockIdx] = null;
+      s.dock[dockIdx] = colorId;
+      s.dockLen[dockIdx] = ropeLen;
+      s.dockWind[dockIdx] = 1;
+      s.dockPop[dockIdx] = 1;
+      this.sound.play('dock');
+      const pin = this.renderer.layout.dockSlots[dockIdx];
+      if (this.fx) {
+        const c = global.ArrowColors.get(colorId);
+        this.fx.burst('default', pin.x, pin.yBase - pin.sh * 0.5, 6, 120, [c.fill, c.light], 0.45, 3, 300, 40);
+      }
+      const free = s.dock.filter((d, i) => d === null && !s.dockIncoming[i]).length;
+      if (free === 1 && !s.warnedLastPin && this.fx) {
+        s.warnedLastPin = true;
+        this.fx.text('Last pin!', pin.x < this.renderer.width / 2 ? this.renderer.width * 0.5 : this.renderer.width * 0.5, pin.yBase + pin.sw * 0.2, '#FFB703', '#7A3D00', 26, 1.2);
+      }
+
+      const boxIdx = this.findOpenBoxIndex(colorId);
+      if (boxIdx !== -1) {
+        this.transferDockToBox(dockIdx, boxIdx);
+      } else {
+        this.checkWinOrLose();
+      }
+    }
+
+    pullMatchingFromDock(boxIdx) {
+      const s = this.state;
+      const box = s.activeBoxes[boxIdx];
+      if (!box) return;
+      for (let i = 0; i < s.dock.length; i++) {
+        if (box.filled + box.pending >= 3) break;
+        if (s.dock[i] === box.color) {
+          this.transferDockToBox(i, boxIdx);
+        }
+      }
+    }
+
+    // Unwind a rope from a dock spool and wind it onto a box spool
+    transferDockToBox(dockIdx, boxIdx) {
+      const s = this.state;
+      const box = s.activeBoxes[boxIdx];
+      const colorId = s.dock[dockIdx];
+      if (!box || !colorId) return;
+
+      s.dock[dockIdx] = null;
+      s.dockOutgoing[dockIdx] = colorId;
+      const slotIdx = Math.min(2, box.filled + box.pending);
+      box.pending++;
+
+      const layout = this.renderer.layout;
+      const from = layout.dockSlots[dockIdx];
+      const to = layout.boxRects[boxIdx].slots[slotIdx];
+      const path = this.renderer.transferTrack(
+        global.ArrowRenderer.spoolEntry(from, 0.5),
+        global.ArrowRenderer.spoolEntry(to, 0)
+      );
+      const turnH = (to.coilBottom - to.coilTop) / global.ArrowRenderer.COIL_TURNS;
+      s.flyingRopes.push({
+        kind: 'transfer',
+        color: colorId,
+        path,
+        ropeLen: s.dockLen[dockIdx] || layout.grid.cellSize * 2,
+        boardLen: 0,
+        h: 0,
+        v: 200,
+        endWidth: Math.max(3, turnH * 1.15),
+        onUnwind: (f) => { s.dockWind[dockIdx] = f; },
+        onWind: (f) => { box.wind[slotIdx] = f; },
+        onArrive: () => {
+          s.dockOutgoing[dockIdx] = null;
+          s.dockWind[dockIdx] = 0;
+          this.onRopeArriveBox(box, boxIdx, slotIdx);
+        }
+      });
+    }
+
+    checkWinOrLose() {
+      const s = this.state;
+      if (s.status !== 'playing') return;
+
+      // Win: all arrows removed, all boxes cleared, no tokens flying
+      const anyArrowsLeft = s.arrows.some((a) => !a.removing);
+      const anyBoxesLeft = s.activeBoxes.some((b) => b !== null) || s.boxQueue.length > 0;
+      if (!anyArrowsLeft && !anyBoxesLeft && s.flyingRopes.length === 0) {
+        s.status = 'won';
+        s.mode = null;
+        if (this.platform) this.platform.gameplayStop();
+        const stars = s.continues > 0 ? 1 : s.boostersUsed > 0 ? 2 : 3;
+        const firstClear = s.level >= this.save.level;
+        const reward = firstClear ? levelReward(s.level) : Math.max(3, Math.ceil(levelReward(s.level) / 3));
+        const bonus = stars === 3 && (this.save.stars[s.level] || 0) < 3 ? 5 : 0;
+        this.save.stars[s.level] = Math.max(this.save.stars[s.level] || 0, stars);
+        if (stars === 3 && this.platform) this.platform.happyTime();
+        this.displayCoins = this.save.coins;
+        this.save.level = Math.max(this.save.level, s.level + 1);
+        this.save.coins += reward + bonus;
+        this.persistSave();
+        this.sound.play('win');
+        // Picture reveal: the cleared silhouette lights up as the object it depicts
+        s.reveal = { t: 0 };
+        s.toast = s.name ? { text: s.name + '!', t: 2.4, big: true } : null;
+        const token = this.levelToken;
+        const b = this.renderer.layout.board;
+        for (let i = 0; i < 6; i++) {
+          setTimeout(() => {
+            if (this.levelToken !== token || !this.fx) return;
+            const x = b.x + b.w * (0.2 + Math.random() * 0.6), y = b.y + b.h * (0.2 + Math.random() * 0.6);
+            this.fx.burst('glint', x, y, 4, 60, '#FFFFFF', 0.8, 12, 0, 0);
+            this.fx.burst('star', x, y, 5, 260, ['#FFD23F', '#FFF2A8'], 0.7, 7, 500, 80);
+          }, 650 + i * 230);
+        }
+        setTimeout(() => {
+          if (this.levelToken !== token) return;
+          this.sound.play('welldone', 0.7);
+        }, 900);
+        setTimeout(() => {
+          if (this.levelToken !== token) return;
+          this.showWin(stars, reward, bonus);
+        }, 2600);
+        return;
+      }
+
+      this.checkLoseCondition();
+    }
+
+    checkLoseCondition() {
+      const s = this.state;
+      if (s.status !== 'playing' || s.flyingRopes.length > 0) return;
+      if (s.activeBoxes.some((b) => b && (b.completeTimer >= 0 || b.leaving))) return;
+
+      const dockFull = s.dock.every((slot) => slot !== null);
+      if (!dockFull) return;
+
+      // Dock is full: check if ANY unblocked arrow on the board can go directly into an active box
+      const activeArrows = s.arrows.filter((a) => !a.removing);
+      for (const a of activeArrows) {
+        if (!this.findBlocker(a) && this.findOpenBoxIndex(a.color) !== -1) {
+          return; // Still has a valid move!
+        }
+      }
+
+      this.triggerLose();
+    }
+
+    triggerLose() {
+      const s = this.state;
+      s.status = 'lost';
+      s.mode = null;
+      if (this.platform) this.platform.gameplayStop();
+      this.sound.play('fail');
+      const token = this.levelToken;
+      setTimeout(() => {
+        if (this.levelToken !== token) return;
+        this.showFail();
+      }, 450);
+    }
+
+    // ------------------------------------------------------------ popups
+    showWin(stars, reward, bonus) {
+      const s = this.state;
+      const $ = (id) => document.getElementById(id);
+      const token = this.levelToken;
+      const later = (ms, fn) => setTimeout(() => { if (this.levelToken === token) fn(); }, ms);
+      global.ArrowRenderer.drawPicture($('winPicture'), s.mask, s.art);
+      const article = s.name && /^[aeiou]/i.test(s.name) ? 'an ' : 'a ';
+      $('winTitle').textContent = s.name ? 'You made ' + article + s.name + '!' : 'Level complete!';
+      $('winSubtitle').textContent = 'Level ' + s.level + (stars === 3 ? ' · no boosters used' : '');
+      $('winCoins').textContent = '0';
+      $('winBonusVal').textContent = bonus;
+      $('winBonus').classList.remove('show');
+      $('winButtons').classList.remove('show');
+      const starEls = $('winStars').querySelectorAll('svg');
+      starEls.forEach((el) => el.classList.remove('on'));
+      $('overlayWin').classList.add('open');
+      $('hudCoinPill').classList.add('raised');
+      this.sound.play('popup');
+      if (global.UiFx) {
+        global.UiFx.confettiCannons();
+        later(300, () => global.UiFx.fireworks(2200));
+      }
+      // stars one by one
+      for (let i = 0; i < 3; i++) {
+        later(350 + i * 260, () => {
+          if (i >= stars) return;
+          starEls[i].classList.add('on');
+          this.sound.play('star' + (i + 1));
+          if (global.UiFx) {
+            const p = global.UiFx.at(starEls[i]);
+            global.UiFx.starBurst(p.x, p.y, i === 1 ? 1.2 : 0.9);
+          }
+        });
+      }
+      // coin count-up, then coins fly into the wallet
+      const t0 = 350 + 3 * 260 + 80;
+      const total = reward + bonus;
+      later(t0, () => {
+        const start = performance.now();
+        const dur = 650;
+        const step = (now) => {
+          if (this.levelToken !== token) return;
+          const k = Math.min(1, (now - start) / dur);
+          $('winCoins').textContent = Math.round(reward * (1 - Math.pow(1 - k, 3)));
+          if (k < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+        for (let i = 0; i < 6; i++) later(i * 100, () => this.sound.play('tick', 0.35));
+      });
+      if (bonus) later(t0 + 750, () => {
+        $('winBonus').classList.add('show');
+        this.sound.play('combo', 0.6);
+        if (global.UiFx) {
+          const p = global.UiFx.at($('winBonus'));
+          global.UiFx.sparkles(p.x, p.y, { count: 10, radius: 40 });
+        }
+      });
+      later(t0 + (bonus ? 950 : 700), () => this.flyCoins($('winReward').querySelector('img'), total, 8));
+      later(t0 + (bonus ? 1150 : 850), () => $('winButtons').classList.add('show'));
+    }
+
+    closeWin() {
+      document.getElementById('overlayWin').classList.remove('open');
+      document.getElementById('hudCoinPill').classList.remove('raised');
+      if (global.UiFx) global.UiFx.clear();
+      this.displayCoins = null;
+      this.updateCoinsUI();
+    }
+
+    // Coins fly from an element into the HUD wallet, which counts up as they land
+    flyCoins(fromEl, amount, count) {
+      const shell = document.querySelector('.app-shell');
+      const pill = document.getElementById('hudCoinPill');
+      const target = pill.querySelector('img');
+      const sr = shell.getBoundingClientRect();
+      const a = fromEl.getBoundingClientRect();
+      const b = target.getBoundingClientRect();
+      const start = this.displayCoins == null ? this.save.coins - amount : this.displayCoins;
+      let landed = 0;
+      for (let i = 0; i < count; i++) {
+        const img = document.createElement('img');
+        img.src = 'assets/UI/Icon-Coin-Button.svg';
+        img.className = 'fly-coin';
+        const x0 = a.left - sr.left + a.width / 2 - 15 + (Math.random() - 0.5) * 30;
+        const y0 = a.top - sr.top + a.height / 2 - 15 + (Math.random() - 0.5) * 20;
+        const x1 = b.left - sr.left + b.width / 2 - 15;
+        const y1 = b.top - sr.top + b.height / 2 - 15;
+        const mx = (x0 + x1) / 2 + (Math.random() - 0.5) * 160;
+        const my = Math.min(y0, y1) - 60 - Math.random() * 60;
+        img.style.left = '0px';
+        img.style.top = '0px';
+        shell.appendChild(img);
+        const anim = img.animate(
+          [
+            { transform: 'translate(' + x0 + 'px,' + y0 + 'px) scale(0.4)', opacity: 0 },
+            { transform: 'translate(' + x0 + 'px,' + (y0 - 20) + 'px) scale(1.2)', opacity: 1, offset: 0.15 },
+            { transform: 'translate(' + mx + 'px,' + my + 'px) scale(1)', opacity: 1, offset: 0.55 },
+            { transform: 'translate(' + x1 + 'px,' + y1 + 'px) scale(0.8)', opacity: 1 }
+          ],
+          { duration: 750 + i * 70, delay: i * 55, easing: 'cubic-bezier(0.45, 0, 0.55, 1)', fill: 'forwards' }
+        );
+        anim.onfinish = () => {
+          img.remove();
+          landed++;
+          this.displayCoins = Math.round(start + (amount * landed) / count);
+          if (landed === count) this.displayCoins = this.save.coins;
+          this.updateCoinsUI(true);
+          this.sound.play('coin', 0.4);
+          if (global.UiFx && landed === count) {
+            const p = global.UiFx.at(target);
+            global.UiFx.sparkles(p.x, p.y, { count: 8, radius: 26 });
+          }
+        };
+      }
+    }
+
+    showFail() {
+      const s = this.state;
+      const $ = (id) => document.getElementById(id);
+      const done = Math.max(0, s.queueTotal - s.boxQueue.length - s.activeBoxes.filter((b) => b && !b.leaving).length);
+      $('failProgressText').textContent = done + ' / ' + s.queueTotal + ' holders';
+      const ratio = done / Math.max(1, s.queueTotal);
+      $('failProgressLabel').textContent = ratio >= 0.6 ? 'So close!' : ratio >= 0.3 ? 'Halfway there!' : 'Keep trying!';
+      $('failProgress').style.width = '0%';
+      const price = CONTINUE_PRICE + s.continues * 30;
+      const canContinue = this.save.coins >= price && s.dock.length < s.baseDock + MAX_EXTRA_SPOOLS;
+      $('continuePrice').textContent = price;
+      $('btnContinue').disabled = !canContinue;
+      const wrap = $('continueWrap');
+      wrap.classList.remove('expired');
+      $('btnContinue').classList.toggle('pulse', canContinue);
+      $('overlayFail').classList.add('open');
+      this.sound.play('popup');
+      requestAnimationFrame(() => ($('failProgress').style.width = Math.round((done / Math.max(1, s.queueTotal)) * 100) + '%'));
+      this.stopCountdown();
+      const cd = $('countdown');
+      cd.classList.remove('run');
+      void cd.offsetWidth;
+      if (!canContinue) {
+        cd.style.visibility = 'hidden';
+        return;
+      }
+      cd.style.visibility = 'visible';
+      cd.classList.add('run');
+      let n = 10;
+      $('countdownNum').textContent = n;
+      this.countdownTimer = setInterval(() => {
+        n--;
+        $('countdownNum').textContent = Math.max(0, n);
+        if (n > 0) this.sound.play('tick', 0.3);
+        if (n <= 0) {
+          this.stopCountdown();
+          wrap.classList.add('expired');
+        }
+      }, 1000);
+    }
+
+    stopCountdown() {
+      clearInterval(this.countdownTimer);
+      this.countdownTimer = null;
+    }
+
+    // Seeded casual-player win rate -> difficulty tag for the level banner
+    rateDifficulty() {
+      if (!this.solverModel) return null;
+      let seed = 12345;
+      const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const rate = global.ArrowSolver.casualSuccessRate(this.solverModel, 150, rng);
+      if (rate < 0.3) return { cls: 'super', text: 'SUPER HARD' };
+      if (rate < 0.5) return { cls: 'hard', text: 'HARD' };
+      return null;
+    }
+
+    showLevelBanner() {
+      const s = this.state;
+      if (!s || s.bannerShown) return;
+      s.bannerShown = true;
+      const el = document.getElementById('levelBanner');
+      document.getElementById('lbLevel').textContent = 'LEVEL ' + s.level;
+      document.getElementById('lbName').textContent = s.name || '';
+      const tag = document.getElementById('lbTag');
+      tag.className = 'lb-tag' + (this.difficulty ? ' ' + this.difficulty.cls : '');
+      tag.textContent = this.difficulty ? '🔥 ' + this.difficulty.text : '';
+      const go = () => {
+        el.classList.remove('show');
+        void el.offsetWidth;
+        el.classList.add('show');
+        this.sound.play('popup', 0.35);
+      };
+      if (this.transitioning) setTimeout(go, 700);
+      else go();
+    }
+
+    // ------------------------------------------------------------ juice helpers
+    splitTitle() {
+      const t = document.querySelector('.game-title');
+      if (!t || t.dataset.split) return;
+      t.dataset.split = '1';
+      const first = t.firstChild;
+      if (!first || first.nodeType !== 3) return;
+      const frag = document.createDocumentFragment();
+      Array.from(first.textContent).forEach((ch, i) => {
+        const sp = document.createElement('span');
+        sp.className = 'ch';
+        sp.style.setProperty('--i', i);
+        sp.textContent = ch === ' ' ? '\u00A0' : ch;
+        frag.appendChild(sp);
+      });
+      t.replaceChild(frag, first);
+    }
+
+    bindButtonFx() {
+      document.addEventListener('pointerdown', (e) => {
+        if (!global.UiFx) return;
+        const b = e.target.closest('.btn-primary, .booster, .round-icon');
+        if (!b || b.disabled) return;
+        const p = global.UiFx.at(b.querySelector('.b-ring') || b);
+        if (b.classList.contains('booster')) global.UiFx.sparkles(p.x, p.y, { count: 6, radius: 26, size: 12 });
+        else global.UiFx.sparkles(e.clientX - document.querySelector('.app-shell').getBoundingClientRect().left, e.clientY, { count: 7, radius: 22, size: 12 });
+      });
+    }
+
+    praise() {
+      const words = ['Nice!', 'Great!', 'Sweet!', 'Awesome!', 'Super!'];
+      return words[Math.floor(Math.random() * words.length)];
+    }
+
+    fxWind(x, y, colorId) {
+      if (!this.fx) return;
+      const c = global.ArrowColors.get(colorId);
+      this.fx.burst('glint', x, y, 3, 70, '#FFFFFF', 0.55, 8, 0, 20);
+      this.fx.burst('default', x, y, 7, 150, [c.fill, c.light], 0.5, 3, 420, 60);
+    }
+
+    fxHolderClear(rect, colorId) {
+      const s = this.state;
+      if (!this.fx) return;
+      const c = global.ArrowColors.get(colorId);
+      const x = rect.x + rect.w / 2, y = rect.y + rect.h * 0.55;
+      this.fx.spawn('ring', x, y, 0, 0, 0.45, rect.w * 0.45, '#FFFFFF', 0, 0);
+      this.fx.spawn('ring', x, y, 0, 0, 0.6, rect.w * 0.3, c.light, 0, 0);
+      this.fx.burst('star', x, y, 10, 320, ['#FFD23F', '#FFF2A8', c.light], 0.75, 7, 650, 120);
+      this.fx.burst('confetti', x, y, 14, 300, [c.fill, c.light, '#FFFFFF', '#FFD23F'], 1.1, 5, 520, 140);
+      this.fx.burst('glint', x, y, 6, 110, '#FFFFFF', 0.7, 12, 0, 30);
+      // combo: holders cleared in quick succession
+      s.combo = s.time - s.lastClear < 4 ? s.combo + 1 : 1;
+      s.lastClear = s.time;
+      if (s.combo >= 2) {
+        this.fx.text('Combo x' + s.combo + '!', x, y - rect.h * 0.55, '#FFE066', '#B5520A', 22 + Math.min(10, s.combo * 2), 1.2);
+        this.sound.play('combo', 0.45);
+      } else {
+        this.fx.text(this.praise(), x, y - rect.h * 0.55, '#FFFFFF', c.dark, 22, 1.0);
+      }
+    }
+
+    // Build a solver snapshot of the current board, or null while animations are pending
+    solverSnapshot() {
+      const s = this.state;
+      const S = global.ArrowSolver;
+      const model = this.solverModel;
+      if (!S || !model) return null;
+      if (s.flyingRopes.length > 0) return null;
+      if (s.activeBoxes.some((b) => b && (b.completeTimer >= 0 || b.leaving))) return null;
+      const st = S.initialState(model);
+      const idx = new Map(model.ids.map((id, i) => [id, i]));
+      st.left = model.n;
+      for (const a of s.arrows) {
+        if (a.removing) {
+          st.removed[idx.get(a.id)] = 1;
+          st.left--;
+        }
+      }
+      st.boxes = s.activeBoxes.map((b) => (b ? { c: b.color, f: b.filled } : null));
+      st.qi = model.queue.length - s.boxQueue.length;
+      st.dock = s.dock.filter((c) => c);
+      return { model, st, idx };
+    }
+
+    triggerHint() {
+      const s = this.state;
+      if (!s || s.status !== 'playing') return false;
+      const activeArrows = s.arrows.filter((a) => !a.removing);
+
+      // 1. A free rope that goes straight into a holder is always a good move
+      for (const a of activeArrows) {
+        if (!this.findBlocker(a) && this.findOpenBoxIndex(a.color) !== -1) {
+          s.hintArrowId = a.id;
+          return true;
+        }
+      }
+      // 2. Otherwise ask the solver which rope is safe to park in the dock
+      const snap = this.solverSnapshot();
+      if (snap) {
+        const res = global.ArrowSolver.solve(snap.model, snap.st, { budget: 40000 });
+        if (res.solved && res.path.length > 0) {
+          s.hintArrowId = snap.model.ids[res.path[0]];
+          return true;
+        }
+        if (!res.exhausted) {
+          s.toast = { text: 'No way out — use a booster or Restart', t: 2.2 };
+          return false;
+        }
+      } else {
+        s.toast = { text: 'Wait a moment…', t: 1 };
+        return false;
+      }
+      // 3. Fallback: any free rope
+      for (const a of activeArrows) {
+        if (!this.findBlocker(a)) {
+          s.hintArrowId = a.id;
+          return true;
+        }
+      }
+      return false;
+    }
+
+    spawnBurst(x, y, colorId, count, power) {
+      if (!this.fx) return;
+      const c = global.ArrowColors.get(colorId);
+      const k = power || 1;
+      this.fx.burst('default', x, y, count, 260 * k, [c.fill, c.light, '#FFFFFF'], 0.6, 3.5 * Math.min(1.3, k), 500, 60);
+      this.fx.burst('glint', x, y, Math.ceil(count / 4), 90 * k, '#FFFFFF', 0.6, 9, 0, 0);
+    }
+
+    updateBonk(arrow, dt) {
+      const s = this.state;
+      const bk = arrow.bonk;
+      bk.t += dt;
+      if (bk.t < bk.tOut) {
+        const u = bk.t / bk.tOut;
+        bk.offset = bk.dist * u * u;
+      } else if (bk.t < bk.tOut + bk.tHold) {
+        bk.offset = bk.dist;
+      } else {
+        const u = Math.min(1, (bk.t - bk.tOut - bk.tHold) / bk.tBack);
+        const e = 1 - Math.pow(1 - u, 3);
+        // tiny overshoot past home for a springy settle
+        bk.offset = bk.dist * (1 - e) - Math.sin(u * Math.PI) * bk.dist * 0.06;
+        if (u >= 1) {
+          arrow.bonk = null;
+          return;
+        }
+      }
+      if (!bk.hit && bk.t >= bk.tOut) {
+        bk.hit = true;
+        this.sound.play('bonk');
+        if (bk.blocker) {
+          s.blockerArrowId = bk.blocker.id;
+          s.blockerFlash = 1;
+        }
+        const bt = this.renderer.boardTrack(arrow, s);
+        const tip = global.ArrowRenderer.pointAt(bt.path, bt.ropeLen + bk.dist);
+        const w = this.renderer.layout.ropeWidth;
+        const hx = tip.x + tip.tx * w * 1.2, hy = tip.y + tip.ty * w * 1.2;
+        if (this.fx) {
+          this.fx.burst('spark', hx, hy, 9, 300, ['#FFFFFF', '#FFE58A', '#FF8FA3'], 0.3, 5, 0, 0);
+          this.fx.spawn('ring', hx, hy, 0, 0, 0.3, w * 1.1, '#FFFFFF', 0, 0);
+        }
+        if (navigator.vibrate) {
+          try { navigator.vibrate(25); } catch (_) {}
+        }
+      }
+    }
+
+    updateRope(fr, dt) {
+      const len = fr.path.len;
+      const L = fr.ropeLen;
+      fr.v = Math.min(2600, fr.v + 5200 * dt);
+      let cap = Infinity;
+      if (fr.kind === 'transfer' && fr.h < L) cap = Math.max(160, L / 0.22);
+      if (fr.h < len) cap = Math.min(cap, 420 + (len - fr.h) * 6);
+      else cap = Math.min(cap, Math.max(220, L / 0.3));
+      fr.v = Math.min(fr.v, cap);
+      fr.h += fr.v * dt;
+      if (fr.onUnwind) fr.onUnwind(1 - Math.min(1, fr.h / L));
+      const wind = Math.max(0, Math.min(1, (fr.h - len) / L));
+      if (fr.onWind) fr.onWind(wind);
+      return fr.h - L >= len;
+    }
+
+    update(dt) {
+      const s = this.state;
+      if (!s) return;
+
+      for (const a of s.arrows) {
+        if (a.bonk) this.updateBonk(a, dt);
+        if (a.revealAnim > 0) a.revealAnim = Math.max(0, a.revealAnim - dt * 2.5);
+      }
+      if (s.reveal) s.reveal.t += dt;
+      s.time = (s.time || 0) + dt;
+      if (this.fx) this.fx.update(dt * 1000);
+      if (s.toast) {
+        s.toast.t -= dt;
+        if (s.toast.t <= 0) s.toast = null;
+      }
+      if (s.blockerFlash > 0) s.blockerFlash = Math.max(0, s.blockerFlash - dt * 2.4);
+
+      for (let i = 0; i < s.activeBoxes.length; i++) {
+        const b = s.activeBoxes[i];
+        if (!b) continue;
+        if (b.popAnim > 0) b.popAnim = Math.max(0, b.popAnim - dt * 3.5);
+        if (b.enterAnim > 0) b.enterAnim = Math.max(0, b.enterAnim - dt * 4);
+        for (let k = 0; k < 3; k++) {
+          if (b.slotPop[k] > 0) b.slotPop[k] = Math.max(0, b.slotPop[k] - dt * 5);
+        }
+        if (b.completeTimer >= 0) {
+          b.completeTimer -= dt;
+          if (b.completeTimer < 0) {
+            b.completeTimer = -1;
+            b.leaving = true;
+          }
+        }
+        if (b.leaving) {
+          b.leaveAnim += dt * 3.2;
+          if (b.leaveAnim >= 1) this.replaceBox(i);
+        }
+      }
+      for (let i = 0; i < s.dockPop.length; i++) {
+        if (s.dockPop[i] > 0) s.dockPop[i] = Math.max(0, s.dockPop[i] - dt * 5);
+      }
+
+      for (let i = s.flyingRopes.length - 1; i >= 0; i--) {
+        const fr = s.flyingRopes[i];
+        if (this.updateRope(fr, dt)) {
+          s.flyingRopes.splice(i, 1);
+          if (fr.onArrive) fr.onArrive();
+        }
+      }
+
+      for (let i = s.particles.length - 1; i >= 0; i--) {
+        const p = s.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 260 * dt;
+        p.life -= dt * 1.9;
+        if (p.life <= 0) s.particles.splice(i, 1);
+      }
+    }
+
+    loop(now) {
+      const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+      this.lastTime = now;
+
+      if (this.state) {
+        if (!this.paused && !this.hidden) this.update(dt * (this.timeScale || 1));
+        this.updateHud();
+        this.renderer.render(this.state, now);
+      }
+      requestAnimationFrame(this.loop);
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    global.arrowBoxGame = new ArrowBoxGame();
+  });
+})(window);

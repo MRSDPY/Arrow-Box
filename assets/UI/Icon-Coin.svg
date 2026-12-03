@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="face" cx="42%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#FFE07A"/>
+      <stop offset="55%" stop-color="#F5B423"/>
+      <stop offset="100%" stop-color="#E09612"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE9A0"/>
+      <stop offset="45%" stop-color="#F0B429"/>
+      <stop offset="100%" stop-color="#C47E08"/>
+    </linearGradient>
+    <clipPath id="disc">
+      <circle cx="64" cy="64" r="58"/>
+    </clipPath>
+  </defs>
+  <circle cx="64" cy="64" r="62" fill="url(#rim)"/>
+  <circle cx="64" cy="64" r="52" fill="url(#face)"/>
+  <circle cx="64" cy="64" r="52" fill="none" stroke="#E8A51A" stroke-width="3"/>
+  <g clip-path="url(#disc)" opacity="0.28">
+    <g transform="rotate(-32 64 64)">
+      <rect x="-20" y="18" width="170" height="14" fill="#FFF6C8"/>
+      <rect x="-20" y="78" width="170" height="18" fill="#C47E08"/>
+    </g>
+  </g>
+  <g transform="translate(2 3)" fill="#C47E08">
+    <ellipse cx="64" cy="46" rx="13" ry="16"/>
+    <ellipse cx="64" cy="82" rx="13" ry="16"/>
+    <ellipse cx="46" cy="64" rx="16" ry="13"/>
+    <ellipse cx="82" cy="64" rx="16" ry="13"/>
+  </g>
+  <g fill="#E8A010">
+    <ellipse cx="64" cy="44" rx="13" ry="16"/>
+    <ellipse cx="64" cy="84" rx="13" ry="16"/>
+    <ellipse cx="44" cy="64" rx="16" ry="13"/>
+    <ellipse cx="84" cy="64" rx="16" ry="13"/>
+    <circle cx="64" cy="64" r="8"/>
+  </g>
+  <ellipse cx="46" cy="40" rx="16" ry="9" fill="#fff" opacity="0.28" transform="rotate(-28 46 40)"/>
+</svg>
