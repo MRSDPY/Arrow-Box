@@ -12,16 +12,26 @@
  *      (portrait 390x844 and landscape 800x450 layouts)
  *   3. a forced loss shows the fail popup, and Continue resumes play
  *   4. no page overflow at several screen sizes
- * Exit code 0 = all good. Needs Node 22+ (global WebSocket) and Google Chrome.
+ * Exit code 0 = all good. Needs Node 22+ (global WebSocket) and Chrome or Edge.
  */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+// any Chromium browser with DevTools protocol works (Chrome or Edge)
+const CHROME = process.env.CHROME || [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  path.join(process.env.LOCALAPPDATA || '', 'Google/Chrome/Application/chrome.exe'),
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  '/usr/bin/google-chrome', '/usr/bin/chromium'
+].find((p) => fs.existsSync(p));
 const SHOTS = process.argv.includes('--shots');
 const OUT = path.join(ROOT, 'tools', 'e2e-out');
 const PORT = 8800 + Math.floor(Math.random() * 100);
@@ -35,7 +45,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(p).pipe(res);
 }).listen(PORT);
 
-const profile = fs.mkdtempSync('/tmp/abp-e2e-');
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'abp-e2e-'));
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${DBG}`, `--user-data-dir=${profile}`, '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
@@ -78,23 +88,33 @@ async function main() {
 
   // replays every level's solver solution through the real game; returns failures
   const replayAll = `(async()=>{const g=arrowBoxGame,S=ArrowSolver;g.save.seen={hint:1,cut:1,spool:1,reveal:1};const bad=[];
-    for(let n=1;n<=30;n++){await g.startLevel(n);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
+    const N=ArrowLevels.count();for(let n=1;n<=N;n++){await g.startLevel(n);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
       const s=g.state;const sol=S.solve(g.solverModel,null,{budget:200000});if(!sol.solved){bad.push(n+':nosolution');continue;}
       const busy=()=>s.flyingRopes.length||s.activeBoxes.some(b=>b&&(b.completeTimer>=0||b.leaving))||s.arrows.some(a=>a.bonk);
       let err=null;for(const i of sol.path){const a=s.arrows.find(x=>x.id===g.solverModel.ids[i]);if(a.removing||g.findBlocker(a)){err='blocked';break;}
         g.onArrowTap(a);let k=0;while(busy()&&k++<400)g.update(0.05);}
       if(err||s.status!=='won')bad.push(n+':'+(err||s.status));}
-    return JSON.stringify(bad);})()`;
+    return JSON.stringify({bad,n:N});})()`;
 
   console.log('2. all levels winnable (portrait)');
-  let bad = JSON.parse(await ev(replayAll));
-  ok(bad.length === 0, 'portrait replay ' + (bad.length ? 'failed: ' + bad.join(' ') : 'won 30/30'));
+  let { bad, n } = JSON.parse(await ev(replayAll));
+  ok(bad.length === 0 && n >= 30, 'portrait replay ' + (bad.length ? 'failed: ' + bad.join(' ') : 'won ' + n + '/' + n));
   await size(800, 450);
   await sleep(500);
   console.log('   all levels winnable (landscape)');
-  bad = JSON.parse(await ev(replayAll));
-  ok(bad.length === 0, 'landscape replay ' + (bad.length ? 'failed: ' + bad.join(' ') : 'won 30/30'));
+  ({ bad, n } = JSON.parse(await ev(replayAll)));
+  ok(bad.length === 0 && n >= 30, 'landscape replay ' + (bad.length ? 'failed: ' + bad.join(' ') : 'won ' + n + '/' + n));
   ok(await ev('arrowBoxGame.renderer.layout.landscape === true'), 'landscape layout active at 800x450');
+
+  console.log('   new-mechanic intro');
+  const intro = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame;
+    let first=0;for(let n=1;n<=ArrowLevels.count()&&!first;n++)if(ArrowLevels.getLevel(n).arrows.some(a=>a.hidden))first=n;
+    delete g.save.seen.m_hidden;await g.startLevel(first);const open=document.getElementById('modalMechanic').classList.contains('open');
+    document.getElementById('btnMechanicOk').click();const closed=!document.getElementById('modalMechanic').classList.contains('open');
+    await g.startLevel(first);const again=document.getElementById('modalMechanic').classList.contains('open');
+    return JSON.stringify({first,open,closed,again});})()`));
+  ok(intro.open && intro.closed && !intro.again, 'mystery-rope intro shows once on level ' + intro.first + ' and closes');
+  await size(390, 844, true);
 
   console.log('3. fail + continue');
   await size(390, 844, true);
@@ -107,18 +127,19 @@ async function main() {
   ok(await ev(`arrowBoxGame.state.status==='playing' && arrowBoxGame.state.dock.length===6`), 'continue resumes with an extra pin');
 
   console.log('4. layouts');
-  for (const [w, h, m] of [[390, 844, 1], [360, 640, 1], [844, 390, 1], [800, 450, 0], [1920, 1080, 0], [820, 1180, 1]]) {
+  // level 8 = typical board, 29 = largest board (long ropes, 13x14)
+  for (const lvl of [8, 29]) for (const [w, h, m] of [[390, 844, 1], [360, 640, 1], [844, 390, 1], [800, 450, 0], [1920, 1080, 0], [820, 1180, 1]]) {
     await size(w, h, m);
-    await ev(`(async()=>{document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));await arrowBoxGame.startLevel(8);return 1})()`);
+    await ev(`(async()=>{document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));await arrowBoxGame.startLevel(${lvl});document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));return 1})()`);
     await sleep(500);
-    const r = JSON.parse(await ev(`JSON.stringify({over:document.documentElement.scrollHeight>innerHeight+1,boardBottom:arrowBoxGame.renderer.layout.board.y+arrowBoxGame.renderer.layout.board.h,canvasH:arrowBoxGame.renderer.height})`));
-    ok(!r.over && r.boardBottom <= r.canvasH + 1, `${w}x${h}: fits (board bottom ${Math.round(r.boardBottom)} / canvas ${r.canvasH})`);
-    await shot(`03_game_${w}x${h}`);
+    const r = JSON.parse(await ev(`JSON.stringify({over:document.documentElement.scrollHeight>innerHeight+1,boardBottom:arrowBoxGame.renderer.layout.board.y+arrowBoxGame.renderer.layout.board.h,canvasH:arrowBoxGame.renderer.height,cell:arrowBoxGame.renderer.layout.grid.cellSize})`));
+    ok(!r.over && r.boardBottom <= r.canvasH + 1 && r.cell >= 15, `L${lvl} ${w}x${h}: fits (board bottom ${Math.round(r.boardBottom)} / canvas ${r.canvasH}, cell ${Math.round(r.cell)}px)`);
+    await shot(`03_game_L${lvl}_${w}x${h}`);
   }
   await size(390, 844, true);
   await ev(`(async()=>{await arrowBoxGame.openMap();return 1})()`);
   await sleep(800);
-  ok(await ev(`document.querySelectorAll('.lv-node').length >= 30`), 'world map renders level nodes');
+  ok(await ev(`document.querySelectorAll('.lv-node').length >= 100 && document.querySelectorAll('.map-world').length === 10`), 'world map renders 10 worlds / 100 nodes');
   await shot('04_map');
 
   ok(errors.length === 0, 'no JS errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));

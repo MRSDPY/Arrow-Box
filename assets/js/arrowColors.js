@@ -70,6 +70,22 @@
     COLOR_BY_ID[c.id] = c;
   }
 
+  // Rainbow thread: wildcard rope. Not in LIST (never a holder color); the renderer draws it
+  // with STRIPES and it takes the holder's color as it winds onto a spool.
+  const STRIPES = ['#FF4D6D', '#FF8A2B', '#FFD028', '#2ED8A3', '#2E9BFF', '#7B4BFF'];
+  COLOR_BY_ID.rainbow = {
+    id: 'rainbow',
+    name: 'Rainbow',
+    rainbow: true,
+    stripes: STRIPES,
+    fill: '#FFD028',
+    dark: '#6A4BC4',
+    light: '#FFFFFF',
+    boxBorder: '#FFD028',
+    boxShadow: 'rgba(106, 75, 196, 0.35)',
+    glow: 'rgba(255, 255, 255, 0.6)'
+  };
+
   global.ArrowColors = {
     LIST: ARROW_COLORS,
     BY_ID: COLOR_BY_ID,

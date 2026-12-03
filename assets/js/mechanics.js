@@ -1,0 +1,217 @@
+// Level mechanics registry + "NEW!" intro popup content.
+//
+// Every special level feature (mystery ropes now; buttons, locked holders, stitched pairs,
+// pulleys... later) registers here once:
+//
+//   GameMechanics.register('key', {
+//     title: 'Mystery Thread',               // popup headline
+//     text:  'One-line rule explanation.',    // popup body (HTML allowed)
+//     detect(def) { return bool },           // does this level use the mechanic?
+//     demo(ctx, w, h, t) { ... }             // optional looping illustration (t = seconds)
+//   });
+//
+// The game calls GameMechanics.newIn(def, save.seen) when a level starts and shows one popup
+// per mechanic the player has not seen yet (seen key = 'm_' + key). Nothing else needs wiring:
+// the first level that contains the feature becomes its tutorial level automatically.
+(function (global) {
+  'use strict';
+
+  const list = [];
+  const byKey = {};
+
+  function register(key, cfg) {
+    cfg.key = key;
+    if (!byKey[key]) list.push(cfg);
+    byKey[key] = cfg;
+  }
+
+  // mechanics in this level the player has not been introduced to (registration order)
+  function newIn(def, seen) {
+    if (!def) return [];
+    return list.filter((m) => !seen['m_' + m.key] && safeDetect(m, def)).map((m) => m.key);
+  }
+
+  function safeDetect(m, def) {
+    try { return !!m.detect(def); } catch (_) { return false; }
+  }
+
+  // ------------------------------------------------------------ demo drawing helpers
+  const C = (id) => (global.ArrowColors && global.ArrowColors.get(id)) || { fill: '#2E9BFF', dark: '#1663C7', light: '#8CC8FF' };
+  const ease = (x) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
+
+  // a short straight twisted rope with an arrow head, centred at (x, y), pointing right
+  function rope(ctx, x, y, len, w, col, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha == null ? 1 : alpha;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = col.dark;
+    ctx.lineWidth = w + 4;
+    ctx.beginPath(); ctx.moveTo(x - len / 2, y + 2); ctx.lineTo(x + len / 2, y + 2); ctx.stroke();
+    ctx.strokeStyle = col.fill;
+    ctx.lineWidth = w;
+    if (col.rainbow) {
+      const band = len / 6;
+      ctx.lineCap = 'butt';
+      for (let k = 0; k < 6; k++) {
+        ctx.strokeStyle = col.stripes[k];
+        ctx.beginPath(); ctx.moveTo(x - len / 2 + k * band, y); ctx.lineTo(x - len / 2 + (k + 1) * band + 0.5, y); ctx.stroke();
+      }
+      ctx.lineCap = 'round';
+    } else {
+      ctx.beginPath(); ctx.moveTo(x - len / 2, y); ctx.lineTo(x + len / 2, y); ctx.stroke();
+    }
+    // twist stripes
+    ctx.strokeStyle = col.light;
+    ctx.globalAlpha *= 0.55;
+    ctx.lineWidth = 3;
+    for (let sx = x - len / 2 + 4; sx < x + len / 2 - 4; sx += 9) {
+      ctx.beginPath(); ctx.moveTo(sx, y - w * 0.32); ctx.lineTo(sx + 5, y + w * 0.32); ctx.stroke();
+    }
+    ctx.globalAlpha = alpha == null ? 1 : alpha;
+    // head
+    const hx = x + len / 2 + 2;
+    ctx.fillStyle = col.dark;
+    ctx.beginPath(); ctx.moveTo(hx + w * 0.9, y + 2); ctx.lineTo(hx - 2, y - w * 0.8 + 2); ctx.lineTo(hx - 2, y + w * 0.8 + 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = col.fill;
+    ctx.beginPath(); ctx.moveTo(hx + w * 0.9, y); ctx.lineTo(hx - 2, y - w * 0.8); ctx.lineTo(hx - 2, y + w * 0.8); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function label(ctx, x, y, txt, size, color) {
+    ctx.save();
+    ctx.font = '700 ' + size + 'px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color || '#FFFFFF';
+    ctx.fillText(txt, x, y);
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------ built-in mechanics
+  register('hidden', {
+    title: 'Mystery Thread',
+    text: 'Ropes marked <b>?</b> hide their color. It shows the moment nothing blocks them — plan around the surprise!',
+    detect: (def) => def.arrows.some((a) => a.hidden),
+    demo(ctx, w, h, t) {
+      // loop (4 s): blocker leaves -> "?" rope reveals pink -> slides off -> reset
+      const p = t % 4;
+      const y = h / 2;
+      const gray = { fill: '#9AA6B8', dark: '#66738A', light: '#C9D1DD' };
+      const pink = C('pink');
+      const blue = C('blue');
+      // blocker (blue) in front, flies away first
+      const bx = w * 0.72 + ease((p - 0.4) / 0.6) * w * 0.6;
+      if (p < 1.2) rope(ctx, bx, y, w * 0.2, 17, blue);
+      // mystery rope
+      const rev = ease((p - 1.1) / 0.35);
+      const go = ease((p - 2.0) / 0.8);
+      const rx = w * 0.36 + go * w * 0.9;
+      const fade = p > 3.4 ? 1 - ease((p - 3.4) / 0.4) : 1;
+      if (rev < 1) rope(ctx, rx, y, w * 0.3, 17, gray, (1 - rev) * fade);
+      if (rev > 0) rope(ctx, rx, y, w * 0.3, 17, pink, rev * fade);
+      if (rev < 1) label(ctx, rx, y + 1, '?', 20, 'rgba(255,255,255,' + (1 - rev) + ')');
+      if (p > 3.6) rope(ctx, w * 0.36, y, w * 0.3, 17, gray, ease((p - 3.6) / 0.4));
+    }
+  });
+
+  // mini holder for demos: colored box with 3 spools, `filled` of them wound
+  function holder(ctx, x, y, col, filled, pop) {
+    const w = 66, h = 40;
+    ctx.save();
+    ctx.translate(x, y);
+    const sc = 1 + 0.12 * Math.sin(Math.PI * Math.min(1, pop || 0));
+    ctx.scale(sc, sc);
+    ctx.fillStyle = col.dark;
+    roundRect(ctx, -w / 2, -h / 2 + 4, w, h, 9); ctx.fill();
+    ctx.fillStyle = col.fill;
+    roundRect(ctx, -w / 2, -h / 2, w, h, 9); ctx.fill();
+    for (let k = 0; k < 3; k++) {
+      const sx = -w / 2 + 13 + k * 20;
+      ctx.fillStyle = '#E9C99A';
+      roundRect(ctx, sx - 6, -12, 12, 24, 3); ctx.fill();
+      if (k < filled) {
+        ctx.fillStyle = col.light;
+        roundRect(ctx, sx - 7, -8, 14, 16, 5); ctx.fill();
+        ctx.fillStyle = col.dark; ctx.globalAlpha = 0.35;
+        for (let j = -6; j < 8; j += 4) ctx.fillRect(sx - 7, j, 14, 1.4);
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.restore();
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  register('rainbow', {
+    title: 'Rainbow Thread',
+    text: 'A <b>rainbow</b> rope fits any holder that is still missing a rope, and takes on its color. A little gift — use it wisely!',
+    detect: (def) => def.arrows.some((a) => a.color === 'rainbow'),
+    demo(ctx, w, h, t) {
+      // loop (3.6 s): rainbow rope flies into the pink holder (2/3 full) -> pink completes
+      const p = t % 3.6;
+      const pink = C('pink');
+      const rb = C('rainbow');
+      const go = ease((p - 0.5) / 0.9);
+      const hx = w * 0.74, hy = h * 0.5;
+      const filled = p > 1.4 ? 3 : 2;
+      holder(ctx, hx, hy, pink, filled, p > 1.4 ? (p - 1.4) / 0.35 : 0);
+      if (p < 1.45) {
+        const x = w * 0.22 + go * (hx - 30 - w * 0.22);
+        const len = w * 0.26 * (1 - go * 0.7);
+        rope(ctx, x, hy, len, 15 - go * 6, rb, 1 - ease((p - 1.3) / 0.15));
+      }
+      if (p > 1.4 && p < 2.4) {
+        const k = (p - 1.4) / 1.0;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3 + k;
+          ctx.fillStyle = rb.stripes[i];
+          ctx.beginPath(); ctx.arc(hx + Math.cos(a) * (20 + k * 30), hy + Math.sin(a) * (14 + k * 22), 3.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  });
+
+  register('long', {
+    title: 'Long Threads',
+    text: 'Bigger pictures, longer ropes! Threads now bend around corners — follow each one to its <b>arrow head</b> to see where it will fly.',
+    detect: (def) => def.arrows.filter((a) => a.cells.length >= 4).length >= def.arrows.length * 0.35,
+    demo(ctx, w, h, t) {
+      // loop (3.4 s): an L-shaped long rope slides along its own path and off to the right
+      const p = t % 3.4;
+      const col = C('purple');
+      const go = ease((p - 0.6) / 1.6) * 260;
+      const pts = [[40, 26], [40, 84], [150, 84]];
+      const seg = [];
+      let acc = 0;
+      for (let i = 1; i < pts.length; i++) { const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(L); acc += L; }
+      const at = (d) => {
+        if (d > acc) return [pts[2][0] + (d - acc), pts[2][1]];
+        let k = 0; while (k < seg.length - 1 && d > seg[k]) { d -= seg[k]; k++; }
+        const a = pts[k], b = pts[k + 1], f = d / seg[k];
+        return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      };
+      const draw = (wid, color, dy) => {
+        ctx.beginPath();
+        for (let d = go; d <= go + acc; d += 3) { const q = at(d); d === go ? ctx.moveTo(q[0], q[1] + dy) : ctx.lineTo(q[0], q[1] + dy); }
+        ctx.strokeStyle = color; ctx.lineWidth = wid; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+      };
+      const fade = p > 3.0 ? 1 - ease((p - 3.0) / 0.4) : 1;
+      ctx.save();
+      ctx.globalAlpha = p < 0.25 ? ease(p / 0.25) : fade;
+      draw(20, col.dark, 2);
+      draw(16, col.fill, 0);
+      const hd = at(go + acc);
+      ctx.fillStyle = col.fill;
+      ctx.beginPath(); ctx.moveTo(hd[0] + 16, hd[1]); ctx.lineTo(hd[0] - 2, hd[1] - 14); ctx.lineTo(hd[0] - 2, hd[1] + 14); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  });
+
+  global.GameMechanics = { register, newIn, get: (k) => byKey[k], list: () => list.slice(), rope, label, ease, color: C };
+})(window);

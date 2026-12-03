@@ -122,38 +122,44 @@ const ACCENTS = {
 };
 
 // Difficulty curve. rate = target success fraction of the casual player.
-// k = colors, A = visible holders, len = rope length range, hidden = share of "?" ropes.
+// k = colors, A = visible holders, len = rope length range, hidden = share of "?" ropes,
+// tag = banner label ('hard' | 'super'). Each world of 10 follows the same wave:
+//   1 intro (easy, shows the world's new idea) · 2-4 ramp · 5 HARD · 6 breather · 7-9 ramp · 10 SUPER HARD boss
+// and the baseline creeps down slowly across worlds (phase 1 = 100 levels, ~85% -> ~50%).
 const PLAN = [
-  { shape: 'Gem', k: 2, A: 2, len: [2, 3], rate: [0.99, 1] },
-  { shape: 'Heart', k: 3, A: 2, len: [2, 3], rate: [0.9, 1] },
-  { shape: 'Mushroom', k: 3, A: 2, len: [2, 3], rate: [0.8, 0.97] },
-  { shape: 'Fish', k: 3, A: 2, len: [2, 3], rate: [0.7, 0.92] },
-  { shape: 'Apple', k: 4, A: 2, len: [2, 3], rate: [0.7, 0.9] },
-  { shape: 'House', k: 4, A: 2, len: [2, 3], rate: [0.6, 0.85] },
-  { shape: 'IceCream', k: 4, A: 3, len: [2, 3], rate: [0.6, 0.85] },
-  { shape: 'Cat', k: 4, A: 2, len: [2, 3], rate: [0.5, 0.75] },
-  { shape: 'Duck', k: 4, A: 2, len: [2, 3], rate: [0.45, 0.7] },
-  { shape: 'Rocket', k: 5, A: 3, len: [2, 3], rate: [0.25, 0.45] },
-  { shape: 'Bell', k: 4, A: 3, len: [2, 3], rate: [0.75, 0.95] },
-  { shape: 'Ghost', k: 4, A: 2, len: [2, 3], rate: [0.45, 0.7], hidden: 0.2 },
-  { shape: 'Star', k: 5, A: 3, len: [2, 3], rate: [0.4, 0.65], hidden: 0.2 },
-  { shape: 'Cup', k: 5, A: 2, len: [2, 3], rate: [0.35, 0.6] },
-  { shape: 'Tree', k: 5, A: 3, len: [2, 3], rate: [0.3, 0.55], hidden: 0.25 },
-  { shape: 'Crown', k: 4, A: 2, len: [2, 3], rate: [0.7, 0.9] },
-  { shape: 'Butterfly', k: 5, A: 2, len: [2, 3], rate: [0.3, 0.55], hidden: 0.25 },
-  { shape: 'Umbrella', k: 5, A: 3, len: [2, 3], rate: [0.3, 0.55] },
-  { shape: 'Owl', k: 5, A: 2, len: [2, 3], rate: [0.25, 0.5], hidden: 0.3 },
-  { shape: 'Robot', k: 6, A: 3, len: [2, 3], rate: [0.12, 0.3], hidden: 0.3 },
-  { shape: 'Car', k: 4, A: 2, len: [2, 3], rate: [0.65, 0.9] },
-  { shape: 'Turtle', k: 5, A: 2, len: [2, 3], rate: [0.3, 0.55], hidden: 0.3 },
-  { shape: 'Sailboat', k: 5, A: 3, len: [2, 3], rate: [0.25, 0.5], hidden: 0.3 },
-  { shape: 'Snowman', k: 5, A: 2, len: [2, 3], rate: [0.2, 0.45], dock: 4 },
-  { shape: 'Cactus', k: 6, A: 3, len: [2, 3], rate: [0.2, 0.45], hidden: 0.35 },
-  { shape: 'Flower', k: 5, A: 3, len: [2, 3], rate: [0.55, 0.8] },
-  { shape: 'Bunny', k: 6, A: 3, len: [2, 3], rate: [0.18, 0.4], hidden: 0.35 },
-  { shape: 'Anchor', k: 6, A: 2, len: [2, 3], rate: [0.15, 0.4], dock: 4 },
-  { shape: 'Castle', k: 6, A: 3, len: [2, 3], rate: [0.12, 0.35], hidden: 0.4 },
-  { shape: 'Trophy', k: 6, A: 3, len: [2, 3], rate: [0.08, 0.28], hidden: 0.4 }
+  // World 1 - Sewing Basket: the basics, 2 -> 4 colors, third holder at L7
+  { shape: 'Gem', k: 2, A: 2, len: [2, 3], rate: [0.97, 1] },
+  { shape: 'Heart', k: 3, A: 2, len: [2, 3], rate: [0.93, 1] },
+  { shape: 'Mushroom', k: 3, A: 2, len: [2, 3], rate: [0.86, 0.97] },
+  { shape: 'Fish', k: 3, A: 2, len: [2, 3], rate: [0.82, 0.94] },
+  { shape: 'Apple', k: 4, A: 2, len: [2, 3], rate: [0.62, 0.78], tag: 'hard' },
+  { shape: 'House', k: 3, A: 2, len: [2, 3], rate: [0.86, 0.97] },
+  { shape: 'IceCream', k: 4, A: 3, len: [2, 3], rate: [0.78, 0.9] },
+  { shape: 'Cat', k: 4, A: 2, len: [2, 3], rate: [0.72, 0.86] },
+  { shape: 'Duck', k: 4, A: 2, len: [2, 3], rate: [0.68, 0.82] },
+  { shape: 'Rocket', k: 5, A: 3, len: [2, 3], rate: [0.45, 0.62], tag: 'super' },
+  // World 2 - Button Box: mystery "?" ropes (intro at L11)
+  { shape: 'Bell', k: 4, A: 3, len: [2, 3], rate: [0.88, 0.98], hidden: 0.15 },
+  { shape: 'Ghost', k: 4, A: 2, len: [2, 3], rate: [0.8, 0.92], hidden: 0.2 },
+  { shape: 'Star', k: 5, A: 3, len: [2, 3], rate: [0.8, 0.92], rainbow: 1 },  // rainbow thread intro
+  { shape: 'Cup', k: 4, A: 2, len: [2, 3], rate: [0.7, 0.84] },
+  { shape: 'Tree', k: 5, A: 3, len: [2, 3], rate: [0.52, 0.68], hidden: 0.25, rainbow: 1, tag: 'hard' },
+  { shape: 'Crown', k: 4, A: 2, len: [2, 3], rate: [0.82, 0.94] },
+  { shape: 'Butterfly', k: 5, A: 2, len: [2, 3], rate: [0.66, 0.8], hidden: 0.25, rainbow: 1 },
+  { shape: 'Umbrella', k: 5, A: 3, len: [2, 3], rate: [0.62, 0.76] },
+  { shape: 'Owl', k: 5, A: 2, len: [2, 3], rate: [0.58, 0.72], hidden: 0.3, rainbow: 1 },
+  { shape: 'Robot', k: 5, A: 3, len: [2, 3], rate: [0.38, 0.55], hidden: 0.3, rainbow: 2, tag: 'super' },
+  // World 3 - Quilt Meadow: long bendy ropes (intro at L21), mixed with "?" and rainbow
+  { shape: 'Car', k: 3, A: 2, scale: 1.4, len: [3, 5], rate: [0.84, 0.96] },
+  { shape: 'Turtle', k: 4, A: 2, scale: 1.4, len: [3, 5], rate: [0.72, 0.86] },
+  { shape: 'Sailboat', k: 4, A: 3, scale: 1.4, len: [3, 5], rate: [0.66, 0.8], hidden: 0.2 },
+  { shape: 'Snowman', k: 4, A: 2, scale: 1.4, len: [3, 5], rate: [0.6, 0.75], rainbow: 1 },
+  { shape: 'Cactus', k: 5, A: 3, scale: 1.4, len: [3, 5], rate: [0.48, 0.64], hidden: 0.3, tag: 'hard' },
+  { shape: 'Flower', k: 4, A: 3, scale: 1.4, len: [3, 5], rate: [0.82, 0.94], rainbow: 1 },
+  { shape: 'Bunny', k: 5, A: 3, scale: 1.4, len: [3, 6], rate: [0.62, 0.76], hidden: 0.3 },
+  { shape: 'Anchor', k: 4, A: 2, scale: 1.4, len: [3, 5], rate: [0.58, 0.72], rainbow: 1 },
+  { shape: 'Castle', k: 5, A: 3, scale: 1.4, len: [3, 6], rate: [0.52, 0.68], hidden: 0.35 },
+  { shape: 'Trophy', k: 5, A: 3, scale: 1.4, len: [3, 6], rate: [0.32, 0.48], hidden: 0.25, rainbow: 1, tag: 'super' }
 ];
 
 function mulberry32(seed) {
@@ -176,6 +182,50 @@ function shuffle(arr, rng) {
 
 const NB = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const DIR_OF = { '-1,0': 'U', '1,0': 'D', '0,-1': 'L', '0,1': 'R' };
+
+// Bigger boards (World 3+): nearest-neighbour upscale of a shape and its accent overlay.
+// `f` ~1.3-1.5 keeps late boards around 12-14 cells wide/tall.
+function scaleShape(rowsTxt, accents, f) {
+  const rows = rowsTxt.length, cols = Math.max(...rowsTxt.map((r) => r.length));
+  const R = Math.round(rows * f), Cn = Math.round(cols * f);
+  const src = rowsTxt.map((l, r) => {
+    const line = l.padEnd(cols, '.').split('');
+    const ov = accents && accents[r];
+    if (ov) for (let c = 0; c < cols; c++) if (line[c] === '#' && /[a-z]/.test(ov[c] || '')) line[c] = ov[c];
+    return line;
+  });
+  const outRows = [], outAcc = {};
+  for (let r = 0; r < R; r++) {
+    const sr = Math.min(rows - 1, Math.floor((r + 0.5) / f));
+    let line = '', acc = '', hasAcc = false;
+    for (let c = 0; c < Cn; c++) {
+      const ch = src[sr][Math.min(cols - 1, Math.floor((c + 0.5) / f))];
+      line += ch === '.' ? '.' : '#';
+      acc += /[a-z]/.test(ch) ? ch : '.';
+      if (/[a-z]/.test(ch)) hasAcc = true;
+    }
+    outRows.push(line);
+    if (hasAcc) outAcc[r] = acc;
+  }
+  // drop cells that lost every neighbour in the resample
+  const g = outRows.map((l) => l.split(''));
+  for (let r = 0; r < R; r++) for (let c = 0; c < Cn; c++) {
+    if (g[r][c] !== '#') continue;
+    const nb = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dr, dc]) => (g[r + dr] || [])[c + dc] === '#');
+    if (!nb) g[r][c] = '.';
+  }
+  return { rows: g.map((l) => l.join('')), accents: outAcc };
+}
+
+const MAX_BOARD = 12;
+function shapeFor(plan) {
+  if (!plan.scale) return parseShape(SHAPES[plan.shape], ACCENTS[plan.shape]);
+  // cap at 12 cells per side: bigger boards drop below ~15px cells on small phones
+  const src = SHAPES[plan.shape];
+  const dim = Math.max(src.length, ...src.map((r) => r.length));
+  const sc = scaleShape(src, ACCENTS[plan.shape], Math.min(plan.scale, MAX_BOARD / dim));
+  return parseShape(sc.rows, sc.accents);
+}
 
 function parseShape(rowsTxt, accents) {
   const rows = rowsTxt.length;
@@ -383,8 +433,22 @@ function assignColors(board, plan, rng) {
   return { colors, queue };
 }
 
+// Rainbow thread: turn `plan.rainbow` ropes into wildcards. Their own color is left one rope
+// short, which is exactly the spool the rainbow will fill (see ArrowSolver). Picks ropes from
+// the middle peel layers so the gift shows up mid-level, not as the very first tap.
+function applyRainbow(colors, board, plan, rng) {
+  const R = plan.rainbow || 0;
+  if (!R) return colors;
+  const out = colors.slice();
+  const maxL = Math.max(...board.layers);
+  let pool = out.map((c, i) => i).filter((i) => board.layers[i] >= 1 && board.layers[i] <= Math.max(1, maxL - 1));
+  if (pool.length < R) pool = out.map((c, i) => i);
+  for (const i of shuffle(pool, rng).slice(0, R)) out[i] = 'rainbow';
+  return out;
+}
+
 function generateLevel(idx, plan) {
-  const shape = parseShape(SHAPES[plan.shape], ACCENTS[plan.shape]);
+  const shape = shapeFor(plan);
   const dock = plan.dock || 5;
   const mid = (plan.rate[0] + plan.rate[1]) / 2;
   let best = null;
@@ -393,7 +457,9 @@ function generateLevel(idx, plan) {
     const board = buildBoard(shape, plan, rng);
     if (!board) continue;
     for (let t = 0; t < 120; t++) {
-      const { colors, queue } = assignColors(board, plan, rng);
+      const ac = assignColors(board, plan, rng);
+      const queue = ac.queue;
+      const colors = applyRainbow(ac.colors, board, plan, rng);
       const def = asDef(shape, board.arrows, colors, queue, plan.A, dock);
       const model = Solver.buildModel(def);
       const rate = Solver.casualSuccessRate(model, 160, rng);
@@ -412,14 +478,15 @@ function generateLevel(idx, plan) {
   // Mystery ropes: deeper ropes show "?" until nothing blocks them
   if (plan.hidden) {
     const rng = mulberry32(31337 + idx);
-    const deep = best.def.arrows.map((a, i) => i).filter((i) => best.board.layers[i] >= 2);
+    const deep = best.def.arrows.map((a, i) => i).filter((i) => best.board.layers[i] >= 2 && best.def.arrows[i].color !== 'rainbow');
     const pick = shuffle(deep, rng).slice(0, Math.round(best.def.arrows.length * plan.hidden));
     for (const i of pick) best.def.arrows[i].hidden = true;
   }
 
   const id = 'level_' + String(idx + 1).padStart(2, '0');
   return {
-    level: Object.assign({ levelId: id, name: plan.shape.replace(/([a-z])([A-Z])/g, '$1 $2'), art: ART[plan.shape] || { '#': '#FF8A2B' }, mask: best.shape.mask }, best.def),
+    level: Object.assign({ levelId: id, name: plan.shape.replace(/([a-z])([A-Z])/g, '$1 $2'), art: ART[plan.shape] || { '#': '#FF8A2B' }, mask: best.shape.mask },
+      plan.tag ? { tag: plan.tag } : {}, best.def),
     stats: { rate: best.rate, inBand: best.inBand, arrows: best.def.arrows.length, depth: best.board.depth, colors: new Set(best.def.boxQueue).size }
   };
 }
@@ -469,12 +536,17 @@ function checkFile() {
   for (const lv of data.levels) {
     const model = Solver.buildModel(lv);
     const sol = Solver.solve(model, null, { budget: 200000 });
-    const colors = new Set(lv.arrows.map((a) => a.color)).size;
+    const colors = new Set(lv.arrows.map((a) => a.color).filter((c) => c !== 'rainbow')).size;
     const counts = {};
     lv.arrows.forEach((a) => (counts[a.color] = (counts[a.color] || 0) + 1));
     const q = {};
     lv.boxQueue.forEach((c) => (q[c] = (q[c] || 0) + 3));
-    const consistent = Object.keys(counts).every((c) => counts[c] === q[c]) && Object.keys(q).every((c) => counts[c] === q[c]);
+    // each color: 3 x holders ropes, minus the ones rainbow threads stand in for
+    const rb = counts.rainbow || 0;
+    delete counts.rainbow;
+    let deficit = 0;
+    const consistent = Object.keys(counts).every((c) => q[c] && counts[c] <= q[c]) &&
+      Object.keys(q).every((c) => { deficit += q[c] - (counts[c] || 0); return (counts[c] || 0) <= q[c]; }) && deficit === rb;
     const rate = Solver.casualSuccessRate(model, 400, rng);
     const ok = sol.solved && consistent;
     if (!ok) bad++;
@@ -482,14 +554,15 @@ function checkFile() {
       (ok ? 'OK  ' : 'BAD ') + lv.levelId.padEnd(9) + (lv.name || '').padEnd(10) +
       ' arrows=' + String(lv.arrows.length).padStart(2) + ' colors=' + colors + ' holders=' + lv.activeBoxCount +
       ' dock=' + lv.dockSize + ' minDock=' + minDock(lv) + ' casualWin=' + (rate * 100).toFixed(0).padStart(3) + '%' +
-      ' hidden=' + lv.arrows.filter((a) => a.hidden).length
+      ' hidden=' + lv.arrows.filter((a) => a.hidden).length + (rb ? ' rainbow=' + rb : '') +
+      ' len=' + Math.min(...lv.arrows.map((a) => a.cells.length)) + '-' + Math.max(...lv.arrows.map((a) => a.cells.length)) + (lv.tag ? ' [' + lv.tag + ']' : '')
     );
   }
   console.log(bad ? bad + ' bad level(s)' : 'all ' + data.levels.length + ' levels solvable');
   process.exitCode = bad ? 1 : 0;
 }
 
-module.exports = { SHAPES, PLAN, parseShape, partition, makeArrows, repair, buildBoard, assignColors, asDef, mulberry32 };
+module.exports = { SHAPES, PLAN, parseShape, scaleShape, shapeFor, partition, makeArrows, repair, buildBoard, assignColors, asDef, mulberry32 };
 
 if (require.main !== module) {
   // required as a library

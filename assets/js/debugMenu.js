@@ -173,6 +173,15 @@
       if (panel.classList.contains('open')) refreshInfo();
     });
 
+    // Jump = make that level the player's current progress (map, home card, PLAY button all follow),
+    // then start it. Levels below it count as unlocked; going back lowers progress on purpose.
+    function jumpTo(n) {
+      game.save.level = n;
+      game.persistSave();
+      game.updateSettingsUI();
+      return game.startLevel(n).then(refreshInfo);
+    }
+
     panel.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -187,9 +196,9 @@
       game.paused = false;
       switch (b.dataset.a) {
         case 'close': panel.classList.remove('open'); break;
-        case 'prev': $lv.value = Math.max(1, lvl - 1); stopAuto(); game.startLevel(lvl - 1 || 1).then(refreshInfo); break;
-        case 'next': $lv.value = lvl + 1; stopAuto(); game.startLevel(lvl + 1).then(refreshInfo); break;
-        case 'go': stopAuto(); game.startLevel(lvl).then(refreshInfo); break;
+        case 'prev': $lv.value = Math.max(1, lvl - 1); stopAuto(); jumpTo(lvl - 1 || 1); break;
+        case 'next': $lv.value = lvl + 1; stopAuto(); jumpTo(lvl + 1); break;
+        case 'go': stopAuto(); jumpTo(lvl); break;
         case 'restart': stopAuto(); if (s) game.startLevel(s.level).then(refreshInfo); break;
         case 'step': solverStep(); break;
         case 'auto':

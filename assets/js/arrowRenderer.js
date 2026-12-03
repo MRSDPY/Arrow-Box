@@ -184,10 +184,28 @@
     ctx.shadowColor = 'transparent';
 
     // Body
-    traceSub(ctx, path, s0, s1);
-    ctx.strokeStyle = c.fill;
-    ctx.lineWidth = w * 0.76;
-    ctx.stroke();
+    if (c.rainbow) {
+      // rainbow thread: colored bands fixed in rope material space, so they travel with it
+      const band = Math.max(4, w * 0.5);
+      const m0 = opts.matStart || 0;
+      ctx.lineWidth = w * 0.76;
+      ctx.lineCap = 'butt';
+      let k = Math.floor((s0 - m0) / band);
+      for (let a = s0; a < s1; ) {
+        const b = Math.min(s1, m0 + (k + 1) * band);
+        traceSub(ctx, path, a, Math.min(s1, b + 0.6));
+        ctx.strokeStyle = c.stripes[((k % 6) + 6) % 6];
+        ctx.stroke();
+        a = b;
+        k++;
+      }
+      ctx.lineCap = 'round';
+    } else {
+      traceSub(ctx, path, s0, s1);
+      ctx.strokeStyle = c.fill;
+      ctx.lineWidth = w * 0.76;
+      ctx.stroke();
+    }
 
     // Twisted strands: slanted grooves + highlights fixed in rope material space
     const spacing = Math.max(4, w * 0.62);
@@ -328,12 +346,17 @@
 
   // Rope coil wound between coilBottom and coilTop, `coilW` wide
   function drawCoil(ctx, g, colorId, wind, spin, coilW) {
-    const c = global.ArrowColors.get(colorId);
+    const base = global.ArrowColors.get(colorId);
+    let c = base;
     const x = g.x;
     const turns = wind * COIL_TURNS;
     const turnH = (g.coilBottom - g.coilTop) / COIL_TURNS;
     for (let k = 0; k < Math.ceil(turns); k++) {
       const part = clamp(turns - k, 0, 1);
+      if (base.rainbow) {
+        const sc = base.stripes[k % 6];
+        c = { fill: sc, light: '#FFFFFF', dark: base.dark };
+      }
       const cy = g.coilBottom - turnH * (k + 0.5);
       const wPart = coilW * part;
       const left = x - coilW / 2;
@@ -1124,8 +1147,9 @@
           head: true,
           tail: true,
           matStart: 0,
-          glow: isHint ? '#FFD028' : arrow.revealAnim > 0 ? '#FFFFFF' : null,
-          glowBlur: isHint ? 12 + 10 * (0.5 + 0.5 * Math.sin(now * 0.01)) : arrow.revealAnim * 22
+          glow: isHint ? '#FFD028' : arrow.revealAnim > 0 ? '#FFFFFF' : color.rainbow ? '#FFF6C8' : null,
+          glowBlur: isHint ? 12 + 10 * (0.5 + 0.5 * Math.sin(now * 0.01)) : arrow.revealAnim > 0 ? arrow.revealAnim * 22
+            : color.rainbow ? 9 + 7 * (0.5 + 0.5 * Math.sin(now * 0.004 + arrow.id)) : 0
         });
         if (arrow.hidden) {
           const mid = pointAt(bt.path, bt.ropeLen * 0.5 + off);

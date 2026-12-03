@@ -15,8 +15,14 @@
     { name: 'Quilt Meadow', color: '#2EC98F', dark: '#14805A', light: '#C6F5E3', icon: '🌼', props: ['p-flower', 'p-patch', 'p-flower', 'p-button'] },
     { name: 'Yarn Mountain', color: '#8B5CF6', dark: '#5B33B5', light: '#E2D6FF', icon: '🧶', props: ['p-yarn', 'p-yarn', 'p-needle', 'p-patch'] },
     { name: 'Lace Lagoon', color: '#2E9BFF', dark: '#1663C7', light: '#CFE7FF', icon: '🌊', props: ['p-button', 'p-patch', 'p-yarn', 'p-thimble'] },
-    { name: 'Velvet Castle', color: '#FF8A3D', dark: '#C2550F', light: '#FFDCC4', icon: '🏰', props: ['p-patch', 'p-scissors', 'p-cushion', 'p-yarn'] }
+    { name: 'Velvet Castle', color: '#FF8A3D', dark: '#C2550F', light: '#FFDCC4', icon: '🏰', props: ['p-patch', 'p-scissors', 'p-cushion', 'p-yarn'] },
+    { name: 'Ribbon Railway', color: '#14B8A6', dark: '#0B7C72', light: '#C4F1EC', icon: '🚂', props: ['p-yarn', 'p-needle', 'p-button', 'p-patch'] },
+    { name: 'Silk Garden', color: '#D96BE0', dark: '#9C2FA3', light: '#F6D5F8', icon: '🌸', props: ['p-flower', 'p-flower', 'p-thimble', 'p-yarn'] },
+    { name: 'Tapestry Sky', color: '#5B7CFA', dark: '#3349B8', light: '#D9E1FF', icon: '🎈', props: ['p-patch', 'p-button', 'p-cushion', 'p-needle'] },
+    { name: 'Golden Loom', color: '#E0A100', dark: '#9E7000', light: '#FFF0B8', icon: '🏆', props: ['p-scissors', 'p-yarn', 'p-thimble', 'p-button'] }
   ];
+  // phase 1 = 10 worlds x 10 levels; the map always shows every world so players see what's ahead
+  const PHASE_LEVELS = WORLDS.length * PER_WORLD;
 
   const PROP_TINTS = ['#FF6B8A', '#FFB703', '#2EC98F', '#8B5CF6', '#2E9BFF', '#FF8A3D'];
 
@@ -52,7 +58,8 @@
     }
 
     totalLevels() {
-      return Math.max(30, this.game.save.level);
+      const authored = (global.ArrowLevels && global.ArrowLevels.count()) || 30;
+      return Math.max(PHASE_LEVELS, authored, this.game.save.level);
     }
 
     // ------------------------------------------------------------------ build
@@ -352,5 +359,7 @@
     }
   }
 
+  LevelMap.WORLDS = WORLDS;
+  LevelMap.PER_WORLD = PER_WORLD;
   global.LevelMap = LevelMap;
 })(window);

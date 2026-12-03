@@ -1,7 +1,7 @@
 # Arrow Box Puzzle — Handover
 
 Context for anyone (human or AI model) picking up this project. Read this first, then
-`README.txt` for the player-facing rules. Last updated: 2026-12-03.
+`README.txt` for the player-facing rules. Last updated: 2026-12-03 (foundation for 100 levels).
 
 ---
 
@@ -56,12 +56,17 @@ without JS errors, audio decodes, all 30 levels are won by replaying solver solu
 the real game logic in portrait (390×844) and landscape (800×450), fail popup + Continue work,
 layouts fit at 6 screen sizes, the world map renders. `--shots` saves screenshots to
 `tools/e2e-out/`. Needs Node 22+ and Google Chrome (`CHROME=/path` to override).
-**Note:** `e2e.mjs` was written at the end of the last session and has **not been run yet** —
-run it once and fix anything that fails before relying on it. During development the same checks
-were run with ad-hoc scripts and all passed.
+`e2e.mjs` finds Chrome or Edge automatically (Mac/Windows/Linux paths); it also checks the
+new-mechanic intro popup, that the map shows 10 worlds / 100 nodes, and layouts for L8 and the
+largest board (L29) with a ≥15px cell minimum. Last run 2026-12-03: all pass.
 
-There is **no git repository**. Initialise one before making big changes:
-`git init && git add -A && git commit -m "baseline"`.
+**Windows dev box:** Node is not on PATH. Use the portable Node at `S:\AndroidDev
+ode`
+(v26) by full path or prepend it in the shell — **don't change anything inside `S:\AndroidDev`
+without asking the owner first**. Git Bash: `export PATH="/s/AndroidDev/node:$PATH"`.
+No ffmpeg/afconvert: encode audio with `tools/encodeAac.ps1` (see §9).
+
+Git repo on `main` (baseline commit 2026-12-03). Commit before big changes.
 
 ---
 
@@ -83,7 +88,8 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `assets/js/arrowLevels.js` | `ArrowLevels` — loads `levels.json`/`levelOrder.json`, `getLevel(n)` (loops after the end), procedural fallback generator |
 | `assets/js/arrowSolver.js` | `ArrowSolver` — rules model + DFS solver + casual-player simulation (shared by game and Node tools) |
 | `assets/js/arrowRenderer.js` | `ArrowRenderer` — canvas drawing: board, ropes, holders, dock, flights, picture reveal, layout (portrait/landscape) |
-| `assets/js/levelMap.js` | `LevelMap` — world map / level select (own drag scroller) |
+| `assets/js/levelMap.js` | `LevelMap` — world map / level select (own drag scroller); `LevelMap.WORLDS` (10 worlds) |
+| `assets/js/mechanics.js` | `GameMechanics` — registry of level mechanics + content of the "NEW!" intro popup (see §5) |
 | `assets/js/arrowGame.js` | `ArrowBoxGame` — main controller: state, input, rules, boosters, economy, popups, transitions, save |
 | `assets/js/debugMenu.js` | Dev-only debug panel (DBG button). Delete its `<script>` tag for release |
 | `assets/Data/levels.json` | 30 generated levels (see §5) |
@@ -122,7 +128,12 @@ Safe to ignore; delete when convenient (confirm with the owner first):
   next `boxQueue` color and **pulls matching ropes from the dock** (cascade allowed).
 - **Lose**: dock full and no free rope matches an open holder (checked only when nothing is
   flying/leaving). **Win**: no arrows, no holders, empty queue, nothing flying.
-- Each color's rope count = 3 × its holders in `boxQueue`.
+- Each color's rope count = 3 × its holders in `boxQueue`, minus the rainbow ropes standing in for it.
+- **Rainbow thread** (`color: "rainbow"`, wildcard): goes to the first open holder whose color is
+  still short (`need = spools left − ropes of that color left`, `colorNeed()` in the game,
+  `ArrowSolver.need()`), else to the dock; a new holder pulls its own color from the dock first,
+  then rainbows. It can only land where a rope is missing, so it never strands a holder. It takes the
+  holder's color when it winds on; on the dock its coil shows rainbow stripes.
 - "Safe move" fact used by the solver/hint: sending a free rope into a matching open holder
   never hurts, so the solver applies those greedily and only branches on which rope to dock.
 
@@ -139,6 +150,9 @@ Safe to ignore; delete when convenient (confirm with the owner first):
   "arrows": [{ "id":1, "color":"pink", "dir":"L", "cells":[[2,3],[2,2]], "hidden":true }] }
 ```
 - `hidden: true` = mystery "?" rope; reveals when it becomes free (`revealFreeRopes()`).
+- PLAN options added 2026-12-03: `rainbow: n` (n rainbow ropes, taken from middle peel layers,
+  never hidden) and `scale: f` (nearest-neighbour upscale of the shape + accents for bigger boards,
+  capped at `MAX_BOARD = 12` cells per side so small phones keep ≥15px cells).
 - Generator (`tools/arrowLevelGen.js`): `SHAPES` (ASCII masks), `ACCENTS` (overlay rows that
   recolor cells), `ART` (picture colors), `PLAN` (per-level difficulty: colors `k`, visible
   holders `A`, rope length, target casual win-rate band, hidden share, dock size).
@@ -147,7 +161,42 @@ Safe to ignore; delete when convenient (confirm with the owner first):
   and that the solver proves solvable. Deterministic seeds: re-running gives identical levels.
 - Difficulty curve: L1–2 ~100%, mid levels 40–80%, spikes L10/L20/L30 (~20–40%), breathers
   L11/16/21/26. `levelOrder.json` loops from index 5 after level 30.
-- Ideas not done yet: bigger boards for late levels, more shapes, levels > 30.
+- `tag: "hard" | "super" | "none"` (optional, from `PLAN.tag`) sets the level-start banner; without
+  it the game falls back to the casual-win-rate thresholds (`rateDifficulty()`).
+- **Curve (retuned 2026-12-03)** — every world of 10 follows the same wave: 1 intro (easy, shows the
+  world's new idea) · 2–4 ramp · 5 HARD · 6 breather · 7–9 ramp · 10 SUPER HARD boss; the baseline
+  falls slowly across worlds (target for 100 levels: normal ~85% → ~50%, spikes ~60% → ~20%).
+  Current 30: W1 100→52%, W2 94→47%, W3 91→40%. Mystery ropes start at L11 (3 ropes), Rainbow
+  thread at L13 (then L15, 17, 19, 20×2, 24, 26, 28, 30), long bendy ropes (3–6 cells) on 1.4×
+  bigger boards for all of World 3 (L21+). Dock is 5 everywhere (tighter docks are world 9).
+
+### Mechanics + intro popups
+`assets/js/mechanics.js`: each mechanic registers `{title, text, detect(def), demo(ctx,w,h,t)}`.
+On `startLevel` the game queues one "NEW!" popup (`#modalMechanic`, animated canvas demo) for every
+registered mechanic the level uses and the player hasn't seen (`save.seen['m_'+key]`), then the
+booster unlocks, then the level banner. So the first level containing a feature is automatically its
+tutorial level. `ArrowLevels.getLevel()` now deep-copies level defs, so new per-level fields pass
+through without touching `arrowLevels.js`. Registered so far: `hidden` (Mystery Thread, L11),
+`rainbow` (Rainbow Thread, L13), `long` (Long Threads, L21 — detected when ≥35% of ropes have ≥4 cells,
+since short-rope boards occasionally contain one 4-cell rope).
+
+### Phase-1 roadmap (100 levels, agreed with owner 2026-12-03)
+| World | Levels | New mechanic | Meta unlock |
+|---|---|---|---|
+| 1 Sewing Basket | 1–10 | basics, 2→4 colors, 3rd holder | tutorial hand on L1 |
+| 2 Button Box | 11–20 | mystery ropes ✅ + Rainbow thread ✅ | picture album |
+| 3 Quilt Meadow | 21–30 | long bendy ropes + bigger boards ✅ | star chest every 30★ |
+| 4 Yarn Mountain | 31–40 | Buttons: fixed blockers that pop when the ropes around them are gone | daily reward |
+| 5 Lace Lagoon | 41–50 | Locked holders (open after N ropes / key rope) | Magnet booster |
+| 6 Velvet Castle | 51–60 | Stitched pairs (leave together, both must be free) | thread skins |
+| 7 Ribbon Railway | 61–70 | Pulleys (turn the ray 90°) | holder skins |
+| 8 Silk Garden | 71–80 | Chameleon thread (changes color when a holder clears) — breaks the solver's "safe move" shortcut, needs extra solver work | Shuffle booster |
+| 9 Tapestry Sky | 81–90 | holders with 2 or 4 spools, tighter docks | album bonus page |
+| 10 Golden Loom | 91–100 | remix + giant boss pictures | phase-1 finale |
+Per mechanic: rule in `arrowSolver.js` (+ casual sim) → renderer → game logic → `GameMechanics.register`
+→ generator option → 10 levels → owner playtest. ~70 more shapes are needed (add a shape import/draw tool).
+- The map shows all 100 nodes now; levels past the authored count still loop (`loopAfterX`), so
+  level 31+ currently replays old boards until worlds 4+ are authored.
 
 ---
 
@@ -198,8 +247,9 @@ level gets 3 stars; Continue = 60 coins (+30 each extra use in the same level), 
 
 Unlock popups are queued (`queueUnlocks` / `showNextUnlock`).
 
-**World map** (`levelMap.js`): 6 worlds × 10 levels (Sewing Basket, Button Box, Quilt Meadow,
-Yarn Mountain, Lace Lagoon, Velvet Castle), bottom-to-top, stitched path, nodes done/current/
+**World map** (`levelMap.js`): 10 worlds × 10 levels (Sewing Basket, Button Box, Quilt Meadow,
+Yarn Mountain, Lace Lagoon, Velvet Castle, Ribbon Railway, Silk Garden, Tapestry Sky, Golden Loom),
+always all shown (`PHASE_LEVELS`), bottom-to-top, stitched path, nodes done/current/
 locked, low-opacity props + clouds (seeded placement), own momentum scroller.
 
 ---
@@ -207,7 +257,7 @@ locked, low-opacity props + clouds (seeded placement), own momentum scroller.
 ## 8. Screens, UI, FX
 
 - Screens: `#screenHome`, `#screenMap`, `#screenGame` (`showScreen(name)`); overlays:
-  `#overlayWin`, `#overlayFail`, `#modalBooster`, `#modalSettings` (pause/settings), `#sceneWipe`.
+  `#overlayWin`, `#overlayFail`, `#modalBooster`, `#modalMechanic`, `#modalSettings` (pause/settings), `#sceneWipe`.
 - Home: shader sky, drifting props, letter-animated title, "Next picture" mystery card, MAP + PLAY.
 - Game HUD: pause, level badge + holder progress bar, coin pill; booster tray (bottom in
   portrait, right column in landscape); level-start banner with HARD/SUPER HARD tag.

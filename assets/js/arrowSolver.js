@@ -8,6 +8,11 @@
 //    otherwise to a free dock spool. No holder and a full dock = illegal move.
 //  - A holder with 3 spools wound completes; the next queued holder takes its place and
 //    immediately pulls matching ropes from the dock.
+//  - Rainbow thread (color 'rainbow') is a wildcard: it goes to the first open holder whose
+//    color is still short of ropes (need = spools left for that color - ropes of it left),
+//    else to the dock; a new holder pulls rainbows from the dock after its own color.
+//    Each color has 3 x holders - (rainbows standing in for it) ropes, so a rainbow can only
+//    ever land where a rope is missing and never strands a holder.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -16,6 +21,7 @@
   'use strict';
 
   const DIRS = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] };
+  const RAINBOW = 'rainbow';
 
   function buildModel(def) {
     const n = def.arrows.length;
@@ -74,10 +80,22 @@
     return true;
   }
 
-  function openBox(st, color) {
+  // spools of `color` still to fill minus ropes of `color` still to come (board + dock)
+  function need(model, st, color) {
+    let spools = 0;
+    for (const b of st.boxes) if (b && b.c === color) spools += 3 - b.f;
+    for (let q = st.qi; q < model.queue.length; q++) if (model.queue[q] === color) spools += 3;
+    let ropes = 0;
+    for (let i = 0; i < model.n; i++) if (!st.removed[i] && model.colors[i] === color) ropes++;
+    for (const d of st.dock) if (d === color) ropes++;
+    return spools - ropes;
+  }
+
+  function openBox(model, st, color) {
     for (let i = 0; i < st.boxes.length; i++) {
       const b = st.boxes[i];
-      if (b && b.c === color && b.f < 3) return i;
+      if (!b || b.f >= 3) continue;
+      if (color === RAINBOW ? need(model, st, b.c) > 0 : b.c === color) return i;
     }
     return -1;
   }
@@ -92,6 +110,12 @@
           nb.f++;
         }
       }
+      for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
+        if (st.dock[k] === RAINBOW && need(model, st, nb.c) > 0) {
+          st.dock.splice(k, 1);
+          nb.f++;
+        }
+      }
       if (nb.f >= 3) completeSlot(model, st, slot);
     } else {
       st.boxes[slot] = null;
@@ -101,7 +125,7 @@
   // Mutates st. Returns 'box' | 'dock' | null (illegal).
   function applyMove(model, st, i, dockSize) {
     const color = model.colors[i];
-    const bi = openBox(st, color);
+    const bi = openBox(model, st, color);
     const cap = dockSize == null ? model.dockSize : dockSize;
     if (bi === -1 && st.dock.length >= cap) return null;
     st.removed[i] = 1;
@@ -134,7 +158,7 @@
   function safeMoves(model, st) {
     const out = [];
     for (let i = 0; i < model.n; i++) {
-      if (isFree(model, st, i) && openBox(st, model.colors[i]) !== -1) out.push(i);
+      if (isFree(model, st, i) && openBox(model, st, model.colors[i]) !== -1) out.push(i);
     }
     return out;
   }
@@ -248,6 +272,8 @@
 
   return {
     DIRS,
+    RAINBOW,
+    need,
     buildModel,
     initialState,
     cloneState,

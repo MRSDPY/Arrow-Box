@@ -337,6 +337,13 @@
     .overlay.open #boosterIcon .b-ring { animation: dropIn 0.9s var(--spring) both 0.1s, bob 2.4s ease-in-out infinite 1s; }
     @keyframes dropIn { from { transform: translateY(-160px) scale(0.4) rotate(-40deg); } }
 
+    /* new mechanic intro */
+    .mech-title { font-size: 24px; font-weight: 700; color: var(--ink, #1B3B6F); margin: 2px 0 8px; }
+    .mech-art { position: relative; margin: 0 auto 14px; width: 100%; max-width: 280px; aspect-ratio: 280 / 110; border-radius: 18px;
+      background: linear-gradient(180deg, #EEF5FF, #DCE9FB); box-shadow: inset 0 2px 6px rgba(27,59,111,0.12); overflow: hidden; }
+    .mech-art canvas { width: 100%; height: 100%; display: block; }
+    .overlay.open .mech-art { animation: popIn 0.5s var(--spring) both 0.15s; }
+
     /* level start banner */
     .level-banner {
       position: absolute; left: 0; right: 0; top: 34%; z-index: 20; display: none; flex-direction: column; align-items: center; pointer-events: none;
@@ -742,6 +749,17 @@
       </div>
     </div>
 
+    <!-- New Mechanic Intro Modal (content from assets/js/mechanics.js) -->
+    <div id="modalMechanic" class="overlay">
+      <div class="modal-card">
+        <div class="ribbon green shine">NEW!<i class="ribbon-sheen"></i></div>
+        <div id="mechTitle" class="mech-title">Mystery Thread</div>
+        <div class="mech-art"><canvas id="mechDemo" width="280" height="110"></canvas></div>
+        <p id="mechText"></p>
+        <button id="btnMechanicOk" class="btn-primary">GOT IT</button>
+      </div>
+    </div>
+
     <!-- Settings / Pause Modal -->
     <div id="modalSettings" class="overlay">
       <div class="modal-card">
@@ -784,6 +802,7 @@
   <script src="assets/js/arrowSolver.js"></script>
   <script src="assets/js/arrowRenderer.js"></script>
   <script src="assets/js/levelMap.js"></script>
+  <script src="assets/js/mechanics.js"></script>
   <script src="assets/js/arrowGame.js"></script>
   <!-- DEBUG MENU: remove this line for release builds -->
   <script src="assets/js/debugMenu.js"></script>

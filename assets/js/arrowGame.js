@@ -3,6 +3,7 @@
   'use strict';
 
   const STORAGE_KEY = 'arrow_box_puzzle_save_v1';
+  const RAINBOW = 'rainbow'; // wildcard rope color (see colorNeed / ArrowSolver)
 
   // Boosters unlock as the player progresses; each unlock comes with free charges.
   // With no charges left a booster can be bought with coins.
@@ -167,6 +168,13 @@
         else this.showLevelBanner();
       });
 
+      $('btnMechanicOk').addEventListener('click', () => {
+        this.sound.play('button');
+        this.closeMechanicIntro();
+        if (this.unlockQueue && this.unlockQueue.length) this.showNextUnlock();
+        else this.showLevelBanner();
+      });
+
       $('btnContinue').addEventListener('click', () => this.continueAfterFail());
 
       $('btnSettings').addEventListener('click', () => {
@@ -278,7 +286,7 @@
       if (this.levelsReady) await this.levelsReady;
       const lv = this.save.level;
       const def = global.ArrowLevels.getLevel(lv);
-      const total = 30;
+      const total = global.ArrowLevels.count() || 30;
       const collected = Math.min(total, lv - 1);
       const cv = document.getElementById('nextPicture');
       if (def.mask) global.ArrowRenderer.drawPicture(cv, def.mask, { '#': '#4A6FA8' });
@@ -455,15 +463,55 @@
       this.addDockSpool();
     }
 
-    // Queue "new booster" popups for boosters unlocked at this level
+    // Queue intro popups shown before play: new level mechanics first, then new boosters
     queueUnlocks(level) {
-      this.unlockQueue = Object.keys(BOOSTERS).filter((k) => level >= BOOSTERS[k].unlock && !this.save.seen[k]);
+      const mech = global.GameMechanics ? global.GameMechanics.newIn(this.levelDef, this.save.seen) : [];
+      this.unlockQueue = mech.map((k) => ({ mech: k })).concat(
+        Object.keys(BOOSTERS).filter((k) => level >= BOOSTERS[k].unlock && !this.save.seen[k]).map((k) => ({ booster: k })));
       this.showNextUnlock();
+    }
+
+    // true while any pre-play intro popup is open
+    introOpen() {
+      return document.getElementById('modalBooster').classList.contains('open') ||
+        document.getElementById('modalMechanic').classList.contains('open');
+    }
+
+    showMechanicIntro(key) {
+      const m = global.GameMechanics.get(key);
+      if (!m) return this.showNextUnlock();
+      this.save.seen['m_' + key] = true;
+      this.persistSave();
+      document.getElementById('mechTitle').textContent = m.title;
+      document.getElementById('mechText').innerHTML = m.text;
+      document.getElementById('modalMechanic').classList.add('open');
+      this.sound.play('popup');
+      const cv = document.getElementById('mechDemo');
+      const dpr = Math.min(2, global.devicePixelRatio || 1);
+      cv.width = 280 * dpr; cv.height = 110 * dpr;
+      const ctx = cv.getContext('2d');
+      const t0 = performance.now();
+      cancelAnimationFrame(this.mechRaf);
+      const frame = (now) => {
+        if (!document.getElementById('modalMechanic').classList.contains('open')) return;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, 280, 110);
+        if (m.demo) m.demo(ctx, 280, 110, (now - t0) / 1000);
+        this.mechRaf = requestAnimationFrame(frame);
+      };
+      this.mechRaf = requestAnimationFrame(frame);
+    }
+
+    closeMechanicIntro() {
+      document.getElementById('modalMechanic').classList.remove('open');
+      cancelAnimationFrame(this.mechRaf);
     }
 
     showNextUnlock() {
       if (!this.unlockQueue || this.unlockQueue.length === 0) return;
-      const key = this.unlockQueue.shift();
+      const item = this.unlockQueue.shift();
+      if (item.mech) return this.showMechanicIntro(item.mech);
+      const key = item.booster;
       const cfg = BOOSTERS[key];
       this.save.seen[key] = true;
       this.save.boosters[key] = (this.save.boosters[key] || 0) + cfg.free;
@@ -603,6 +651,7 @@
 
       document.getElementById('hudLevel').textContent = 'Level ' + def.level;
       document.getElementById('modalBooster').classList.remove('open');
+      this.closeMechanicIntro();
       this.showScreen('game');
       this.renderer.resize();
       this.renderer.layout = null;
@@ -612,7 +661,7 @@
       if (this.platform) this.platform.gameplayStart();
       this.updateBoosterUI();
       this.queueUnlocks(def.level);
-      if (!document.getElementById('modalBooster').classList.contains('open')) this.showLevelBanner();
+      if (!this.introOpen()) this.showLevelBanner();
     }
 
     bindInput() {
@@ -789,15 +838,32 @@
       }
     }
 
+    // Rainbow thread goes to the first open holder still short of ropes of its own color
     findOpenBoxIndex(colorId) {
       const boxes = this.state.activeBoxes;
+      const wild = colorId === RAINBOW;
       for (let i = 0; i < boxes.length; i++) {
         const b = boxes[i];
-        if (b && !b.leaving && b.color === colorId && b.filled + b.pending < 3) {
-          return i;
-        }
+        if (!b || b.leaving || b.filled + b.pending >= 3) continue;
+        if (wild ? this.colorNeed(b.color) > 0 : b.color === colorId) return i;
       }
       return -1;
+    }
+
+    // spools of `color` still to fill minus ropes of that color still to come
+    // (> 0 means a rainbow rope is standing in for one of them)
+    colorNeed(color) {
+      const s = this.state;
+      let spools = 0;
+      for (const b of s.activeBoxes) if (b && b.color === color) spools += Math.max(0, 3 - b.filled - b.pending);
+      for (const q of s.boxQueue) if (q === color) spools += 3;
+      let ropes = 0;
+      for (const a of s.arrows) if (!a.removing && a.color === color) ropes++;
+      for (let i = 0; i < s.dock.length; i++) {
+        if (s.dock[i] === color) ropes++;
+        if (s.dockIncoming[i] === color) ropes++;
+      }
+      return spools - ropes;
     }
 
     findOpenDockIndex() {
@@ -875,6 +941,13 @@
       for (let i = 0; i < s.dock.length; i++) {
         if (box.filled + box.pending >= 3) break;
         if (s.dock[i] === box.color) {
+          this.transferDockToBox(i, boxIdx);
+        }
+      }
+      // then rainbow thread parked on the dock, if this color is short
+      for (let i = 0; i < s.dock.length; i++) {
+        if (box.filled + box.pending >= 3) break;
+        if (s.dock[i] === RAINBOW && this.colorNeed(box.color) > 0) {
           this.transferDockToBox(i, boxIdx);
         }
       }
@@ -1165,6 +1238,11 @@
 
     // Seeded casual-player win rate -> difficulty tag for the level banner
     rateDifficulty() {
+      // authored tag from the level file wins (every world: L5 HARD, L10 SUPER HARD)
+      const tag = this.levelDef && this.levelDef.tag;
+      if (tag === 'super') return { cls: 'super', text: 'SUPER HARD' };
+      if (tag === 'hard') return { cls: 'hard', text: 'HARD' };
+      if (tag === 'none') return null;
       if (!this.solverModel) return null;
       let seed = 12345;
       const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

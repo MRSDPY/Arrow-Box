@@ -332,26 +332,17 @@
     return loadPromise;
   }
 
+  // deep copy of the stored level; unknown keys (future mechanics: buttons, locks, pairs...)
+  // pass through untouched so new level features don't need changes here
   function cloneLevelDef(def, displayLevelNum) {
-    return {
-      level: displayLevelNum,
-      levelId: def.levelId,
-      rows: def.rows,
-      cols: def.cols,
-      activeBoxCount: def.activeBoxCount,
-      dockSize: def.dockSize || 5,
-      boxQueue: def.boxQueue.slice(),
-      name: def.name || '',
-      art: def.art || null,
-      mask: Array.isArray(def.mask) ? def.mask.slice() : null,
-      arrows: def.arrows.map((a) => ({
-        id: a.id,
-        color: a.color,
-        dir: a.dir,
-        hidden: !!a.hidden,
-        cells: a.cells.map((pt) => [pt[0], pt[1]])
-      }))
-    };
+    const out = JSON.parse(JSON.stringify(def));
+    out.level = displayLevelNum;
+    out.dockSize = def.dockSize || 5;
+    out.name = def.name || '';
+    out.art = def.art || null;
+    out.mask = Array.isArray(def.mask) ? out.mask : null;
+    out.arrows.forEach((a) => { a.hidden = !!a.hidden; });
+    return out;
   }
 
   function resolveLevelId(levelNum) {
@@ -368,6 +359,10 @@
     isArrowClear,
     load,
     generateLevel,
+    // number of authored levels (0 until load() succeeded)
+    count() {
+      return loadedOrder ? loadedOrder.length : 0;
+    },
     getLevel(levelNum) {
       const n = Math.max(1, levelNum | 0);
       const id = resolveLevelId(n);
