@@ -66,6 +66,17 @@ const SHAPES = {
   Teapot: ['.....##.....', '....####....', '..########..', '###########.', '#.##########', '#.#########.', '###########.', '..########..', '...######...'],
   Sweater: ['...##..##...', '..########..', '.##########.', '############', '##.######.##', '##.######.##', '##.######.##', '##.######.##', '...######...', '...######...'],
   Bear: ['.##.....##.', '###.....###', '.#########.', '###########', '###########', '##.#####.##', '###########', '###########', '.#########.', '..#######..'],
+  // World 9 - Tapestry Sky
+  Cloud: ['...###.###..', '..########..', '.##########.', '############', '############', '.##########.', '..########..'],
+  Kite: ['....#....', '...###...', '..#####..', '.#######.', '#########', '.#######.', '..#####..', '...###...', '....#....', '....#....', '...##....', '....##...'],
+  Sun: ['.....#.....', '.....#.....', '...#####...', '..#######..', '..#######..', '###########', '..#######..', '..#######..', '...#####...', '.....#.....', '.....#.....'],
+  Bird: ['.......###..', '#.....####..', '##...######.', '.##########.', '..#########.', '...#######..', '....####....', '.....##.....'],
+  Moon: ['...#####..', '.######...', '.#####....', '#####.....', '#####.....', '#####.....', '#####.....', '.#####....', '.######...', '...#####..'],
+  Airplane: ['.....##.....', '.....##.....', '....####....', '############', '############', '....####....', '.....##.....', '...######...', '.....##.....'],
+  RainbowArc: ['...######...', '.##########.', '############', '####....####', '###......###', '###......###', '###......###', '###......###'],
+  Parachute: ['...#####...', '.#########.', '###########', '###########', '#.#.#.#.#.#', '..#.#.#.#..', '..#.#.#.#..', '..#######..', '...#####...', '...#####...'],
+  Comet: ['.......###..', '......#####.', '.....#######', '....########', '...#######..', '..######....', '.#####......', '####........', '###.........'],
+  Planet: ['....####....', '...######...', '############', '############', '..########..', '############', '############', '...######...', '....####....'],
   // World 8 - Silk Garden
   Tulip: ['.#..#..#.', '.##.#.##.', '.#######.', '.#######.', '..#####..', '....#....', '##..#..##', '.##.#.##.', '..#####..', '....#....', '...###...'],
   Pear: ['.....#.....', '....##.....', '....###....', '...#####...', '...#####...', '..#######..', '.#########.', '###########', '###########', '.#########.', '..#######..'],
@@ -195,7 +206,17 @@ const ART = {
   Snail: { '#': '#E3A857', a: '#B5651D', b: '#C9D3E0' },
   Birdhouse: { '#': '#D9A066', a: '#C2253F' },
   WateringCan: { '#': '#4895EF', a: '#1D5FA8' },
-  Rose: { '#': '#E63946', a: '#A4161A', b: '#52B788' }
+  Rose: { '#': '#E63946', a: '#A4161A', b: '#52B788' },
+  Cloud: { '#': '#E4EEF9', a: '#B8C9E0' },
+  Kite: { '#': '#FF70A6', a: '#FFD23F', b: '#4895EF' },
+  Sun: { '#': '#FFC21A', a: '#FF9F1C' },
+  Bird: { '#': '#4895EF', a: '#1D5FA8', b: '#FFB703' },
+  Moon: { '#': '#FFD23F', a: '#E0A100' },
+  Airplane: { '#': '#E63946', a: '#F1FAEE' },
+  RainbowArc: { '#': '#E63946', a: '#FFB703', b: '#4895EF' },
+  Parachute: { '#': '#FF8A3D', a: '#FFD23F', b: '#8D5524' },
+  Comet: { '#': '#9AD1FF', a: '#FFD23F' },
+  Planet: { '#': '#E3A857', a: '#C77DFF' }
 };
 // Overlay rows (by row index) that recolor cells of a shape
 const ACCENTS = {
@@ -273,7 +294,17 @@ const ACCENTS = {
   Snail: { 1: '...aaaaaa...', 2: '..a......a..', 3: '..a..aa..a..', 4: '..a.a..a.a.b', 5: '..a..aaa.a.b', 6: '.bbbbbbbbbbb', 7: 'bbbbbbbbbbbb', 8: 'bbbbbbbbbbb.' },
   Birdhouse: { 0: '....a....', 1: '...aaa...', 2: '..aaaaa..', 3: '.aaaaaaa.', 4: 'aaaaaaaaa' },
   WateringCan: { 2: '...........a', 3: '..........aa' },
-  Rose: { 1: '..aaaa...', 2: '.a....a..', 3: '..a..a...', 6: '....b....', 7: '.bb.b....', 8: '..bbb....', 9: '....b.bb.', 10: '....bbb..' }
+  Rose: { 1: '..aaaa...', 2: '.a....a..', 3: '..a..a...', 6: '....b....', 7: '.bb.b....', 8: '..bbb....', 9: '....b.bb.', 10: '....bbb..' },
+  Cloud: { 5: '.aaaaaaaaaa.', 6: '..aaaaaaaa..' },
+  Kite: { 4: 'aaaaaaaaa', 1: '....a....', 2: '....a....', 3: '....a....', 5: '....a....', 6: '....a....', 7: '....a....', 10: '...bb....', 11: '....bb...' },
+  Sun: { 0: '.....a.....', 1: '.....a.....', 5: 'aa.......aa', 9: '.....a.....', 10: '.....a.....' },
+  Bird: { 2: '..........b.', 3: '...aaaa...b.', 4: '...aaaa.....' },
+  Moon: { 3: '.a........', 5: '..a.......', 7: '..a.......' },
+  Airplane: { 3: '.aa......aa.', 4: '.aa......aa.' },
+  RainbowArc: { 1: '..aaaaaaaa..', 2: '.abbbbbbbba.', 3: '..ab....ba..', 4: '..b......b..', 5: '..b......b..', 6: '..b......b..', 7: '..b......b..' },
+  Parachute: { 1: '..a.a.a.a..', 2: '.a.a.a.a.a.', 3: '.a.a.a.a.a.', 7: '..bbbbbbb..', 8: '...bbbbb...', 9: '...bbbbb...' },
+  Comet: { 0: '.......aaa..', 1: '......aaaaa.', 2: '.......aaaaa', 3: '........aaaa' },
+  Planet: { 2: 'aaa......aaa', 3: 'aa........aa', 5: 'aa........aa', 6: 'aaa......aaa' }
 };
 
 // Difficulty curve. rate = target success fraction of the casual player.
@@ -369,7 +400,18 @@ const PLAN = [
   { shape: 'Snail', k: 5, A: 3, len: [2, 5], rate: [0.6, 0.74], cham: 2, pulleys: 1 },
   { shape: 'Birdhouse', k: 5, A: 2, len: [2, 5], rate: [0.56, 0.7], cham: 2, pairs: 1, hidden: 0.2 },
   { shape: 'WateringCan', k: 5, A: 3, len: [2, 5], rate: [0.5, 0.65], cham: 2, buttons: 1 },
-  { shape: 'Rose', k: 5, A: 3, len: [2, 5], rate: [0.26, 0.42], cham: 3, locks: 1, lockN: [4, 7], pairs: 1, hidden: 0.2, tag: 'super' }
+  { shape: 'Rose', k: 5, A: 3, len: [2, 5], rate: [0.26, 0.42], cham: 3, locks: 1, lockN: [4, 7], pairs: 1, hidden: 0.2, tag: 'super' },
+  // World 9 - Tapestry Sky: holder sizes 2/4 (intro L81) + smaller docks (intro L83)
+  { shape: 'Cloud', k: 3, A: 2, len: [2, 4], rate: [0.86, 0.97], sizes: 1 },
+  { shape: 'Kite', k: 4, A: 2, len: [2, 4], rate: [0.76, 0.9], sizes: 1 },
+  { shape: 'Sun', k: 4, A: 3, len: [2, 4], rate: [0.72, 0.86], sizes: 1, dock: 4 },
+  { shape: 'Bird', k: 4, A: 2, len: [2, 4], rate: [0.64, 0.78], sizes: 2, rainbow: 1, hidden: 0.2 },
+  { shape: 'Moon', k: 5, A: 3, len: [2, 5], rate: [0.45, 0.6], sizes: 2, dock: 4, locks: 1, lockN: [4, 6], tag: 'hard' },
+  { shape: 'Airplane', k: 4, A: 3, len: [2, 4], rate: [0.8, 0.92], sizes: 1 },
+  { shape: 'RainbowArc', k: 5, A: 3, len: [2, 5], rate: [0.6, 0.74], sizes: 2, dock: 4, pulleys: 1 },
+  { shape: 'Parachute', k: 5, A: 2, len: [2, 5], rate: [0.56, 0.7], sizes: 2, cham: 1, hidden: 0.2 },
+  { shape: 'Comet', k: 5, A: 3, len: [2, 5], rate: [0.5, 0.65], sizes: 2, dock: 4, pairs: 1 },
+  { shape: 'Planet', k: 5, A: 3, len: [2, 5], rate: [0.26, 0.42], sizes: 3, dock: 4, buttons: 1, locks: 1, lockN: [4, 7], hidden: 0.25, tag: 'super' }
 ];
 
 function mulberry32(seed) {
@@ -607,8 +649,9 @@ function makeCham(colors, queue, board, plan, rng) {
   return out;
 }
 
-function asDef(shape, arrows, colors, queue, A, dock, locks, pairs, cham) {
+function asDef(shape, arrows, colors, queue, A, dock, locks, pairs, cham, caps) {
   return {
+    ...(caps ? { boxCaps: caps } : {}),
     ...(shape.pulleys && shape.pulleys.length ? { pulleys: shape.pulleys } : {}),
     ...(pairs && pairs.length ? { pairs } : {}),
     ...(locks && locks.some((n) => n > 0) ? { boxLocks: locks } : {}),
@@ -758,11 +801,18 @@ function assignColors(board, plan, rng) {
   const noise = rng() * 5;
   const key = board.layers.map((l) => l * sign + rng() * noise);
   const order = [...Array(n).keys()].sort((a, b) => key[a] - key[b]);
+  // holder sizes (World 9+): `plan.sizes` pairs of holders become one 2-spool + one 4-spool holder
+  // (rope total unchanged). Ropes per color = that color's spools.
+  const caps = queue.map(() => 3);
+  if (plan.sizes) {
+    const idx = shuffle([...Array(queue.length).keys()], rng);
+    for (let j = 0; j < plan.sizes && 2 * j + 1 < idx.length; j++) { caps[idx[2 * j]] = 2; caps[idx[2 * j + 1]] = 4; }
+  }
   const slots = [];
-  for (const c of queue) slots.push(c, c, c);
+  queue.forEach((c, q) => { for (let k = 0; k < caps[q]; k++) slots.push(c); });
   const colors = new Array(n);
   order.forEach((ai, idx) => { colors[ai] = slots[idx]; });
-  return { colors, queue };
+  return { colors, queue, caps: plan.sizes ? caps : null };
 }
 
 // Rainbow thread: turn `plan.rainbow` ropes into wildcards. Their own color is left one rope
@@ -795,7 +845,7 @@ function generateLevel(idx, plan) {
       const cham = makeCham(colors, queue, board, plan, rng);
       // pairs never include a chameleon (keeps both rules readable)
       const pcol = cham ? colors.map((c, i) => (cham[i] ? 'rainbow' : c)) : colors;
-      const def = asDef(board.shape, board.arrows, colors, queue, plan.A, dock, makeLocks(queue, plan, rng), makePairs(board.arrows, pcol, plan, rng), cham);
+      const def = asDef(board.shape, board.arrows, colors, queue, plan.A, dock, makeLocks(queue, plan, rng), makePairs(board.arrows, pcol, plan, rng), cham, ac.caps);
       const model = Solver.buildModel(def);
       const rate = Solver.casualSuccessRate(model, 160, rng);
       if (rate < plan.rate[0] - 0.08 || rate > plan.rate[1] + 0.08) continue;
@@ -883,7 +933,7 @@ function checkFile() {
     const counts = {};
     lv.arrows.forEach((a) => (counts[a.color] = (counts[a.color] || 0) + 1));
     const q = {};
-    lv.boxQueue.forEach((c) => (q[c] = (q[c] || 0) + 3));
+    lv.boxQueue.forEach((c, i) => (q[c] = (q[c] || 0) + ((lv.boxCaps && lv.boxCaps[i]) || 3)));
     // each color: 3 x holders ropes, minus the ones rainbow threads stand in for
     const rb = counts.rainbow || 0;
     delete counts.rainbow;
@@ -897,7 +947,7 @@ function checkFile() {
       (ok ? 'OK  ' : 'BAD ') + lv.levelId.padEnd(9) + (lv.name || '').padEnd(10) +
       ' arrows=' + String(lv.arrows.length).padStart(2) + ' colors=' + colors + ' holders=' + lv.activeBoxCount +
       ' dock=' + lv.dockSize + ' minDock=' + minDock(lv) + ' casualWin=' + (rate * 100).toFixed(0).padStart(3) + '%' +
-      ' hidden=' + lv.arrows.filter((a) => a.hidden).length + (rb ? ' rainbow=' + rb : '') + (lv.buttons ? ' buttons=' + lv.buttons.length : '') + (lv.boxLocks ? ' locks=' + lv.boxLocks.filter((n) => n).join('/') : '') + (lv.pairs ? ' pairs=' + lv.pairs.length : '') + (lv.pulleys ? ' pulleys=' + lv.pulleys.length : '') + (lv.arrows.some((a) => a.cham) ? ' cham=' + lv.arrows.filter((a) => a.cham).length : '') +
+      ' hidden=' + lv.arrows.filter((a) => a.hidden).length + (rb ? ' rainbow=' + rb : '') + (lv.buttons ? ' buttons=' + lv.buttons.length : '') + (lv.boxLocks ? ' locks=' + lv.boxLocks.filter((n) => n).join('/') : '') + (lv.pairs ? ' pairs=' + lv.pairs.length : '') + (lv.pulleys ? ' pulleys=' + lv.pulleys.length : '') + (lv.arrows.some((a) => a.cham) ? ' cham=' + lv.arrows.filter((a) => a.cham).length : '') + (lv.boxCaps ? ' caps=' + lv.boxCaps.join('') : '') +
       ' len=' + Math.min(...lv.arrows.map((a) => a.cells.length)) + '-' + Math.max(...lv.arrows.map((a) => a.cells.length)) + (lv.tag ? ' [' + lv.tag + ']' : '')
     );
   }

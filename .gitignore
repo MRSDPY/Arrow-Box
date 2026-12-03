@@ -4,3 +4,21 @@ Thumbs.db
 tools/e2e-out/
 assets/Audio/backup/*.wav
 *.tmp
+dist/
+
+# ---- HSCore build output / Android / signing ----
+node_modules/
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
+local.properties
+.gradle/
+android/app/build/
+android/build/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+android/capacitor-cordova-android-plugins/

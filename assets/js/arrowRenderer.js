@@ -661,7 +661,13 @@
           const bx = cx - total / 2 + i * (boxW + gap);
           const sw = boxW * 0.29;
           const slots = [0.2, 0.5, 0.8].map((f) => spoolGeom(bx + boxW * f, y + boxH * 0.8, sw));
-          rects.push({ x: bx, y, w: boxW, h: boxH, slots });
+          // holder sizes (World 9+): spool positions for 2 / 3 / 4 spools in the same box
+          const slotsBy = {
+            2: [0.3, 0.7].map((f) => spoolGeom(bx + boxW * f, y + boxH * 0.8, sw)),
+            3: slots,
+            4: [0.14, 0.38, 0.62, 0.86].map((f) => spoolGeom(bx + boxW * f, y + boxH * 0.8, sw * 0.8))
+          };
+          rects.push({ x: bx, y, w: boxW, h: boxH, slots, slotsBy });
         }
         return { rects, boxW, boxH };
       };
@@ -840,6 +846,12 @@
       ctx.restore();
     }
 
+    // spool positions for the holder in box slot i (depends on its size)
+    slotsFor(i, box) {
+      const rect = this.layout.boxRects[i];
+      return (rect.slotsBy && rect.slotsBy[(box && box.cap) || 3]) || rect.slots;
+    }
+
     drawBoxes(ctx, state, now) {
       const rects = this.layout.boxRects;
       for (let i = 0; i < state.activeBoxes.length; i++) {
@@ -867,7 +879,8 @@
         ctx.translate(-rect.x - rect.w / 2, -rect.y - rect.h / 2);
 
         const x = rect.x, y = rect.y, w = rect.w, h = rect.h;
-        const done = box.filled >= 3;
+        const done = box.filled >= (box.cap || 3);
+        const bslots = this.slotsFor(i, box);
         const backY = y + h * 0.16, backH = h * 0.66;
         const lipY = y + h * 0.77, lipH = h * 0.27;
 
@@ -899,9 +912,9 @@
         ctx.fill();
 
         // spools inside the box
-        for (let s = 0; s < 3; s++) {
+        for (let s = 0; s < bslots.length; s++) {
           const pop = box.slotPop ? box.slotPop[s] : 0;
-          drawSpool(ctx, rect.slots[s], box.color, box.wind[s], {
+          drawSpool(ctx, bslots[s], box.color, box.wind[s], {
             accent: box.color,
             pal: colorPal(c),
             spin: box.wind[s],
@@ -925,8 +938,8 @@
         ctx.fill();
         drawHolderSkin(ctx, currentHolderSkin, x, w, backY, backH, lipY, lipH, c);
         // progress slots on the lip
-        for (let s = 0; s < 3; s++) {
-          const px = rect.slots[s].x;
+        for (let s = 0; s < bslots.length; s++) {
+          const px = bslots[s].x;
           const py = lipY + lipH * 0.58;
           const pr = Math.max(3, lipH * 0.2);
           ctx.beginPath();
@@ -974,11 +987,14 @@
         const sc = this.layout.scale || 1;
         const y = rects[0].y - 16 * sc;
         const shown = state.boxQueue.slice(0, 6);
-        const bw = 16 * sc, bh = 12 * sc;
+        const bw0 = 16 * sc, bh = 12 * sc;
         ctx.save();
-        let x = right - bw;
+        let rx = right; // right edge of the next mini box
         for (let i = shown.length - 1; i >= 0; i--) {
           const c = global.ArrowColors.get(shown[i]);
+          const capN = (state.boxCaps && state.boxCaps[i]) || 3;
+          const bw = bw0 * (capN / 3); // wider = more spools
+          const x = rx - bw;
           roundRectPath(ctx, x, y - bh / 2 + 2, bw, bh, 4);
           ctx.fillStyle = c.dark;
           ctx.fill();
@@ -996,7 +1012,7 @@
             roundRectPath(ctx, lx - 3.2 * sc, ly - 2 * sc, 6.4 * sc, 4.8 * sc, 1.2 * sc);
             ctx.fillStyle = '#FFFFFF'; ctx.fill();
           }
-          x -= bw + 4 * sc;
+          rx = x - 4 * sc;
         }
         const more = state.boxQueue.length - shown.length;
         ctx.font = '700 ' + Math.round(12 * this.layout.scale) + 'px Fredoka, sans-serif';
@@ -1004,11 +1020,11 @@
         ctx.textBaseline = 'middle';
         const label = 'NEXT' + (more > 0 ? ' +' + more : '');
         const tw = ctx.measureText(label).width;
-        roundRectPath(ctx, x + bw - tw - 14 * sc, y - 9 * sc, tw + 12 * sc, 18 * sc, 9 * sc);
+        roundRectPath(ctx, rx - tw - 10 * sc, y - 9 * sc, tw + 12 * sc, 18 * sc, 9 * sc);
         ctx.fillStyle = 'rgba(16, 45, 95, 0.35)';
         ctx.fill();
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillText(label, x + bw - 8 * sc, y + 1);
+        ctx.fillText(label, rx - 4 * sc, y + 1);
         ctx.restore();
       }
     }

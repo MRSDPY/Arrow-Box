@@ -231,7 +231,7 @@
           if (game.daily) { game.daily.debugReady(); game.daily.open(); }
           break;
         case 'unlock':
-          game.save.seen = Object.assign(game.save.seen || {}, { hint: true, cut: true, spool: true, reveal: true, magnet: true });
+          game.save.seen = Object.assign(game.save.seen || {}, { hint: true, cut: true, spool: true, reveal: true, magnet: true, shuffle: true });
           game.persistSave(); game.updateBoosterUI(); refreshInfo(); break;
         case 'reset':
           // confirm() is blocked in many embedded previews, so confirm with a second tap instead

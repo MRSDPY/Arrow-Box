@@ -1,0 +1,9 @@
+{
+  "appId": "com.arrowbox.puzzle",
+  "appName": "Arrow Box Puzzle",
+  "webDir": "dist/android",
+  "android": {
+    "backgroundColor": "#4A34CC",
+    "allowMixedContent": false
+  }
+}

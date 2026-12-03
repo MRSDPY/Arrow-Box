@@ -108,7 +108,8 @@
       st.day = (st.day + 1) % REWARDS.length;
       st.last = today();
       g.persistSave();
-      g.updateCoinsUI(true);
+      if (r.coins) g.flyCoins((tile && tile.querySelector('img')) || this.claimBtn, r.coins, r.big ? 10 : 7);
+      else g.updateCoinsUI(true);
       g.updateBoosterUI();
       g.sound.play(r.big ? 'star3' : 'coin');
       if (tile && global.UiFx) {
@@ -118,7 +119,7 @@
       }
       if (tile) tile.classList.add('claimed');
       this.claimBtn.disabled = true;
-      setTimeout(() => this.close(), 1100);
+      setTimeout(() => this.close(), 1500);
     }
 
     // debug: make today's reward claimable again

@@ -152,6 +152,14 @@ async function main() {
     const after=s.arrows.map(a=>a.color).join();const snap=g.solverSnapshot();const res=ArrowSolver.solve(snap.model,snap.st,{budget:200000});
     const cham=s.arrows.filter(a=>a.cham).length;return JSON.stringify({changed:before!==after,left:g.save.boosters.shuffle,solvable:res.solved,cham});})()`));
   ok(sh.changed && sh.left === 0 && sh.solvable && sh.cham === 1, 'shuffle re-deals L72 into a winnable layout (chameleons: ' + sh.cham + ')');
+  const al = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame;await g.startLevel(81);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
+    const caps=g.state.activeBoxes.map(b=>b&&b.cap).concat(g.state.boxCaps);
+    g.save.level=21;g.save.album={pages:{},gold:0};g.showScreen('home');document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
+    const shown=getComputedStyle(document.getElementById('btnAlbum')).display!=='none';g.album.open();g.album.page=0;g.album.render();
+    const c0=g.save.coins;g.album.claim();const gain=g.save.coins-c0;g.album.claim();const again=g.save.coins-c0;g.album.close();
+    return JSON.stringify({sizes:[...new Set(caps)].sort().join(''),shown,gain,again});})()`));
+  ok(al.sizes === '234', 'holder sizes 2/3/4 on L81 (' + al.sizes + ')');
+  ok(al.shown && al.gain === 100 && al.again === 100, 'album: finished world page pays +100 once');
 
   console.log('3. fail + continue');
   await size(390, 844, true);

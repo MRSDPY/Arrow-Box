@@ -379,5 +379,55 @@
     }
   });
 
+  // mini holder with n spools (2 / 3 / 4) for demos
+  function holderN(ctx, x, y, col, n, filled) {
+    const w = 70, h = 40;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = col.dark; roundRect(ctx, -w / 2, -h / 2 + 4, w, h, 9); ctx.fill();
+    ctx.fillStyle = col.fill; roundRect(ctx, -w / 2, -h / 2, w, h, 9); ctx.fill();
+    const step = w / (n + 1), sw = n === 4 ? 10 : 12;
+    for (let k = 0; k < n; k++) {
+      const sx = -w / 2 + step * (k + 1);
+      ctx.fillStyle = '#E9C99A'; roundRect(ctx, sx - sw / 2, -12, sw, 24, 3); ctx.fill();
+      if (k < filled) { ctx.fillStyle = col.light; roundRect(ctx, sx - sw / 2 - 1, -8, sw + 2, 16, 5); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+
+  register('caps', {
+    title: 'Holder Sizes',
+    text: 'Not every holder has 3 spools any more — some take <b>2</b>, some take <b>4</b>. Count the spools before you park ropes on the dock!',
+    detect: (def) => !!(def.boxCaps && def.boxCaps.some((c) => c && c !== 3)),
+    demo(ctx, w, h, t) {
+      const p = t % 3;
+      const k = Math.floor(p / 0.6) % 5;
+      holderN(ctx, w * 0.26, h * 0.5, C('mint'), 2, Math.min(2, k));
+      holderN(ctx, w * 0.74, h * 0.5, C('purple'), 4, Math.min(4, k));
+      label(ctx, w * 0.26, h * 0.15, '2 spools', 12, '#5B7190');
+      label(ctx, w * 0.74, h * 0.15, '4 spools', 12, '#5B7190');
+    }
+  });
+
+  register('tightDock', {
+    title: 'Smaller Dock',
+    text: 'The sky is crowded — the dock has <b>fewer pins</b> here. Every rope you park counts double, so plan ahead (the +1 Pin booster still helps)!',
+    detect: (def) => (def.dockSize || 5) < 5,
+    demo(ctx, w, h, t) {
+      const p = t % 2.4;
+      const n = p < 1.2 ? 5 : 4;
+      const x0 = w / 2 - (n - 1) * 22;
+      ctx.save();
+      ctx.fillStyle = '#2E4A7A'; roundRect(ctx, x0 - 26, h * 0.3, (n - 1) * 44 + 52, h * 0.44, 12); ctx.fill();
+      for (let k = 0; k < n; k++) {
+        const x = x0 + k * 44;
+        ctx.fillStyle = '#E8B84A'; roundRect(ctx, x - 3, h * 0.36, 6, h * 0.3, 3); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, h * 0.36, 6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      label(ctx, w / 2, h * 0.88, n + ' pins', 13, '#5B7190');
+    }
+  });
+
   global.GameMechanics = { register, newIn, get: (k) => byKey[k], list: () => list.slice(), rope, label, ease, color: C };
 })(window);

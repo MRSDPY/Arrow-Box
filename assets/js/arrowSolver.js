@@ -119,6 +119,8 @@
       cham,
       hasCham: cham.some(Boolean),
       locks: def.boxQueue.map((_, q) => (def.boxLocks && def.boxLocks[q]) | 0),
+      // holder sizes (World 9+): spools per queue entry, default 3
+      caps: def.boxQueue.map((_, q) => (def.boxCaps && def.boxCaps[q]) || 3),
       colors: def.arrows.map((a) => a.color),
       ids: def.arrows.map((a) => a.id),
       blockers,
@@ -133,7 +135,7 @@
     const boxes = [];
     let qi = 0;
     for (let i = 0; i < model.activeCount && qi < model.queue.length; i++) {
-      boxes.push({ c: model.queue[qi], f: 0, lk: model.locks[qi] });
+      boxes.push({ c: model.queue[qi], f: 0, lk: model.locks[qi], cap: model.caps[qi] });
       qi++;
     }
     return { removed: new Uint8Array(model.n), boxes, qi, dock: [], left: model.n, cl: 0 };
@@ -142,7 +144,7 @@
   function cloneState(st) {
     return {
       removed: st.removed.slice(),
-      boxes: st.boxes.map((b) => (b ? { c: b.c, f: b.f, lk: b.lk | 0 } : null)),
+      boxes: st.boxes.map((b) => (b ? { c: b.c, f: b.f, lk: b.lk | 0, cap: b.cap } : null)),
       qi: st.qi,
       dock: st.dock.slice(),
       left: st.left,
@@ -167,8 +169,8 @@
   // spools of `color` still to fill minus ropes of `color` still to come (board + dock)
   function need(model, st, color) {
     let spools = 0;
-    for (const b of st.boxes) if (b && b.c === color) spools += 3 - b.f;
-    for (let q = st.qi; q < model.queue.length; q++) if (model.queue[q] === color) spools += 3;
+    for (const b of st.boxes) if (b && b.c === color) spools += b.cap - b.f;
+    for (let q = st.qi; q < model.queue.length; q++) if (model.queue[q] === color) spools += model.caps[q];
     let ropes = 0;
     for (let i = 0; i < model.n; i++) if (!st.removed[i] && model.colors[i] === color) ropes++;
     for (const d of st.dock) if (trueColor(d) === color) ropes++;
@@ -194,14 +196,14 @@
   // then rainbows it is short of (same order as the game)
   function pullInto(model, st, slot) {
     const nb = st.boxes[slot];
-    for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
+    for (let k = st.dock.length - 1; k >= 0 && nb.f < nb.cap; k--) {
       if (st.dock[k] === nb.c) { st.dock.splice(k, 1); nb.f++; }
     }
-    for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
+    for (let k = st.dock.length - 1; k >= 0 && nb.f < nb.cap; k--) {
       const d = st.dock[k];
       if (d.indexOf('~') > 0 && trueColor(d) === nb.c && chamShows(d, st.cl | 0) === nb.c) { st.dock.splice(k, 1); nb.f++; }
     }
-    for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
+    for (let k = st.dock.length - 1; k >= 0 && nb.f < nb.cap; k--) {
       if (st.dock[k] === RAINBOW && need(model, st, nb.c) > 0) { st.dock.splice(k, 1); nb.f++; }
     }
   }
@@ -209,7 +211,7 @@
   function openBox(model, st, color) {
     for (let i = 0; i < st.boxes.length; i++) {
       const b = st.boxes[i];
-      if (!b || b.f >= 3 || b.lk > 0) continue;
+      if (!b || b.f >= b.cap || b.lk > 0) continue;
       if (color === RAINBOW ? need(model, st, b.c) > 0 : b.c === color) return i;
     }
     return -1;
@@ -225,14 +227,15 @@
   // an open holder takes its own color from the dock (then chameleons, then rainbows)
   function pullDock(model, st, slot) {
     pullInto(model, st, slot);
-    if (st.boxes[slot].f >= 3) finish(model, st, slot);
+    if (st.boxes[slot].f >= st.boxes[slot].cap) finish(model, st, slot);
   }
 
   function completeSlot(model, st, slot) {
     st.cl = (st.cl | 0) ^ 1; // a holder cleared: every chameleon flips
     if (st.qi < model.queue.length) {
       const lk = st.left === 0 ? 0 : model.locks[st.qi]; // board empty: nothing could open it
-      const nb = { c: model.queue[st.qi++], f: 0, lk };
+      const nb = { c: model.queue[st.qi], f: 0, lk, cap: model.caps[st.qi] };
+      st.qi++;
       st.boxes[slot] = nb;
       if (!(lk > 0)) pullInto(model, st, slot); // locked: waits for ropes to leave the board
     } else {
@@ -242,8 +245,8 @@
     if (model.hasCham) {
       for (let i = 0; i < st.boxes.length; i++) {
         const b = st.boxes[i];
-        if (i === slot || !b || b.lk > 0 || b.f >= 3) continue;
-        for (let k = st.dock.length - 1; k >= 0 && b.f < 3; k--) {
+        if (i === slot || !b || b.lk > 0 || b.f >= b.cap) continue;
+        for (let k = st.dock.length - 1; k >= 0 && b.f < b.cap; k--) {
           const d = st.dock[k];
           if (d.indexOf('~') > 0 && trueColor(d) === b.c && chamShows(d, st.cl) === b.c) { st.dock.splice(k, 1); b.f++; }
         }
@@ -251,7 +254,7 @@
     }
     for (let i = 0; i < st.boxes.length; i++) {
       const b = st.boxes[i];
-      if (b && b.f >= 3 && !(st._defer && st._defer.includes(i))) { finish(model, st, i); break; }
+      if (b && b.f >= b.cap && !(st._defer && st._defer.includes(i))) { finish(model, st, i); break; }
     }
   }
 
@@ -268,7 +271,7 @@
     if (!r2) return null;
     const done = nx._defer;
     delete nx._defer;
-    for (const slot of done) if (nx.boxes[slot] && nx.boxes[slot].f >= 3) completeSlot(model, nx, slot);
+    for (const slot of done) if (nx.boxes[slot] && nx.boxes[slot].f >= nx.boxes[slot].cap) completeSlot(model, nx, slot);
     st.removed = nx.removed; st.boxes = nx.boxes; st.qi = nx.qi; st.dock = nx.dock; st.left = nx.left;
     return r1 === 'box' && r2 === 'box' ? 'box' : 'dock';
   }
@@ -287,7 +290,7 @@
     if (bi !== -1) {
       const b = st.boxes[bi];
       b.f++;
-      if (b.f >= 3) finish(model, st, bi);
+      if (b.f >= b.cap) finish(model, st, bi);
       res = 'box';
     } else {
       const ch = model.cham && model.cham[i];
@@ -314,7 +317,7 @@
     let k = '';
     for (let i = 0; i < st.removed.length; i++) k += st.removed[i] ? '1' : '0';
     k += '|' + st.qi + '|';
-    for (const b of st.boxes) k += b ? b.c + b.f + (b.lk ? 'L' + b.lk : '') + ',' : '-,';
+    for (const b of st.boxes) k += b ? b.c + b.f + '/' + b.cap + (b.lk ? 'L' + b.lk : '') + ',' : '-,';
     k += '|' + st.dock.slice().sort().join(',') + '|' + (st.cl | 0);
     return k;
   }

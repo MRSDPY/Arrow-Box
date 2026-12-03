@@ -154,6 +154,28 @@ Safe to ignore; delete when convenient (confirm with the owner first):
   Scissors and Magnet take the partner along. Solver: `pair[]`, `isFree` requires the partner free,
   `applyMove` places A then B atomically; holder completions during the pair are deferred (`_defer`)
   because the game replaces holders only after an animation — keep this in sync if rules change.
+- **Pulleys** (`pulleys: [[r, c, 'cw'|'ccw'], ...]`, World 7+): brass wheels on board cells (no rope).
+  A line of fire reaching a pulley turns a quarter turn and carries on; pulleys never block.
+  `ArrowSolver.trace(rows, cols, head, dir, pulleyMap)` is the ONE ray tracer used by the solver
+  (blockers), the game (`findBlocker`), the renderer (`boardTrack`: ropes snake round pulleys when
+  they leave) and the generator (`selfBlocked`). A ray that loops, or bends back through its own
+  rope, can never leave (solver lists the rope as its own blocker). Pulleys spin when a rope passes.
+- **Chameleon thread** (`arrow.cham = { alt, p }`, World 8+): a rope of true color `color` that shows
+  `alt` instead on every other holder clear (true color when `(cleared + p)` is even). `alt` is a color
+  no holder in the level uses, so while disguised nothing takes it and it parks on the dock as the
+  entry `'true~alt~p'`. Holders pull plain ropes of their color, then chameleons currently showing it,
+  then rainbows; after every clear (`replaceBox` → `state.cleared++`) open holders also pull parked
+  chameleons that flipped to their color. Counts stay exact → never strands a holder. Board badge:
+  two-tone dot (big = now, small = next). Game: `liveColor/entryTrue/entryShows/entryOf`; solver:
+  `liveColor`, `pullInto`, `st.cl` (clear parity, part of the state key).
+- **Holder sizes** (`boxCaps: [2|3|4 per boxQueue entry]`, World 9+, default 3): a holder completes
+  when all its spools are wound; each color has (sum of its holders' spools) ropes. `box.cap` in the
+  game, `b.cap` / `model.caps` in the solver. Layout keeps 2/3/4-spool positions per box slot
+  (`rect.slotsBy`, `renderer.slotsFor(i, box)`); NEXT mini boxes are wider/narrower by size.
+- **Smaller docks** (World 9): `plan.dock: 4` (intro popup `tightDock` on the first level with < 5 pins).
+- **Shuffle booster** (unlock L71, 80 coins, 2 free): re-deals the colors of the plain ropes still on
+  the board (same counts; not rainbow/chameleon), tries up to 40 deals and keeps the first the solver
+  can win from the current position (`buildLiveModel()` replaces `solverModel`). Not charged if none.
 - **Magnet booster** (unlock L41, 90 coins, 2 free): fills the first open holder that can be helped —
   its color from the dock first, then board ropes (free ones first, then blocked/mystery, launched
   like Scissors). Shows "Wait a moment…" while ropes are flying.
@@ -178,7 +200,14 @@ Safe to ignore; delete when convenient (confirm with the owner first):
   capped at `MAX_BOARD = 12` cells per side so small phones keep ≥15px cells), `buttons: n`
   (n button cells, edge cells preferred), `locks: n` + `lockN: [lo, hi]` (+ optional `lockAt: [queue
 indices]`; random queue entries except the first, intro L41 pins it to the 2nd visible holder),
-`pairs: n` (n pairs of touching non-rainbow ropes). A board is kept only if ≥1 button truly "matters" (removing
+`pairs: n` (n pairs of touching non-rainbow ropes), `pulleys: n` (n pulley cells, random turn; each
+must turn the line of fire of at least 2 ropes; picked before buttons, never next to a button),
+`cham: n` (n chameleons from the middle peel layers, never hidden or stitched; needs k <= 5),
+`sizes: n` (n pairs of holders become one 2-spool + one 4-spool holder; rope total unchanged).
+Thin shapes (2-cell-wide parts) often can't host pulleys/pairs plus a 4-pin dock — thicken them.
+- **Existing levels are kept:** each level stores `gen` (hash of its PLAN entry). A normal run keeps
+  any level whose plan is unchanged and only builds new/changed ones; `--regen` rebuilds everything.
+  (Added after a solver rule change silently re-rolled six lock levels the owner had played.) A board is kept only if ≥1 button truly "matters" (removing
   it would free some rope earlier); more mattering buttons score higher. In practice most World 4
   levels have 1 mattering button (L40 has 2): inside the picture the ropes beside a button usually
   block the same line already, so extra buttons mostly act as obstacles that pay a coin.
@@ -208,13 +237,25 @@ tutorial level. `ArrowLevels.getLevel()` now deep-copies level defs, so new per-
 through without touching `arrowLevels.js`. Registered so far: `hidden` (Mystery Thread, L11),
 `rainbow` (Rainbow Thread, L13), `long` (Long Threads, L21 — detected when ≥35% of ropes have ≥4 cells,
 since short-rope boards occasionally contain one 4-cell rope), `buttons` (Stuck Buttons, L31),
-`locks` (Locked Holders, L41), `pairs` (Stitched Pairs, L51).
+`locks` (Locked Holders, L41), `pairs` (Stitched Pairs, L51), `pulleys` (Pulleys, L61),
+`chameleon` (Chameleon Thread, L71), `caps` (Holder Sizes, L81), `tightDock` (Smaller Dock, L83).
 
-### Thread skins (`assets/js/threadSkins.js`)
-Unlocks at level 51: spool button in the home top bar (dot until first opened) → `#modalSkins`.
-Classic (free), Silk 300, Candy 400, Wool 500, Glitter 800 coins. Skins change only the rope surface
-pattern in `drawRope` (module var `currentSkin`, `ArrowRenderer.setSkin/getSkin/drawRopeSample`),
-never colors. `save.skins = {owned, equip}`.
+### Picture album (`assets/js/albumBook.js`)
+Book button in the home top bar from level 11 (dot when something can be collected) → `#modalAlbum`:
+one page per world (10 pictures, silhouettes until finished, stars under each); a complete page pays
+100 coins once. **Golden Gallery** bonus page from level 81: pictures finished with 3 stars in gold
+frames, +60 coins per 10 golden pictures. `save.album = {pages:{world:true}, gold}`.
+**Popup texts are single-quoted JS strings: use ’ (typographic apostrophe), never a plain ' —
+one stray apostrophe broke the whole mechanics.js once (all intros vanished).**
+
+### Skin shop (`assets/js/threadSkins.js`)
+Unlocks at level 51: spool button in the home top bar (dot until first opened / when holder skins
+unlock) → `#modalSkins` with two sections.
+- THREADS (L51): Classic (free), Silk 300, Candy 400, Wool 500, Glitter 800 — rope surface pattern in
+  `drawRope` (`currentSkin`, `ArrowRenderer.setSkin/getSkin/drawRopeSample`).
+- HOLDERS (L61): Classic (free), Wood Crate 300, Velvet 450, Picnic Gingham 450, Gold Trim 900 — a
+  finish over the box's back wall + lip (`drawHolderSkin`, `ArrowRenderer.setHolderSkin/drawHolderSample`).
+Never colors. `save.skins = {owned, equip, holderOwned, holder}`; card ids are `thread:key` / `holder:key`.
 
 ### Daily reward (`assets/js/dailyReward.js`)
 Unlocks at level 31. Gift button (top bar, red dot when ready) + `#modalDaily` 7-tile calendar:
@@ -226,19 +267,19 @@ on the home screen when claimable. `save.daily = {day, last}`. Debug menu: "Dail
 | World | Levels | New mechanic | Meta unlock |
 |---|---|---|---|
 | 1 Sewing Basket | 1–10 | basics, 2→4 colors, 3rd holder | tutorial hand on L1 |
-| 2 Button Box | 11–20 | mystery ropes ✅ + Rainbow thread ✅ | picture album |
-| 3 Quilt Meadow | 21–30 | long bendy ropes + bigger boards ✅ | star chest every 30★ |
+| 2 Button Box | 11–20 | mystery ropes ✅ + Rainbow thread ✅ | picture album ✅ (built with World 9) |
+| 3 Quilt Meadow | 21–30 | long bendy ropes + bigger boards ✅ | star chest every 30★ (NOT built yet) |
 | 4 Yarn Mountain | 31–40 | Buttons ✅ (10 new pictures: Mitten…Yarn Ball) | daily reward ✅ |
 | 5 Lace Lagoon | 41–50 | Locked holders ✅ (open after N ropes; 10 sea pictures Shell…Chest) | Magnet booster ✅ |
 | 6 Velvet Castle | 51–60 | Stitched pairs ✅ (10 castle pictures Shield…Dragon) | thread skins ✅ |
-| 7 Ribbon Railway | 61–70 | Pulleys (turn the ray 90°) | holder skins |
-| 8 Silk Garden | 71–80 | Chameleon thread (changes color when a holder clears) — breaks the solver's "safe move" shortcut, needs extra solver work | Shuffle booster |
-| 9 Tapestry Sky | 81–90 | holders with 2 or 4 spools, tighter docks | album bonus page |
+| 7 Ribbon Railway | 61–70 | Pulleys ✅ (10 travel pictures Suitcase…Train) | holder skins ✅ |
+| 8 Silk Garden | 71–80 | Chameleon thread ✅ (disguise color = unused color, so counts stay exact; 10 garden pictures Tulip…Rose) | Shuffle booster ✅ |
+| 9 Tapestry Sky | 81–90 | holder sizes 2/4 ✅ + 4-pin docks ✅ (10 sky pictures Cloud…Planet) | Golden Gallery album page ✅ |
 | 10 Golden Loom | 91–100 | remix + giant boss pictures | phase-1 finale |
 Per mechanic: rule in `arrowSolver.js` (+ casual sim) → renderer → game logic → `GameMechanics.register`
 → generator option → 10 levels → owner playtest. ~70 more shapes are needed (add a shape import/draw tool).
-- The map shows all 100 nodes now; levels past the authored count (60) still loop (`loopAfterX`),
-  so level 61+ replays old boards until worlds 7+ are authored.
+- The map shows all 100 nodes now; levels past the authored count (90) still loop (`loopAfterX`),
+  so level 91+ replays old boards until World 10 is authored.
 - World 4 pictures are drawn at full size in `SHAPES` (no `scale`). Preview new shapes as finished
   pictures before generating (see how `tools/e2e-out/shapes.html` was built from `G.parseShape` +
   `ArrowRenderer.drawPicture`); white details need a tint (`#E4EEF9`) to show on the cream board.
@@ -273,7 +314,7 @@ polylines (`buildPath`, `pointAt`, `traceSub`); `boardTrack()` = arrow cells + r
 ## 7. Meta systems
 
 **Save** (`localStorage['arrow_box_puzzle_save_v1']`):
-`{ level, sfx, music, coins, boosters:{hint,cut,spool,reveal,magnet}, seen:{booster:true, m_<mechanic>:true}, stars:{levelNum:1..3}, daily:{day,last}, skins:{owned,equip} }`
+`{ level, sfx, music, coins, boosters:{hint,cut,spool,reveal,magnet,shuffle}, seen:{booster:true, m_<mechanic>:true}, stars:{levelNum:1..3}, daily:{day,last}, skins:{owned,equip,holderOwned,holder}, album:{pages,gold} }`
 - `level` = highest unlocked; replays never lower it.
 
 **Economy** (constants at the top of `arrowGame.js`): start 100 coins;
@@ -290,6 +331,7 @@ level gets 3 stars; Continue = 60 coins (+30 each extra use in the same level), 
 | spool | +1 Pin | 7 | 70 | 2 | `addDockSpool()` (max base+3) |
 | reveal | Reveal | 12 | 35 | 2 | un-hides all mystery ropes |
 | magnet | Magnet | 41 | 90 | 2 | fills the first open holder from dock + board (`useMagnet()`) |
+| shuffle | Shuffle | 71 | 80 | 2 | re-deals board rope colors into a solver-proven winnable layout (`useShuffle()`) |
 
 Unlock popups are queued (`queueUnlocks` / `showNextUnlock`).
 
@@ -347,9 +389,43 @@ locked, low-opacity props + clouds (seeded placement), own momentum scroller.
   written from API knowledge and are untested against real SDKs — verify with each portal's docs.**
 - Game pauses + mutes on `visibilitychange`; Esc toggles pause.
 
+### Release builds (HSCore submodule, added 2026-12-03)
+`HSCore/` is a git submodule (https://github.com/MRSDPY/HSCoreJS, tracking its `release` branch, now
+1.0.0). This game uses **only its build system**, configured in `hscore.config.js`:
+```powershell
+S:\AndroidDev
+ode
+ode.exe HSCore	oolsuild.js all
+```
+(or `poki` | `crazygames` | `playgama` | `android`). Output in `dist/` (git-ignored):
+`dist/<platform>/` + `dist/arrowbox-<platform>.zip` for the portals, `dist/android/` = Capacitor webDir.
+Each build injects that portal's SDK `<script>` first in `<head>` plus
+`window.HSCORE_BUILD = { platform, release: true }`, drops `assets/js/debugMenu.js`, shrinks WAVs to
+22 kHz, and copies ONLY the files listed in `build.copy` (≈4 MB; legacy files, backups and tools stay
+out). **Add any new runtime file to `build.copy`**, or the build will miss it.
+- The HSCore runtime (`HSCore/js/*`) is NOT loaded: `assets/js/platform.js` already talks to the SDKs
+  and loading HSCore's platform.js too would init them twice. Adopting HSCore modules later is optional.
+- **Android app** (Capacitor 8, set up 2026-12-03 with `init.js --android`): `android/`,
+  `capacitor.config.json` (webDir `dist/android`), `package.json` (Capacitor deps + `hs:*` scripts).
+  `appId` = `com.arrowbox.puzzle` — **TEMPORARY**, to be replaced after ASO research / final name, and
+  it can never change after the first Play upload (`node HSCore/tools/setup.js` applies a new one).
+  Build (sets JAVA/Gradle/SDK paths for the run only):
+  ```powershell
+  HSCore	oolsndroid.cmd assembleDebug
+  ```
+  → `android/app/build/outputs/apk/debug/app-debug.apk` (`installDebug` = build + install on a phone,
+  `bundleRelease` = Play .aab, needs a signing key first). First `npm install` after cloning, with
+  `$env:npm_config_cache='S:\AndroidDev
+pm-cache'` (owner OK: follow HSCore's own paths; never edit
+  files inside `HSCore/`). HSCore's tools use `S:\AndroidDev\{node,Gradle,AndroidUser,npm-cache}`.
+- The Android shell includes the AdMob plugin (HSCore template) but the game shows no ads yet.
+- Playgama now gets the v2 bridge URL (HSCore default); `platform.js` still uses the same
+  `bridge.initialize()` / `bridge.platform.sendMessage()` calls — verify in Playgama's QA tool.
+- After cloning: `git submodule update --init`. Update HSCore: `git submodule update --remote HSCore`.
+
 ### Release checklist
-1. Remove `<script src="assets/js/debugMenu.js">` from `index.html`.
-2. Add the target portal's SDK script tag; test ads/mute flow in their QA tool.
+1. Build with `HSCore	oolsuild.js` (drops the debug menu and adds the portal SDK automatically).
+2. Test ads/mute flow in each portal's QA tool with the built zip.
 3. Delete legacy files (§3) to shrink the build; keep `assets/Audio/AB/`.
 4. Run `node tools/arrowLevelGen.js --check` and `node tools/e2e.mjs`.
 5. Replace emoji world icons on the map if the portal requires consistent art.

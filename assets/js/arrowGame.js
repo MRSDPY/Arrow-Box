@@ -105,6 +105,7 @@
             boosters: Object.assign({ hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0, shuffle: 0 }, parsed.boosters || {}),
             seen: Object.assign({}, parsed.seen || {}),
             stars: Object.assign({}, parsed.stars || {}),
+            album: parsed.album && typeof parsed.album === 'object' ? { pages: Object.assign({}, parsed.album.pages || {}), gold: parsed.album.gold | 0 } : null,
             daily: parsed.daily && typeof parsed.daily === 'object' ? { day: (parsed.daily.day | 0) % 7, last: parsed.daily.last || null } : null,
             skins: parsed.skins && Array.isArray(parsed.skins.owned)
               ? {
@@ -340,10 +341,11 @@
       const shown = this.displayCoins == null ? this.save.coins : this.displayCoins;
       document.querySelectorAll('.coinCount').forEach((el) => (el.textContent = shown));
       if (bump) {
-        const pill = document.getElementById('hudCoinPill');
-        pill.classList.remove('bump');
-        void pill.offsetWidth;
-        pill.classList.add('bump');
+        for (const pill of document.querySelectorAll('.coin-pill')) {
+          pill.classList.remove('bump');
+          void pill.offsetWidth;
+          pill.classList.add('bump');
+        }
       }
     }
 
@@ -456,7 +458,7 @@
       for (let bi = 0; bi < s.activeBoxes.length; bi++) {
         const box = s.activeBoxes[bi];
         if (!box || box.leaving || box.lock > 0) continue;
-        let room = 3 - box.filled - box.pending;
+        let room = box.cap - box.filled - box.pending;
         if (room <= 0) continue;
         const dockIdx = [];
         s.dock.forEach((c, i) => { if (c && this.entryTrue(c) === box.color && this.entryShows(c) === box.color && !s.dockOutgoing[i]) dockIdx.push(i); });
@@ -680,6 +682,8 @@
         if (this.daily) this.daily.onHome();
         if (!this.skins && global.ThreadSkins) this.skins = new global.ThreadSkins(this);
         if (this.skins) this.skins.onHome();
+        if (!this.album && global.AlbumBook) this.album = new global.AlbumBook(this);
+        if (this.album) this.album.onHome();
       }
       this.sound.setMuffled(false);
       if (name !== 'game' && this.platform) this.platform.gameplayStop();
@@ -689,15 +693,17 @@
     }
 
     // lock = ropes that must leave the board before this holder opens (0 = open)
-    newBox(color, lock) {
+    newBox(color, lock, cap) {
+      cap = cap || 3;
       return {
         color,
+        cap,
         lock: lock | 0,
         lockPop: 0,
         filled: 0,
         pending: 0,
-        wind: [0, 0, 0],
-        slotPop: [0, 0, 0],
+        wind: new Array(cap).fill(0),
+        slotPop: new Array(cap).fill(0),
         popAnim: 0,
         enterAnim: 1,
         completeTimer: -1,
@@ -712,9 +718,10 @@
       this.levelDef = def;
       const queue = def.boxQueue.slice();
       const locks = def.boxQueue.map((_, q) => (def.boxLocks && def.boxLocks[q]) | 0);
+      const caps = def.boxQueue.map((_, q) => (def.boxCaps && def.boxCaps[q]) || 3);
       const activeBoxes = [];
       for (let i = 0; i < def.activeBoxCount && queue.length > 0; i++) {
-        activeBoxes.push(this.newBox(queue.shift(), locks.shift()));
+        activeBoxes.push(this.newBox(queue.shift(), locks.shift(), caps.shift()));
       }
       const n = def.dockSize;
 
@@ -749,6 +756,7 @@
         activeBoxes,
         boxQueue: queue,
         boxLocks: locks, // parallel to boxQueue
+        boxCaps: caps, // parallel to boxQueue: spools per holder (2/3/4)
         cleared: 0, // holders cleared so far (chameleon thread flips on each)
         dock: new Array(n).fill(null), // color of a rope fully stored on the dock spool
         dockLen: new Array(n).fill(0),
@@ -989,9 +997,9 @@
       let spool, onWind, onArrive;
       if (targetBoxIdx !== -1) {
         const box = s.activeBoxes[targetBoxIdx];
-        const slotIdx = Math.min(2, box.filled + box.pending);
+        const slotIdx = Math.min(box.cap - 1, box.filled + box.pending);
         box.pending++;
-        spool = layout.boxRects[targetBoxIdx].slots[slotIdx];
+        spool = this.renderer.slotsFor(targetBoxIdx, box)[slotIdx];
         onWind = (f) => { box.wind[slotIdx] = f; };
         onArrive = () => this.onRopeArriveBox(box, targetBoxIdx, slotIdx);
       } else {
@@ -1074,8 +1082,14 @@
       if (popped && s.status === 'playing' && s.time > 0.05) {
         this.save.coins += popped;
         this.persistSave();
-        this.updateCoinsUI(true);
-        this.sound.play('coin');
+        // a coin flies from each popped button to the HUD wallet
+        const cr = this.canvas.getBoundingClientRect();
+        for (const b of s.buttons) {
+          if (!b.popped || b.coinFlown) continue;
+          b.coinFlown = true;
+          const pt = this.renderer.cellCenter(b.r, b.c);
+          this.flyCoins({ x: cr.left + (this.renderer.ox || 0) + pt.x, y: cr.top + pt.y }, 1, 1);
+        }
       }
     }
 
@@ -1135,7 +1149,7 @@
       const wild = colorId === RAINBOW;
       for (let i = 0; i < boxes.length; i++) {
         const b = boxes[i];
-        if (!b || b.leaving || b.lock > 0 || b.filled + b.pending >= 3) continue;
+        if (!b || b.leaving || b.lock > 0 || b.filled + b.pending >= b.cap) continue;
         if (wild ? this.colorNeed(b.color) > 0 : b.color === colorId) return i;
       }
       return -1;
@@ -1146,8 +1160,8 @@
     colorNeed(color) {
       const s = this.state;
       let spools = 0;
-      for (const b of s.activeBoxes) if (b && b.color === color) spools += Math.max(0, 3 - b.filled - b.pending);
-      for (const q of s.boxQueue) if (q === color) spools += 3;
+      for (const b of s.activeBoxes) if (b && b.color === color) spools += Math.max(0, b.cap - b.filled - b.pending);
+      s.boxQueue.forEach((q, i) => { if (q === color) spools += s.boxCaps[i] || 3; });
       let ropes = 0;
       for (const a of s.arrows) if (!a.removing && a.color === color) ropes++;
       for (let i = 0; i < s.dock.length; i++) {
@@ -1172,11 +1186,11 @@
       box.filled++;
       box.wind[slotIdx] = 1;
       box.slotPop[slotIdx] = 1;
-      if (box.filled < 3) this.sound.play('place' + Math.min(3, box.filled));
+      if (box.filled < box.cap) this.sound.play('place' + Math.min(3, box.filled));
 
-      const spool = this.renderer.layout.boxRects[boxIdx].slots[slotIdx];
+      const spool = this.renderer.slotsFor(boxIdx, box)[slotIdx];
       this.fxWind(spool.x, spool.yBase - spool.sh * 0.5, box.color);
-      if (box.filled >= 3) {
+      if (box.filled >= box.cap) {
         box.popAnim = 1;
         box.completeTimer = 0.32;
         this.sound.play('boxClear');
@@ -1194,7 +1208,8 @@
       if (s.boxQueue.length > 0) {
         const lock = s.boxLocks.shift();
         // a locked holder arriving after the board is empty opens straight away (no soft-lock)
-        s.activeBoxes[boxIdx] = this.newBox(s.boxQueue.shift(), s.arrows.some((a) => !a.removing) ? lock : 0);
+        const cap = s.boxCaps.shift();
+        s.activeBoxes[boxIdx] = this.newBox(s.boxQueue.shift(), s.arrows.some((a) => !a.removing) ? lock : 0, cap);
         if (!s.activeBoxes[boxIdx].lock) this.pullMatchingFromDock(boxIdx);
       } else {
         s.activeBoxes[boxIdx] = null;
@@ -1238,7 +1253,7 @@
       const box = s.activeBoxes[boxIdx];
       if (!box) return;
       for (let i = 0; i < s.dock.length; i++) {
-        if (box.filled + box.pending >= 3) break;
+        if (box.filled + box.pending >= box.cap) break;
         if (s.dock[i] === box.color) {
           this.transferDockToBox(i, boxIdx);
         }
@@ -1246,7 +1261,7 @@
       this.pullChameleons(boxIdx);
       // then rainbow thread parked on the dock, if this color is short
       for (let i = 0; i < s.dock.length; i++) {
-        if (box.filled + box.pending >= 3) break;
+        if (box.filled + box.pending >= box.cap) break;
         if (s.dock[i] === RAINBOW && this.colorNeed(box.color) > 0) {
           this.transferDockToBox(i, boxIdx);
         }
@@ -1259,7 +1274,7 @@
       const box = s.activeBoxes[boxIdx];
       if (!box || box.lock > 0 || box.leaving) return;
       for (let i = 0; i < s.dock.length; i++) {
-        if (box.filled + box.pending >= 3) break;
+        if (box.filled + box.pending >= box.cap) break;
         const d = s.dock[i];
         if (d && d.indexOf('~') > 0 && this.entryTrue(d) === box.color && this.entryShows(d) === box.color) this.transferDockToBox(i, boxIdx);
       }
@@ -1274,12 +1289,12 @@
 
       s.dock[dockIdx] = null;
       s.dockOutgoing[dockIdx] = colorId;
-      const slotIdx = Math.min(2, box.filled + box.pending);
+      const slotIdx = Math.min(box.cap - 1, box.filled + box.pending);
       box.pending++;
 
       const layout = this.renderer.layout;
       const from = layout.dockSlots[dockIdx];
-      const to = layout.boxRects[boxIdx].slots[slotIdx];
+      const to = this.renderer.slotsFor(boxIdx, box)[slotIdx];
       const path = this.renderer.transferTrack(
         global.ArrowRenderer.spoolEntry(from, 0.5),
         global.ArrowRenderer.spoolEntry(to, 0)
@@ -1398,6 +1413,8 @@
       $('winCoins').textContent = '0';
       $('winBonusVal').textContent = bonus;
       $('winBonus').classList.remove('show');
+      // PERFECT +5 only the first time a level gets 3 stars; without it the coin line stays centred
+      $('winBonus').style.display = bonus ? '' : 'none';
       $('winButtons').classList.remove('show');
       const starEls = $('winStars').querySelectorAll('svg');
       starEls.forEach((el) => el.classList.remove('on'));
@@ -1456,25 +1473,42 @@
     }
 
     // Coins fly from an element into the HUD wallet, which counts up as they land
-    flyCoins(fromEl, amount, count) {
+    // the coin pill on the screen that is showing (game HUD, or the home top bar)
+    activeCoinPill() {
+      if (document.getElementById('screenGame').classList.contains('active')) return document.getElementById('hudCoinPill');
+      return document.querySelector('#screenHome .coin-pill') || document.getElementById('hudCoinPill');
+    }
+
+    // Coins fly from `from` (an element, or a {x, y} point in page coordinates) into the visible coin
+    // pill, which counts up as they land. Call it AFTER adding `amount` to save.coins. Used by the
+    // win screen, daily gift, album rewards and popped buttons.
+    flyCoins(from, amount, count) {
+      count = Math.max(1, Math.min(count || 6, 10));
       const shell = document.querySelector('.app-shell');
-      const pill = document.getElementById('hudCoinPill');
+      const pill = this.activeCoinPill();
       const target = pill.querySelector('img');
       const sr = shell.getBoundingClientRect();
-      const a = fromEl.getBoundingClientRect();
+      const a = from && from.getBoundingClientRect ? from.getBoundingClientRect() : { left: from.x, top: from.y, width: 0, height: 0 };
       const b = target.getBoundingClientRect();
       const start = this.displayCoins == null ? this.save.coins - amount : this.displayCoins;
+      this.displayCoins = start;
+      this.updateCoinsUI();
+      // lift the pill above any open popup while the coins land (home top bar / game HUD)
+      const lift = pill.closest('.home-top') || pill;
+      lift.classList.add('raised');
+      this.coinFlights = (this.coinFlights || 0) + 1;
+      const spread = count > 1 ? 1 : 0.3;
       let landed = 0;
       for (let i = 0; i < count; i++) {
         const img = document.createElement('img');
         img.src = 'assets/UI/Icon-Coin-Button.svg';
         img.className = 'fly-coin';
-        const x0 = a.left - sr.left + a.width / 2 - 15 + (Math.random() - 0.5) * 30;
-        const y0 = a.top - sr.top + a.height / 2 - 15 + (Math.random() - 0.5) * 20;
+        const x0 = a.left - sr.left + a.width / 2 - 15 + (Math.random() - 0.5) * 30 * spread;
+        const y0 = a.top - sr.top + a.height / 2 - 15 + (Math.random() - 0.5) * 20 * spread;
         const x1 = b.left - sr.left + b.width / 2 - 15;
         const y1 = b.top - sr.top + b.height / 2 - 15;
-        const mx = (x0 + x1) / 2 + (Math.random() - 0.5) * 160;
-        const my = Math.min(y0, y1) - 60 - Math.random() * 60;
+        const mx = (x0 + x1) / 2 + (Math.random() - 0.5) * 160 * spread;
+        const my = Math.min(y0, y1) - 60 - Math.random() * 60 * spread;
         img.style.left = '0px';
         img.style.top = '0px';
         shell.appendChild(img);
@@ -1490,13 +1524,24 @@
         anim.onfinish = () => {
           img.remove();
           landed++;
-          this.displayCoins = Math.round(start + (amount * landed) / count);
-          if (landed === count) this.displayCoins = this.save.coins;
+          this.displayCoins = Math.min(this.save.coins, Math.round(start + (amount * landed) / count));
           this.updateCoinsUI(true);
           this.sound.play('coin', 0.4);
-          if (global.UiFx && landed === count) {
+          if (landed < count) return;
+          if (global.UiFx) {
             const p = global.UiFx.at(target);
             global.UiFx.sparkles(p.x, p.y, { count: 8, radius: 26 });
+          }
+          // last flight done: show the real total again and drop the lifted pill
+          if (--this.coinFlights <= 0) {
+            this.coinFlights = 0;
+            if (!document.getElementById('overlayWin').classList.contains('open')) {
+              this.displayCoins = null;
+              lift.classList.remove('raised');
+            } else {
+              this.displayCoins = this.save.coins;
+            }
+            this.updateCoinsUI();
           }
         };
       }
@@ -1663,7 +1708,7 @@
           st.left--;
         }
       }
-      st.boxes = s.activeBoxes.map((b) => (b ? { c: b.color, f: b.filled, lk: b.lock | 0 } : null));
+      st.boxes = s.activeBoxes.map((b) => (b ? { c: b.color, f: b.filled, lk: b.lock | 0, cap: b.cap } : null));
       st.qi = model.queue.length - s.boxQueue.length;
       st.dock = s.dock.filter((c) => c);
       st.cl = (s.cleared | 0) % 2;
@@ -1805,7 +1850,7 @@
         if (b.popAnim > 0) b.popAnim = Math.max(0, b.popAnim - dt * 3.5);
         if (b.lockPop > 0) b.lockPop = Math.max(0, b.lockPop - dt * 3);
         if (b.enterAnim > 0) b.enterAnim = Math.max(0, b.enterAnim - dt * 4);
-        for (let k = 0; k < 3; k++) {
+        for (let k = 0; k < b.cap; k++) {
           if (b.slotPop[k] > 0) b.slotPop[k] = Math.max(0, b.slotPop[k] - dt * 5);
         }
         if (b.completeTimer >= 0) {

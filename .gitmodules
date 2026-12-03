@@ -1,0 +1,4 @@
+[submodule "HSCore"]
+	path = HSCore
+	url = https://github.com/MRSDPY/HSCoreJS.git
+	branch = release
