@@ -113,7 +113,8 @@
     .progress i { display: block; height: 100%; width: 0%; border-radius: 6px; background: linear-gradient(180deg, #8CF5C6, #1DC07B); transition: width 0.4s var(--spring); }
 
     .canvas-wrap { position: relative; flex: 1; width: 100%; min-height: 0; }
-    #gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    /* absolutely placed so its JS-set size (it reaches into the side margins) never feeds back into layout */
+    #gameCanvas { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
 
     /* ---------- booster tray ---------- */
     .booster-tray {
@@ -124,7 +125,7 @@
     }
     .booster {
       position: relative; border: none; background: none; padding: 0; font-family: inherit; color: var(--ink);
-      display: flex; flex-direction: column; align-items: center; gap: 5px; width: 72px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 5px; width: 72px; min-width: 0; flex: 0 1 72px; cursor: pointer;
       transition: transform 0.14s var(--spring);
     }
     .booster:active { transform: scale(0.86); }
@@ -140,6 +141,7 @@
     .booster[data-booster="cut"] { --bg: linear-gradient(180deg, #FF8FA3, #FF4D6D); --edge: #C2253F; }
     .booster[data-booster="spool"] { --bg: linear-gradient(180deg, #7CC8FF, #2E8BFF); --edge: #1663C7; }
     .booster[data-booster="reveal"] { --bg: linear-gradient(180deg, #C9A2FF, #8B5CF6); --edge: #5B33B5; }
+    .booster[data-booster="magnet"] { --bg: linear-gradient(180deg, #6EE7D8, #14B8A6); --edge: #0B7C72; }
     .b-label { font-size: 12px; font-weight: 700; letter-spacing: 0.3px; }
     .b-badge {
       position: absolute; top: -4px; right: 0; min-width: 24px; height: 24px; padding: 0 7px;
@@ -337,6 +339,30 @@
     .overlay.open #boosterIcon .b-ring { animation: dropIn 0.9s var(--spring) both 0.1s, bob 2.4s ease-in-out infinite 1s; }
     @keyframes dropIn { from { transform: translateY(-160px) scale(0.4) rotate(-40deg); } }
 
+    /* daily reward */
+    .home-top-right { display: flex; gap: 10px; }
+    .daily-btn { position: relative; color: #8B5CF6; }
+    .daily-btn .dot { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; border-radius: 50%; background: #FF4D6D; border: 2px solid #FFFFFF; display: none; }
+    .daily-btn.ready .dot { display: block; animation: playPulse 1.2s ease-in-out infinite; }
+    .daily-btn.ready .ico { animation: bob 1.6s ease-in-out infinite; }
+    .daily-sub { margin: 0 0 12px !important; }
+    .daily-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+    .daily-tile { position: relative; border-radius: 14px; padding: 6px 2px 8px; background: linear-gradient(180deg, #F2F7FF, #DDE9FA); box-shadow: 0 3px 0 #B9CDEA; color: var(--ink); }
+    .daily-tile.big { grid-column: span 2; background: linear-gradient(180deg, #FFF4D6, #FFE2A0); box-shadow: 0 3px 0 #E2B657; }
+    .daily-tile.current { background: linear-gradient(180deg, #E9DDFF, #C9A2FF); box-shadow: 0 3px 0 #8B5CF6, 0 0 0 3px #FFFFFF, 0 0 18px rgba(139,92,246,0.6); animation: bob 1.8s ease-in-out infinite; }
+    .daily-tile.done { opacity: 0.55; }
+    .daily-tile.claimed { animation: popIn 0.5s var(--spring); opacity: 0.55; }
+    .dt-day { font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--ink-soft); }
+    .dt-art { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 4px; min-height: 52px; justify-content: center; }
+    .daily-tile.big .dt-art { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+    .dt-art img { width: 30px; height: 30px; }
+    .dt-art b { font-size: 13px; font-weight: 700; }
+    .dt-boost { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #FFFFFF; }
+    .dt-boost .ico { width: 18px; height: 18px; }
+    .dt-hint { background: #FFB703; } .dt-cut { background: #FF4D6D; } .dt-spool { background: #2E9BFF; } .dt-reveal { background: #8B5CF6; }
+    .dt-check { position: absolute; top: 4px; right: 6px; font-style: normal; font-weight: 700; color: #1DC07B; }
+    #btnDailyClaim:disabled { filter: grayscale(0.8); opacity: 0.75; font-size: 17px; }
+
     /* new mechanic intro */
     .mech-title { font-size: 24px; font-weight: 700; color: var(--ink, #1B3B6F); margin: 2px 0 8px; }
     .mech-art { position: relative; margin: 0 auto 14px; width: 100%; max-width: 280px; aspect-ratio: 280 / 110; border-radius: 18px;
@@ -361,6 +387,9 @@
     #skyBg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; opacity: 0; transition: opacity 0.8s ease; image-rendering: auto; }
     #skyBg.on { opacity: 1; }
     #homeProps { z-index: 0; }
+    /* home decorations (sewn thread, drifting props, glints) span the whole window, not just the
+       640px content column, so the thread enters from the real screen edge */
+    #screenHome > .fx-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
 
     .next-card {
       width: 100%; max-width: 330px; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: none; text-align: left;
@@ -594,6 +623,8 @@
       <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12"/></symbol>
       <symbol id="i-spool" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="3.5" rx="1.5"/><rect x="5" y="18" width="14" height="3.5" rx="1.5"/><path d="M7.5 6v12M16.5 6v12M7.5 9l9 2M7.5 12.5l9 2M7.5 16l9-1"/></symbol>
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+      <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 3h4v8a2 2 0 0 0 4 0V3h4"/><path d="M6 7h4M14 7h4"/></symbol>
+      <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></symbol>
       <!-- world map props (currentColor = world tint) -->
       <symbol id="p-cloud" viewBox="0 0 120 60"><path d="M22 52h76a18 18 0 0 0 2-36 24 24 0 0 0-44-6 18 18 0 0 0-30 12A16 16 0 0 0 22 52z" fill="#FFFFFF"/><path d="M30 46h60" stroke="rgba(160,200,240,0.35)" stroke-width="4" stroke-linecap="round"/></symbol>
@@ -620,7 +651,10 @@
       <canvas id="homeAmbient" class="fx-layer"></canvas>
       <div class="home-top">
         <div class="coin-pill"><img src="assets/UI/Icon-Coin-Button.svg" alt="" /><span class="coinCount">0</span></div>
-        <button id="btnSettingsHome" class="icon-btn press" aria-label="Settings"><svg class="ico"><use href="#i-gear"/></svg></button>
+        <div class="home-top-right">
+          <button id="btnDaily" class="icon-btn press daily-btn" aria-label="Daily reward" style="display:none"><svg class="ico"><use href="#i-gift"/></svg><i class="dot"></i></button>
+          <button id="btnSettingsHome" class="icon-btn press" aria-label="Settings"><svg class="ico"><use href="#i-gear"/></svg></button>
+        </div>
       </div>
 
       <div class="logo-wrap">
@@ -684,6 +718,7 @@
         <button class="booster" data-booster="cut"><span class="b-ring"><svg class="ico main"><use href="#i-scissors"/></svg><svg class="ico b-lock"><use href="#i-lock"/></svg></span><span class="b-label">Scissors</span><span class="b-badge"></span></button>
         <button class="booster" data-booster="spool"><span class="b-ring"><svg class="ico main"><use href="#i-spool"/></svg><svg class="ico b-lock"><use href="#i-lock"/></svg></span><span class="b-label">+1 Pin</span><span class="b-badge"></span></button>
         <button class="booster" data-booster="reveal"><span class="b-ring"><svg class="ico main"><use href="#i-eye"/></svg><svg class="ico b-lock"><use href="#i-lock"/></svg></span><span class="b-label">Reveal</span><span class="b-badge"></span></button>
+        <button class="booster" data-booster="magnet"><span class="b-ring"><svg class="ico main"><use href="#i-magnet"/></svg><svg class="ico b-lock"><use href="#i-lock"/></svg></span><span class="b-label">Magnet</span><span class="b-badge"></span></button>
       </footer>
     </section>
 
@@ -749,6 +784,17 @@
       </div>
     </div>
 
+    <!-- Daily Reward Modal (assets/js/dailyReward.js) -->
+    <div id="modalDaily" class="overlay">
+      <div class="modal-card daily-card">
+        <div class="ribbon purple shine">DAILY GIFT<i class="ribbon-sheen"></i></div>
+        <button id="btnDailyClose" class="modal-close press" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+        <p class="daily-sub">Come back every day for a new gift!</p>
+        <div id="dailyGrid" class="daily-grid"></div>
+        <button id="btnDailyClaim" class="btn-primary">CLAIM</button>
+      </div>
+    </div>
+
     <!-- New Mechanic Intro Modal (content from assets/js/mechanics.js) -->
     <div id="modalMechanic" class="overlay">
       <div class="modal-card">
@@ -803,6 +849,7 @@
   <script src="assets/js/arrowRenderer.js"></script>
   <script src="assets/js/levelMap.js"></script>
   <script src="assets/js/mechanics.js"></script>
+  <script src="assets/js/dailyReward.js"></script>
   <script src="assets/js/arrowGame.js"></script>
   <!-- DEBUG MENU: remove this line for release builds -->
   <script src="assets/js/debugMenu.js"></script>

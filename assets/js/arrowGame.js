@@ -11,7 +11,8 @@
     hint: { unlock: 1, price: 25, free: 3, icon: '💡', name: 'Hint', text: 'Shows a rope that is safe to pull right now.' },
     cut: { unlock: 4, price: 50, free: 2, icon: '✂️', name: 'Scissors', text: 'Cut any rope free, even when another rope blocks it.' },
     spool: { unlock: 7, price: 70, free: 2, icon: '🧵', name: '+1 Pin', text: 'Adds an extra pin to the dock so one more rope can wait.' },
-    reveal: { unlock: 12, price: 35, free: 2, icon: '👁️', name: 'Reveal', text: 'Shows the color of every mystery "?" rope.' }
+    reveal: { unlock: 12, price: 35, free: 2, icon: '👁️', name: 'Reveal', text: 'Shows the color of every mystery "?" rope.' },
+    magnet: { unlock: 41, price: 90, free: 2, icon: '🧲', name: 'Magnet', text: 'Pulls the ropes the first open holder still needs — from anywhere on the board, even blocked ones.' }
   };
   const START_COINS = 100;
   const CONTINUE_PRICE = 60;
@@ -100,13 +101,14 @@
             sfx: parsed.sfx !== false,
             music: parsed.music !== false,
             coins: typeof parsed.coins === 'number' ? parsed.coins : START_COINS,
-            boosters: Object.assign({ hint: 0, cut: 0, spool: 0, reveal: 0 }, parsed.boosters || {}),
+            boosters: Object.assign({ hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0 }, parsed.boosters || {}),
             seen: Object.assign({}, parsed.seen || {}),
-            stars: Object.assign({}, parsed.stars || {})
+            stars: Object.assign({}, parsed.stars || {}),
+            daily: parsed.daily && typeof parsed.daily === 'object' ? { day: (parsed.daily.day | 0) % 7, last: parsed.daily.last || null } : null
           };
         }
       } catch (_) {}
-      return { level: 1, sfx: true, music: true, coins: START_COINS, boosters: { hint: 0, cut: 0, spool: 0, reveal: 0 }, seen: {}, stars: {} };
+      return { level: 1, sfx: true, music: true, coins: START_COINS, boosters: { hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0 }, seen: {}, stars: {} };
     }
 
     persistSave() {
@@ -417,6 +419,8 @@
           return;
         }
         if (this.payBooster('spool')) this.addDockSpool();
+      } else if (key === 'magnet') {
+        this.useMagnet();
       } else if (key === 'reveal') {
         const hidden = s.arrows.filter((a) => a.hidden && !a.removing);
         if (hidden.length === 0) {
@@ -431,6 +435,50 @@
           this.sound.play('boxClear');
         }
       }
+    }
+
+    // Magnet: fill the first open holder that can be helped, taking its color from the dock
+    // first, then from the board (free ropes first, then blocked or mystery ones).
+    useMagnet() {
+      const s = this.state;
+      if (s.flyingRopes.length || s.activeBoxes.some((b) => b && (b.completeTimer >= 0 || b.leaving))) {
+        s.toast = { text: 'Wait a moment…', t: 1 };
+        return;
+      }
+      for (let bi = 0; bi < s.activeBoxes.length; bi++) {
+        const box = s.activeBoxes[bi];
+        if (!box || box.leaving || box.lock > 0) continue;
+        let room = 3 - box.filled - box.pending;
+        if (room <= 0) continue;
+        const dockIdx = [];
+        s.dock.forEach((c, i) => { if (c === box.color && !s.dockOutgoing[i]) dockIdx.push(i); });
+        const board = s.arrows.filter((a) => !a.removing && !a.bonk && a.color === box.color)
+          .sort((a, b) => (this.findBlocker(a) ? 1 : 0) - (this.findBlocker(b) ? 1 : 0));
+        if (!dockIdx.length && !board.length) continue;
+        if (!this.payBooster('magnet')) return;
+        this.sound.play('sparkle');
+        const rect = this.renderer.layout.boxRects[bi];
+        if (rect && this.fx) this.fx.text('Magnet!', rect.x + rect.w / 2, rect.y - 6, '#FFFFFF', '#C2253F', 26, 1);
+        for (const i of dockIdx) {
+          if (room <= 0) break;
+          this.transferDockToBox(i, bi);
+          room--;
+        }
+        for (const a of board) {
+          if (room <= 0) break;
+          a.hidden = false;
+          if (this.fx) {
+            const bt = this.renderer.boardTrack(a, s);
+            const mid = global.ArrowRenderer.pointAt(bt.path, bt.ropeLen * 0.5);
+            this.fx.burst('glint', mid.x, mid.y, 4, 70, '#FFFFFF', 0.5, 9, 0, 0);
+          }
+          this.launchArrow(a);
+          room--;
+        }
+        this.revealFreeRopes();
+        return;
+      }
+      s.toast = { text: 'No ropes to pull right now', t: 1.4 };
     }
 
     addDockSpool() {
@@ -561,6 +609,10 @@
       }
       if (this.sky) this.sky.setCalm(name === 'home' ? 0 : name === 'map' ? 0.3 : 1);
       this.sound.setTrack(name === 'game' ? 'game' : 'menu');
+      if (name === 'home') {
+        if (!this.daily && global.DailyReward) this.daily = new global.DailyReward(this);
+        if (this.daily) this.daily.onHome();
+      }
       this.sound.setMuffled(false);
       if (name !== 'game' && this.platform) this.platform.gameplayStop();
       if (name === 'game') {
@@ -568,9 +620,12 @@
       }
     }
 
-    newBox(color) {
+    // lock = ropes that must leave the board before this holder opens (0 = open)
+    newBox(color, lock) {
       return {
         color,
+        lock: lock | 0,
+        lockPop: 0,
         filled: 0,
         pending: 0,
         wind: [0, 0, 0],
@@ -588,9 +643,10 @@
       const def = global.ArrowLevels.getLevel(levelNum);
       this.levelDef = def;
       const queue = def.boxQueue.slice();
+      const locks = def.boxQueue.map((_, q) => (def.boxLocks && def.boxLocks[q]) | 0);
       const activeBoxes = [];
       for (let i = 0; i < def.activeBoxCount && queue.length > 0; i++) {
-        activeBoxes.push(this.newBox(queue.shift()));
+        activeBoxes.push(this.newBox(queue.shift(), locks.shift()));
       }
       const n = def.dockSize;
 
@@ -611,6 +667,7 @@
         name: def.name || '',
         art: def.art || null,
         mask: def.mask || null,
+        buttons: (def.buttons || []).map(([r, c]) => ({ r, c, popped: false, pop: 0, shake: 0 })),
         baseDock: def.dockSize,
         continues: 0,
         mode: null,
@@ -619,6 +676,7 @@
         toast: null,
         activeBoxes,
         boxQueue: queue,
+        boxLocks: locks, // parallel to boxQueue
         dock: new Array(n).fill(null), // color of a rope fully stored on the dock spool
         dockLen: new Array(n).fill(0),
         dockWind: new Array(n).fill(0),
@@ -668,7 +726,7 @@
       const handleTap = (clientX, clientY) => {
         if (!this.state || this.state.status !== 'playing') return;
         const rect = this.canvas.getBoundingClientRect();
-        const x = clientX - rect.left;
+        const x = clientX - rect.left - (this.renderer.ox || 0); // canvas extends into the side margins
         const y = clientY - rect.top;
         const arrow = this.renderer.hitTestArrow(x, y, this.state);
         if (arrow) {
@@ -694,6 +752,8 @@
           cellToArrow.set(r + ',' + c, other);
         }
       }
+      const btnAt = new Map();
+      for (const b of s.buttons || []) if (!b.popped) btnAt.set(b.r + ',' + b.c, b);
       const head = arrow.cells[arrow.cells.length - 1];
       const d = global.ArrowLevels.DIRS[arrow.dir];
       let r = head[0] + d.dr;
@@ -702,6 +762,8 @@
       while (r >= 0 && r < s.rows && c >= 0 && c < s.cols) {
         const hit = cellToArrow.get(r + ',' + c);
         if (hit) return { arrow: hit, steps };
+        const btn = btnAt.get(r + ',' + c);
+        if (btn) return { arrow: null, button: btn, steps };
         r += d.dr;
         c += d.dc;
         steps++;
@@ -731,6 +793,7 @@
       if (blocked) {
         // Slide forward until the tip touches the blocking rope, then spring back
         this.startBonk(arrow, Math.max(cell * 0.15, (blocked.steps - 0.52) * cell), blocked.arrow);
+        arrow.bonk.button = blocked.button || null;
         return;
       }
 
@@ -782,6 +845,7 @@
 
       arrow.removing = true;
       this.sound.play('tap');
+      this.popFreeButtons();
       this.revealFreeRopes();
 
       let spool, onWind, onArrive;
@@ -819,6 +883,59 @@
       }
       rope.onArrive = onArrive;
       s.flyingRopes.push(rope);
+      this.tickLocks();
+    }
+
+    // every rope leaving the board counts down the padlocks on the holders showing right now
+    tickLocks() {
+      const s = this.state;
+      for (let i = 0; i < s.activeBoxes.length; i++) {
+        const b = s.activeBoxes[i];
+        if (!b || !(b.lock > 0)) continue;
+        b.lock--;
+        b.lockPop = 1;
+        if (b.lock > 0) continue;
+        this.sound.play('toggle');
+        const rect = this.renderer.layout && this.renderer.layout.boxRects[i];
+        if (rect && this.fx) {
+          const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
+          this.fx.burst('glint', cx, cy, 6, 90, '#FFFFFF', 0.6, 12, 0, 0);
+          this.fx.burst('default', cx, cy, 12, 260, ['#FFE58A', '#FFFFFF', '#C9D3E0'], 0.5, 4, 400, 50);
+          this.fx.text('Unlocked!', cx, rect.y - 8, '#FFFFFF', '#1663C7', 22, 1);
+        }
+        this.pullMatchingFromDock(i);
+      }
+    }
+
+    // Buttons pop off once no rope touches them any more (+1 coin each)
+    popFreeButtons() {
+      const s = this.state;
+      if (!s.buttons || !s.buttons.length) return;
+      const taken = new Set();
+      for (const a of s.arrows) if (!a.removing) for (const [r, c] of a.cells) taken.add(r + ',' + c);
+      let popped = 0;
+      for (const b of s.buttons) {
+        if (b.popped) continue;
+        const touched = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dr, dc]) => taken.has(b.r + dr + ',' + (b.c + dc)));
+        if (touched) continue;
+        b.popped = true;
+        b.pop = 1;
+        popped++;
+        if (!this.renderer.layout) continue;
+        const pt = this.renderer.cellCenter(b.r, b.c);
+        if (this.fx) {
+          this.fx.burst('glint', pt.x, pt.y, 5, 80, '#FFFFFF', 0.6, 10, 0, 0);
+          this.fx.burst('default', pt.x, pt.y, 10, 260, ['#FFF3DC', '#F2C98A', '#FF8FA3'], 0.5, 4, 500, 60);
+          this.fx.spawn('ring', pt.x, pt.y, 0, 0, 0.35, this.renderer.layout.grid.cellSize * 0.5, '#FFFFFF', 0, 0);
+          if (s.status === 'playing') this.fx.text('+1', pt.x, pt.y - 14, '#FFE58A', '#7A3D00', 22, 0.9);
+        }
+      }
+      if (popped && s.status === 'playing' && s.time > 0.05) {
+        this.save.coins += popped;
+        this.persistSave();
+        this.updateCoinsUI(true);
+        this.sound.play('coin');
+      }
     }
 
     // Mystery ropes show their color once nothing blocks them
@@ -844,7 +961,7 @@
       const wild = colorId === RAINBOW;
       for (let i = 0; i < boxes.length; i++) {
         const b = boxes[i];
-        if (!b || b.leaving || b.filled + b.pending >= 3) continue;
+        if (!b || b.leaving || b.lock > 0 || b.filled + b.pending >= 3) continue;
         if (wild ? this.colorNeed(b.color) > 0 : b.color === colorId) return i;
       }
       return -1;
@@ -899,8 +1016,8 @@
     replaceBox(boxIdx) {
       const s = this.state;
       if (s.boxQueue.length > 0) {
-        s.activeBoxes[boxIdx] = this.newBox(s.boxQueue.shift());
-        this.pullMatchingFromDock(boxIdx);
+        s.activeBoxes[boxIdx] = this.newBox(s.boxQueue.shift(), s.boxLocks.shift());
+        if (!s.activeBoxes[boxIdx].lock) this.pullMatchingFromDock(boxIdx);
       } else {
         s.activeBoxes[boxIdx] = null;
       }
@@ -1351,7 +1468,7 @@
           st.left--;
         }
       }
-      st.boxes = s.activeBoxes.map((b) => (b ? { c: b.color, f: b.filled } : null));
+      st.boxes = s.activeBoxes.map((b) => (b ? { c: b.color, f: b.filled, lk: b.lock | 0 } : null));
       st.qi = model.queue.length - s.boxQueue.length;
       st.dock = s.dock.filter((c) => c);
       return { model, st, idx };
@@ -1429,6 +1546,7 @@
           s.blockerArrowId = bk.blocker.id;
           s.blockerFlash = 1;
         }
+        if (bk.button) bk.button.shake = 1;
         const bt = this.renderer.boardTrack(arrow, s);
         const tip = global.ArrowRenderer.pointAt(bt.path, bt.ropeLen + bk.dist);
         const w = this.renderer.layout.ropeWidth;
@@ -1475,11 +1593,16 @@
         if (s.toast.t <= 0) s.toast = null;
       }
       if (s.blockerFlash > 0) s.blockerFlash = Math.max(0, s.blockerFlash - dt * 2.4);
+      for (const b of s.buttons || []) {
+        if (b.pop > 0) b.pop = Math.max(0, b.pop - dt * 2.6);
+        if (b.shake > 0) b.shake = Math.max(0, b.shake - dt * 2.8);
+      }
 
       for (let i = 0; i < s.activeBoxes.length; i++) {
         const b = s.activeBoxes[i];
         if (!b) continue;
         if (b.popAnim > 0) b.popAnim = Math.max(0, b.popAnim - dt * 3.5);
+        if (b.lockPop > 0) b.lockPop = Math.max(0, b.lockPop - dt * 3);
         if (b.enterAnim > 0) b.enterAnim = Math.max(0, b.enterAnim - dt * 4);
         for (let k = 0; k < 3; k++) {
           if (b.slotPop[k] > 0) b.slotPop[k] = Math.max(0, b.slotPop[k] - dt * 5);

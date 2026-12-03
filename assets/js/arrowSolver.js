@@ -13,6 +13,15 @@
 //    else to the dock; a new holder pulls rainbows from the dock after its own color.
 //    Each color has 3 x holders - (rainbows standing in for it) ropes, so a rainbow can only
 //    ever land where a rope is missing and never strands a holder.
+//  - Buttons (def.buttons = [[r,c],...]) sit on board cells and block rays like ropes. A button
+//    pops by itself once no remaining rope occupies a cell next to it (4-neighbours). So a button
+//    on an arrow's ray is equivalent to "all ropes touching that button" blocking it, and the
+//    model folds that into `blockers` (no extra state). A rope touching a button on its own ray
+//    lists itself as a blocker and can never leave: such boards are rejected by the generator.
+//  - Locked holders (def.boxLocks[q] = N for queue entry q): the holder takes no ropes until N
+//    more ropes have left the board after it appeared. Each launch ticks the locks of the holders
+//    that were already showing (the rope's own target is chosen first); a holder that opens pulls
+//    matching ropes (then rainbows) from the dock like a newly arrived holder.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -29,6 +38,17 @@
     def.arrows.forEach((a, i) => {
       for (const [r, c] of a.cells) owner.set(r + ',' + c, i);
     });
+    // ropes touching each button: the button pops once they are all gone
+    const buttons = (def.buttons || []).map(([br, bc]) => {
+      const t = new Set();
+      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const o = owner.get(br + dr + ',' + (bc + dc));
+        if (o !== undefined) t.add(o);
+      }
+      return Array.from(t);
+    });
+    const buttonAt = new Map();
+    (def.buttons || []).forEach(([br, bc], j) => buttonAt.set(br + ',' + bc, j));
     const blockers = def.arrows.map((a, i) => {
       const set = new Set();
       const head = a.cells[a.cells.length - 1];
@@ -38,6 +58,8 @@
       while (r >= 0 && r < def.rows && c >= 0 && c < def.cols) {
         const o = owner.get(r + ',' + c);
         if (o !== undefined && o !== i) set.add(o);
+        const bj = buttonAt.get(r + ',' + c);
+        if (bj !== undefined) for (const t of buttons[bj]) set.add(t); // may include i itself = stuck
         r += dr;
         c += dc;
       }
@@ -45,9 +67,11 @@
     });
     return {
       n,
+      locks: def.boxQueue.map((_, q) => (def.boxLocks && def.boxLocks[q]) | 0),
       colors: def.arrows.map((a) => a.color),
       ids: def.arrows.map((a) => a.id),
       blockers,
+      buttons,
       queue: def.boxQueue.slice(),
       activeCount: def.activeBoxCount,
       dockSize: def.dockSize || 5
@@ -58,7 +82,8 @@
     const boxes = [];
     let qi = 0;
     for (let i = 0; i < model.activeCount && qi < model.queue.length; i++) {
-      boxes.push({ c: model.queue[qi++], f: 0 });
+      boxes.push({ c: model.queue[qi], f: 0, lk: model.locks[qi] });
+      qi++;
     }
     return { removed: new Uint8Array(model.n), boxes, qi, dock: [], left: model.n };
   }
@@ -66,7 +91,7 @@
   function cloneState(st) {
     return {
       removed: st.removed.slice(),
-      boxes: st.boxes.map((b) => (b ? { c: b.c, f: b.f } : null)),
+      boxes: st.boxes.map((b) => (b ? { c: b.c, f: b.f, lk: b.lk | 0 } : null)),
       qi: st.qi,
       dock: st.dock.slice(),
       left: st.left
@@ -76,7 +101,7 @@
   function isFree(model, st, i) {
     if (st.removed[i]) return false;
     const bl = model.blockers[i];
-    for (let k = 0; k < bl.length; k++) if (!st.removed[bl[k]]) return false;
+    for (let k = 0; k < bl.length; k++) if (bl[k] === i || !st.removed[bl[k]]) return false;
     return true;
   }
 
@@ -94,16 +119,36 @@
   function openBox(model, st, color) {
     for (let i = 0; i < st.boxes.length; i++) {
       const b = st.boxes[i];
-      if (!b || b.f >= 3) continue;
+      if (!b || b.f >= 3 || b.lk > 0) continue;
       if (color === RAINBOW ? need(model, st, b.c) > 0 : b.c === color) return i;
     }
     return -1;
   }
 
+  // an open holder takes its own color from the dock, then rainbows it is short of
+  function pullDock(model, st, slot) {
+    const nb = st.boxes[slot];
+    for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
+      if (st.dock[k] === nb.c) {
+        st.dock.splice(k, 1);
+        nb.f++;
+      }
+    }
+    for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
+      if (st.dock[k] === RAINBOW && need(model, st, nb.c) > 0) {
+        st.dock.splice(k, 1);
+        nb.f++;
+      }
+    }
+    if (nb.f >= 3) completeSlot(model, st, slot);
+  }
+
   function completeSlot(model, st, slot) {
     if (st.qi < model.queue.length) {
-      const nb = { c: model.queue[st.qi++], f: 0 };
+      const lk = model.locks[st.qi];
+      const nb = { c: model.queue[st.qi++], f: 0, lk };
       st.boxes[slot] = nb;
+      if (lk > 0) return; // locked: waits for ropes to leave the board
       for (let k = st.dock.length - 1; k >= 0 && nb.f < 3; k--) {
         if (st.dock[k] === nb.c) {
           st.dock.splice(k, 1);
@@ -128,16 +173,30 @@
     const bi = openBox(model, st, color);
     const cap = dockSize == null ? model.dockSize : dockSize;
     if (bi === -1 && st.dock.length >= cap) return null;
+    // holders locked right now tick down after this rope is placed (new arrivals don't)
+    let locked = null;
+    for (const b of st.boxes) if (b && b.lk > 0) (locked || (locked = [])).push(b);
     st.removed[i] = 1;
     st.left--;
+    let res;
     if (bi !== -1) {
       const b = st.boxes[bi];
       b.f++;
       if (b.f >= 3) completeSlot(model, st, bi);
-      return 'box';
+      res = 'box';
+    } else {
+      st.dock.push(color);
+      res = 'dock';
     }
-    st.dock.push(color);
-    return 'dock';
+    if (locked) {
+      for (const b of locked) {
+        const slot = st.boxes.indexOf(b);
+        if (slot === -1) continue;
+        b.lk--;
+        if (b.lk === 0) pullDock(model, st, slot);
+      }
+    }
+    return res;
   }
 
   function isWon(model, st) {
@@ -148,7 +207,7 @@
     let k = '';
     for (let i = 0; i < st.removed.length; i++) k += st.removed[i] ? '1' : '0';
     k += '|' + st.qi + '|';
-    for (const b of st.boxes) k += b ? b.c + b.f + ',' : '-,';
+    for (const b of st.boxes) k += b ? b.c + b.f + (b.lk ? 'L' + b.lk : '') + ',' : '-,';
     k += '|' + st.dock.slice().sort().join(',');
     return k;
   }

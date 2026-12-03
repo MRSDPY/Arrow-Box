@@ -1,0 +1,136 @@
+// Daily reward: a 7-day calendar of coins and boosters, claimable once per calendar day.
+// Unlocks with World 4 (save.level >= UNLOCK_LEVEL). Missing a day never resets progress
+// (calm game: no streak pressure); after day 7 the calendar starts again at day 1.
+//
+//   save.daily = { day: 0..6 (next tile to claim), last: 'YYYY-MM-DD' | null }
+//
+// Wiring: arrowGame creates `new DailyReward(game)` and calls daily.onHome() whenever the
+// home screen is shown. The debug menu can make today's reward claimable again.
+(function (global) {
+  'use strict';
+
+  const UNLOCK_LEVEL = 31;
+  const REWARDS = [
+    { coins: 30 },
+    { booster: 'hint', n: 1 },
+    { coins: 50 },
+    { booster: 'cut', n: 1 },
+    { coins: 80 },
+    { booster: 'spool', n: 1 },
+    { coins: 120, booster: 'reveal', n: 1, big: true }
+  ];
+  const BOOSTER_ICON = { hint: '#i-bulb', cut: '#i-scissors', spool: '#i-spool', reveal: '#i-eye' };
+  const BOOSTER_NAME = { hint: 'Hint', cut: 'Scissors', spool: '+1 Pin', reveal: 'Reveal' };
+
+  function today() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  class DailyReward {
+    constructor(game) {
+      this.game = game;
+      this.btn = document.getElementById('btnDaily');
+      this.modal = document.getElementById('modalDaily');
+      this.grid = document.getElementById('dailyGrid');
+      this.claimBtn = document.getElementById('btnDailyClaim');
+      this.shownThisSession = false;
+      this.btn.addEventListener('click', () => { game.sound.play('button'); this.open(); });
+      this.claimBtn.addEventListener('click', () => this.claim());
+      document.getElementById('btnDailyClose').addEventListener('click', () => { game.sound.play('button'); this.close(); });
+    }
+
+    get state() {
+      const s = this.game.save;
+      if (!s.daily) s.daily = { day: 0, last: null };
+      return s.daily;
+    }
+
+    unlocked() {
+      return this.game.save.level >= UNLOCK_LEVEL;
+    }
+
+    available() {
+      return this.unlocked() && this.state.last !== today();
+    }
+
+    // home screen shown: update the gift button, auto-open once per session when claimable
+    onHome() {
+      this.btn.style.display = this.unlocked() ? '' : 'none';
+      this.btn.classList.toggle('ready', this.available());
+      if (this.available() && !this.shownThisSession) {
+        this.shownThisSession = true;
+        setTimeout(() => {
+          if (document.getElementById('screenHome').classList.contains('active') && !document.querySelector('.overlay.open')) this.open();
+        }, 700);
+      }
+    }
+
+    render() {
+      const st = this.state;
+      const can = this.available();
+      this.grid.innerHTML = '';
+      REWARDS.forEach((r, i) => {
+        const done = i < st.day;
+        const cur = i === st.day && can;
+        const tile = document.createElement('div');
+        tile.className = 'daily-tile' + (r.big ? ' big' : '') + (done ? ' done' : '') + (cur ? ' current' : '') + (!can && i === st.day ? ' next' : '');
+        let art = '';
+        if (r.coins) art += '<img src="assets/UI/Icon-Coin-Button.svg" alt=""><b>' + r.coins + '</b>';
+        if (r.booster) art += '<span class="dt-boost dt-' + r.booster + '"><svg class="ico"><use href="' + BOOSTER_ICON[r.booster] + '"/></svg></span><b>' + BOOSTER_NAME[r.booster] + '</b>';
+        tile.innerHTML = '<div class="dt-day">DAY ' + (i + 1) + '</div><div class="dt-art">' + art + '</div>' + (done ? '<i class="dt-check">✓</i>' : '');
+        this.grid.appendChild(tile);
+      });
+      this.claimBtn.disabled = !can;
+      this.claimBtn.textContent = can ? 'CLAIM' : 'COME BACK TOMORROW';
+    }
+
+    open() {
+      if (!this.unlocked()) return;
+      this.render();
+      this.modal.classList.add('open');
+      this.game.sound.play('popup');
+    }
+
+    close() {
+      this.modal.classList.remove('open');
+      this.onHome();
+    }
+
+    claim() {
+      if (!this.available()) return;
+      const g = this.game;
+      const st = this.state;
+      const r = REWARDS[st.day];
+      const tile = this.grid.children[st.day];
+      if (r.coins) g.save.coins += r.coins;
+      if (r.booster) g.save.boosters[r.booster] = (g.save.boosters[r.booster] || 0) + r.n;
+      st.day = (st.day + 1) % REWARDS.length;
+      st.last = today();
+      g.persistSave();
+      g.updateCoinsUI(true);
+      g.updateBoosterUI();
+      g.sound.play(r.big ? 'star3' : 'coin');
+      if (tile && global.UiFx) {
+        const p = global.UiFx.at(tile);
+        global.UiFx.starBurst(p.x, p.y, r.big ? 1 : 0.7);
+        global.UiFx.sparkles(p.x, p.y, { count: 12, radius: 60, stagger: 0.4 });
+      }
+      if (tile) tile.classList.add('claimed');
+      this.claimBtn.disabled = true;
+      setTimeout(() => this.close(), 1100);
+    }
+
+    // debug: make today's reward claimable again
+    debugReady() {
+      this.state.last = null;
+      this.game.persistSave();
+      this.shownThisSession = false;
+      this.onHome();
+    }
+  }
+
+  DailyReward.UNLOCK_LEVEL = UNLOCK_LEVEL;
+  DailyReward.REWARDS = REWARDS;
+  global.DailyReward = DailyReward;
+})(window);

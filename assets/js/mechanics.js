@@ -213,5 +213,79 @@
     }
   });
 
+  function button(ctx, x, y, R, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.beginPath(); ctx.arc(x, y + 2, R, 0, Math.PI * 2); ctx.fillStyle = 'rgba(25,45,80,0.2)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fillStyle = '#F2D7AE'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#B9875A'; ctx.stroke();
+    const h = R * 0.28;
+    ctx.strokeStyle = '#E8607E'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - h, y - h); ctx.lineTo(x + h, y + h); ctx.moveTo(x + h, y - h); ctx.lineTo(x - h, y + h); ctx.stroke();
+    ctx.fillStyle = '#8A5A33';
+    for (const [dx, dy] of [[-h, -h], [h, -h], [-h, h], [h, h]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, 2.2, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+
+  register('buttons', {
+    title: 'Stuck Buttons',
+    text: 'Buttons block ropes too! Clear <b>every rope touching a button</b> and it pops off — opening the way (and dropping a coin).',
+    detect: (def) => !!(def.buttons && def.buttons.length),
+    demo(ctx, w, h, t) {
+      // loop (4 s): rope beside the button leaves -> button pops -> rope behind slides out
+      const p = t % 4;
+      const y = h / 2;
+      const bx = w * 0.62;
+      const mint = C('mint'), orange = C('orange');
+      // rope touching the button (above it) flies up
+      const up = ease((p - 0.5) / 0.6);
+      if (p < 1.2) rope(ctx, bx, y - 34 - up * 90, 40, 13, mint);
+      // button pops
+      const pop = ease((p - 1.15) / 0.45);
+      if (p < 1.6) button(ctx, bx, y - pop * 12, 15 * (1 + pop * 0.5), 1 - pop);
+      if (p >= 3.6) button(ctx, bx, y, 15, ease((p - 3.6) / 0.4));
+      // rope behind it slides off to the right once the way is clear
+      const go = ease((p - 1.8) / 0.8);
+      const fade = p > 3.2 ? 1 - ease((p - 3.2) / 0.3) : 1;
+      rope(ctx, w * 0.26 + go * w * 0.9, y, w * 0.24, 15, orange, p < 3.6 ? fade : ease((p - 3.6) / 0.4));
+      if (p >= 3.6) rope(ctx, bx, y - 34, 40, 13, mint, ease((p - 3.6) / 0.4));
+    }
+  });
+
+  register('locks', {
+    title: 'Locked Holders',
+    text: 'A padlocked holder opens after the number of ropes shown on its lock have left the board — every tap counts it down. Park its ropes on the dock until then!',
+    detect: (def) => !!(def.boxLocks && def.boxLocks.some((n) => n > 0)),
+    demo(ctx, w, h, t) {
+      // loop (4.4 s): three ropes leave one by one, lock counts 3 -> 0 and the holder opens
+      const p = t % 4.4;
+      const col = C('blue');
+      const n = Math.max(0, 3 - Math.floor(Math.max(0, p - 0.4) / 0.8));
+      const hx = w * 0.72, hy = h * 0.5;
+      holder(ctx, hx, hy, col, 0, 0);
+      if (n > 0) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(40,60,95,0.55)';
+        roundRect(ctx, hx - 33, hy - 20, 66, 44, 9); ctx.fill();
+        ctx.strokeStyle = '#C9D3E0'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(hx, hy - 6, 6.5, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = '#F7C531'; roundRect(ctx, hx - 11, hy - 6, 22, 18, 4); ctx.fill();
+        ctx.fillStyle = '#7A4E00'; ctx.font = '700 13px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(n), hx, hy + 3.5);
+        ctx.restore();
+      } else if (p < 3.4) {
+        label(ctx, hx, hy - 30, 'Open!', 14, '#1663C7');
+      }
+      // ropes flying away up-left (each tap counts the lock down)
+      const cols = [C('pink'), C('mint'), C('orange')];
+      for (let k = 0; k < 3; k++) {
+        const t0 = 0.4 + k * 0.8;
+        const go = ease((p - t0) / 0.55);
+        if (p > t0 + 0.6) continue;
+        rope(ctx, w * 0.2 + k * 6, h * 0.28 + k * 26 - go * 90, 36, 11, cols[k], 1 - go);
+      }
+    }
+  });
+
   global.GameMechanics = { register, newIn, get: (k) => byKey[k], list: () => list.slice(), rope, label, ease, color: C };
 })(window);

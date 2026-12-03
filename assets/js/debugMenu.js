@@ -64,7 +64,7 @@
       <h4>Economy</h4>
       <div class="row">
         <button data-a="coins">+500 coins</button><button data-a="boosters">+5 boosters</button>
-        <button data-a="unlock">Unlock all</button><button data-a="reset" class="warn">Reset save</button>
+        <button data-a="unlock">Unlock all</button><button data-a="daily">Daily ready</button><button data-a="reset" class="warn">Reset save</button>
       </div>
       <h4>Level info</h4>
       <div id="dbgInfo">–</div>`;
@@ -227,8 +227,11 @@
         case 'boosters':
           for (const k of Object.keys(game.save.boosters)) game.save.boosters[k] += 5;
           game.persistSave(); game.updateBoosterUI(); refreshInfo(); break;
+        case 'daily':
+          if (game.daily) { game.daily.debugReady(); game.daily.open(); }
+          break;
         case 'unlock':
-          game.save.seen = { hint: true, cut: true, spool: true, reveal: true };
+          game.save.seen = Object.assign(game.save.seen || {}, { hint: true, cut: true, spool: true, reveal: true, magnet: true });
           game.persistSave(); game.updateBoosterUI(); refreshInfo(); break;
         case 'reset':
           // confirm() is blocked in many embedded previews, so confirm with a second tap instead

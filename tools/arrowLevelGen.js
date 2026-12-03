@@ -55,7 +55,29 @@ const SHAPES = {
   Bunny: ['.##...##.', '.##...##.', '.##...##.', '..#####..', '.#######.', '##.###.##', '#########', '####.####', '.#######.', '..#####..'],
   Anchor: ['...###...', '...#.#...', '...###...', '....#....', '.#######.', '....#....', '#...#...#', '##..#..##', '.#######.', '..#####..'],
   Castle: ['#.#.##.#.#', '##########', '##########', '.########.', '.##.##.##.', '.########.', '.########.', '.###..###.', '.###..###.'],
-  Trophy: ['#########', '#.#####.#', '#.#####.#', '.#######.', '..#####..', '...###...', '....#....', '...###...', '..#####..', '..#####..']
+  Trophy: ['#########', '#.#####.#', '#.#####.#', '.#######.', '..#####..', '...###...', '....#....', '...###...', '..#####..', '..#####..'],
+  // World 4 - Yarn Mountain (drawn at full size, up to 12 cells per side)
+  Mitten: ['...####..', '..######.', '..######.', '..######.', '#.######.', '#.######.', '########.', '.######..', '.######..', '.######..', '.######..'],
+  Beanie: ['....###....', '....###....', '..#######..', '.#########.', '###########', '###########', '###########', '###########', '###########', '###########'],
+  Sock: ['..#####..', '..#####..', '..#####..', '..#####..', '..#####..', '..######.', '..#######', '.########', '#########', '########.', '.######..'],
+  Sheep: ['..##.##.##..', '.##########.', '############', '############', '############', '############', '.##########.', '..##....##..', '..##....##..'],
+  Mountain: ['.....##.....', '....####....', '...######...', '..########..', '..#########.', '.###########', '############', '############', '############'],
+  Scarf: ['.##########.', '############', '.##########.', '...###.###..', '...###.###..', '...###..###.', '...###..###.', '...###..###.', '...###..###.'],
+  Teapot: ['.....##.....', '....####....', '..########..', '###########.', '#.##########', '#.#########.', '###########.', '..########..', '...######...'],
+  Sweater: ['...##..##...', '..########..', '.##########.', '############', '##.######.##', '##.######.##', '##.######.##', '##.######.##', '...######...', '...######...'],
+  Bear: ['.##.....##.', '###.....###', '.#########.', '###########', '###########', '##.#####.##', '###########', '###########', '.#########.', '..#######..'],
+  // World 5 - Lace Lagoon
+  Shell: ['....###....', '..#######..', '.#########.', '###########', '###########', '###########', '.#########.', '..#######..', '...#####...', '....###....'],
+  Starfish: ['.....#.....', '....###....', '....###....', '###########', '.#########.', '..#######..', '..#######..', '.####.####.', '.###...###.', '##.......##'],
+  Crab: ['.##......##.', '###......###', '.##..##..##.', '..########..', '.##########.', '############', '.##########.', '.#.#....#.#.'],
+  Seahorse: ['...###..', '..#####.', '###.###.', '....####', '...####.', '..####..', '..#####.', '...####.', '....###.', '.....##.', '...###..', '...##...'],
+  Whale: ['...##.......', '....#.......', '.######...##', '########.##.', '#.#########.', '##########..', '.#########..', '..######....'],
+  Jellyfish: ['...#####...', '.#########.', '###########', '###########', '###########', '.#.#.#.#.#.', '.#.#.#.#.#.', '.#.#.#.#.#.', '...#...#...'],
+  Lighthouse: ['....#....', '...###...', '..#####..', '...###...', '...###...', '..#####..', '..#####..', '..#####..', '..#####..', '.#######.', '#########', '#########'],
+  Dolphin: ['.....##.....', '....###.....', '.#########..', '###########.', '.##########.', '...########.', '.......####.', '........####', '.......##..#'],
+  Octopus: ['...######...', '..########..', '.##########.', '.##.####.##.', '.##########.', '.##########.', '############', '#.##.##.##.#', '#.#..#..#..#', '##........##'],
+  Chest: ['.#########.', '###########', '###########', '#####.#####', '###########', '###########', '###########', '###########', '.#########.'],
+  YarnBall: ['...#####...', '..#######..', '.#########.', '###########', '###########', '###########', '###########', '###########', '.#########.', '..#######.#', '...#####.##']
 };
 
 // Picture colors revealed when the level is cleared. '#' = main color; letters come
@@ -90,7 +112,27 @@ const ART = {
   Bunny: { '#': '#F49CBB', a: '#FFFFFF' },
   Anchor: { '#': '#3D5A80' },
   Castle: { '#': '#B08968', a: '#E63946' },
-  Trophy: { '#': '#F4C430', a: '#8D5524' }
+  Trophy: { '#': '#F4C430', a: '#8D5524' },
+  Mitten: { '#': '#E63946', a: '#E4EEF9' },
+  Beanie: { '#': '#4895EF', a: '#E4EEF9', b: '#1D5FA8' },
+  Sock: { '#': '#8E7DBE', a: '#E4EEF9', b: '#5B4A8A' },
+  Sheep: { '#': '#F5F1E6', a: '#3D3530' },
+  Mountain: { '#': '#7D8FA8', a: '#E4EEF9' },
+  Scarf: { '#': '#FF8A3D', a: '#FFD23F' },
+  Teapot: { '#': '#5BC0BE', a: '#3A8D8B', b: '#F4C430' },
+  Sweater: { '#': '#2EC98F', a: '#14805A' },
+  Bear: { '#': '#9C6B43', a: '#E3B98D', b: '#3D2A1C' },
+  YarnBall: { '#': '#C77DFF', a: '#9D4EDD' },
+  Shell: { '#': '#FFB4A2', a: '#E5989B', b: '#F4C3A8' },
+  Starfish: { '#': '#FF8A3D', a: '#FFD166' },
+  Crab: { '#': '#E63946', a: '#3D2A1C' },
+  Seahorse: { '#': '#F4A259', a: '#E76F51' },
+  Whale: { '#': '#4A7BD0', a: '#BFD7FF', b: '#9AD1FF' },
+  Jellyfish: { '#': '#C77DFF', a: '#F1C0FF' },
+  Lighthouse: { '#': '#E63946', a: '#E4EEF9', b: '#FFD23F' },
+  Dolphin: { '#': '#5FA8D3', a: '#D6ECFA' },
+  Octopus: { '#': '#FF70A6', a: '#3D2A1C' },
+  Chest: { '#': '#A0522D', a: '#F4C430' }
 };
 // Overlay rows (by row index) that recolor cells of a shape
 const ACCENTS = {
@@ -118,7 +160,27 @@ const ACCENTS = {
   Flower: { 2: '...bbb...', 5: '....a....', 6: 'aa..a..aa', 7: '.aa.a.aa.', 8: '..aaaaa..', 9: '....a....' },
   Bunny: { 1: '.a.....a.', 2: '.a.....a.' },
   Castle: { 0: 'a.a.aa.a.a' },
-  Trophy: { 7: '...aaa...', 8: '..aaaaa..', 9: '..aaaaa..' }
+  Trophy: { 7: '...aaa...', 8: '..aaaaa..', 9: '..aaaaa..' },
+  Mitten: { 9: '.aaaaaa..', 10: '.aaaaaa..' },
+  Beanie: { 0: '....aaa....', 1: '....aaa....', 8: 'bbbbbbbbbbb', 9: 'bbbbbbbbbbb' },
+  Sock: { 0: '..aaaaa..', 1: '..aaaaa..', 8: 'bb.......', 9: 'bb.......', 10: '.b.......' },
+  Sheep: { 2: 'aaa.........', 3: 'aaa.........', 4: 'aa..........', 7: '..aa....aa..', 8: '..aa....aa..' },
+  Mountain: { 0: '.....aa.....', 1: '....aaaa....', 2: '...a.aa.a...' },
+  Scarf: { 1: 'a.a.a.a.a.a.', 5: '...aaa..aaa.', 8: '...aaa..aaa.' },
+  Teapot: { 0: '.....bb.....', 1: '....bbbb....', 3: 'aa..........', 4: 'a.........aa', 5: 'a.........a.', 6: 'aa..........' },
+  Sweater: { 0: '...aa..aa...', 7: 'aa.......aa.', 9: '...aaaaaa...' },
+  Bear: { 0: '.aa.....aa.', 6: '....aaa....', 7: '....aba....', 8: '.....a.....' },
+  YarnBall: { 2: '....a......', 3: '...a....a..', 4: '..a....a...', 5: '.a....a....', 6: 'a....a.....', 7: '....a......', 9: '..........a', 10: '........aa.' },
+  Shell: { 1: '...a.a.a...', 2: '..a.a.a.a..', 3: '.a.a.a.a.a.', 4: '.a.a.a.a.a.', 5: '.a.a.a.a.a.', 6: '..a.a.a.a..', 8: '...bbbbb...', 9: '....bbb....' },
+  Starfish: { 3: '.....a.....', 4: '....a.a....', 5: '...a.a.a...', 6: '....a.a....' },
+  Crab: { 2: '.....aa.....' },
+  Seahorse: { 3: '.......a', 4: '......a.', 6: '......a.', 7: '......a.' },
+  Whale: { 0: '...bb.......', 1: '....b.......', 6: '.aaaaaaaaa..', 7: '..aaaaaa....' },
+  Jellyfish: { 0: '...aaaaa...', 1: '.aa.....aa.', 4: 'a.a.a.a.a.a' },
+  Lighthouse: { 1: '...bbb...', 2: '..bbbbb..', 4: '...aaa...', 7: '..aaaaa..', 10: 'aaaaaaaaa' },
+  Dolphin: { 4: '.aaaaaa.....', 5: '...aaaa.....' },
+  Octopus: { 3: '...a....a...' },
+  Chest: { 1: 'aaaaaaaaaaa', 3: '....a.a....', 4: '.....a.....', 8: '.aaaaaaaaa.' }
 };
 
 // Difficulty curve. rate = target success fraction of the casual player.
@@ -159,7 +221,29 @@ const PLAN = [
   { shape: 'Bunny', k: 5, A: 3, scale: 1.4, len: [3, 6], rate: [0.62, 0.76], hidden: 0.3 },
   { shape: 'Anchor', k: 4, A: 2, scale: 1.4, len: [3, 5], rate: [0.58, 0.72], rainbow: 1 },
   { shape: 'Castle', k: 5, A: 3, scale: 1.4, len: [3, 6], rate: [0.52, 0.68], hidden: 0.35 },
-  { shape: 'Trophy', k: 5, A: 3, scale: 1.4, len: [3, 6], rate: [0.32, 0.48], hidden: 0.25, rainbow: 1, tag: 'super' }
+  { shape: 'Trophy', k: 5, A: 3, scale: 1.4, len: [3, 6], rate: [0.32, 0.48], hidden: 0.25, rainbow: 1, tag: 'super' },
+  // World 4 - Yarn Mountain: stuck buttons (intro at L31), mixed with everything so far
+  { shape: 'Mitten', k: 3, A: 2, len: [2, 4], rate: [0.86, 0.97], buttons: 1 },
+  { shape: 'Beanie', k: 4, A: 2, len: [2, 4], rate: [0.76, 0.9], buttons: 2 },
+  { shape: 'Sock', k: 4, A: 2, len: [2, 4], rate: [0.7, 0.84], buttons: 2, hidden: 0.2 },
+  { shape: 'Sheep', k: 4, A: 3, len: [2, 5], rate: [0.64, 0.78], buttons: 3, rainbow: 1 },
+  { shape: 'Mountain', k: 5, A: 3, len: [2, 5], rate: [0.45, 0.6], buttons: 3, hidden: 0.25, tag: 'hard' },
+  { shape: 'Scarf', k: 4, A: 2, len: [2, 4], rate: [0.8, 0.92], buttons: 2 },
+  { shape: 'Teapot', k: 5, A: 3, len: [2, 5], rate: [0.6, 0.74], buttons: 3, rainbow: 1 },
+  { shape: 'Sweater', k: 5, A: 2, len: [2, 5], rate: [0.56, 0.7], buttons: 3, hidden: 0.3 },
+  { shape: 'Bear', k: 5, A: 3, len: [2, 5], rate: [0.5, 0.65], buttons: 4, hidden: 0.25, rainbow: 1 },
+  { shape: 'YarnBall', k: 6, A: 3, len: [3, 5], rate: [0.28, 0.44], buttons: 4, hidden: 0.3, tag: 'super' },
+  // World 5 - Lace Lagoon: locked holders (intro at L41) + Magnet booster
+  { shape: 'Shell', k: 3, A: 2, len: [2, 4], rate: [0.86, 0.97], locks: 1, lockN: [3, 4], lockAt: [1] }, // lock visible from the start
+  { shape: 'Starfish', k: 4, A: 2, len: [2, 4], rate: [0.76, 0.9], locks: 1, lockN: [4, 6] },
+  { shape: 'Crab', k: 4, A: 3, len: [2, 4], rate: [0.7, 0.84], locks: 2, lockN: [3, 6], hidden: 0.2 },
+  { shape: 'Seahorse', k: 4, A: 2, len: [2, 4], rate: [0.64, 0.78], locks: 1, lockN: [4, 7], buttons: 1, rainbow: 1 },
+  { shape: 'Whale', k: 5, A: 3, len: [2, 5], rate: [0.45, 0.6], locks: 2, lockN: [4, 7], hidden: 0.25, tag: 'hard' },
+  { shape: 'Jellyfish', k: 4, A: 3, len: [2, 4], rate: [0.8, 0.92], locks: 1, lockN: [3, 5] },
+  { shape: 'Lighthouse', k: 5, A: 3, len: [2, 4], rate: [0.6, 0.74], locks: 2, lockN: [4, 7], buttons: 2 },
+  { shape: 'Dolphin', k: 5, A: 2, len: [2, 5], rate: [0.56, 0.7], locks: 2, lockN: [4, 7], hidden: 0.25, rainbow: 1 },
+  { shape: 'Octopus', k: 5, A: 3, len: [2, 5], rate: [0.5, 0.65], locks: 2, lockN: [5, 8], buttons: 2, hidden: 0.25 },
+  { shape: 'Chest', k: 6, A: 3, len: [2, 5], rate: [0.26, 0.42], locks: 3, lockN: [4, 8], hidden: 0.3, rainbow: 1, tag: 'super' }
 ];
 
 function mulberry32(seed) {
@@ -348,8 +432,23 @@ function makeArrows(paths, shape, rng) {
   return arrows;
 }
 
-function asDef(shape, arrows, colors, queue, A, dock) {
+// Locked holders (World 5+): `plan.locks` queue entries get a padlock of `plan.lockN` ropes.
+// Never the first visible holder, so there is always somewhere to send ropes at the start.
+function makeLocks(queue, plan, rng) {
+  if (!plan.locks) return null;
+  const [lo, hi] = plan.lockN || [3, 6];
+  const locks = new Array(queue.length).fill(0);
+  const slots = plan.lockAt || shuffle([...Array(queue.length).keys()].slice(1), rng).slice(0, plan.locks);
+  for (const q of slots) {
+    locks[q] = lo + Math.floor(rng() * (hi - lo + 1));
+  }
+  return locks;
+}
+
+function asDef(shape, arrows, colors, queue, A, dock, locks) {
   return {
+    ...(locks && locks.some((n) => n > 0) ? { boxLocks: locks } : {}),
+    ...(shape.buttons && shape.buttons.length ? { buttons: shape.buttons } : {}),
     rows: shape.rows,
     cols: shape.cols,
     activeBoxCount: A,
@@ -384,21 +483,68 @@ function repair(shape, arrows, rng) {
   return null;
 }
 
-function buildBoard(shape, plan, rng) {
+// Buttons (World 4+): pick `n` cells (never touching each other) to hold a sewing button
+// instead of rope. Ropes are laid on the remaining cells. Cells on the picture's edge are
+// preferred: a ray leaving the picture through a button has nothing else in line behind it,
+// so the button really holds that rope up (inside the picture, the ropes next to a button
+// usually block the same line already).
+function pickButtons(shape, n, rng) {
+  const deg = (r, c) => NB.filter(([dr, dc]) => shape.set.has(r + dr + ',' + (c + dc))).length;
+  const cand = shape.cells.filter(([r, c]) => deg(r, c) >= 2)
+    .map((cell) => ({ cell, k: (deg(cell[0], cell[1]) < 4 ? 0 : 1) + rng() * 1.2 }))
+    .sort((a, b) => a.k - b.k).map((x) => x.cell);
+  const out = [];
+  for (const [r, c] of cand) {
+    if (out.length >= n) break;
+    if (out.some(([br, bc]) => Math.abs(br - r) <= 1 && Math.abs(bc - c) <= 1)) continue;
+    out.push([r, c]);
+  }
+  return out.length === n ? out : null;
+}
+
+// How many buttons really hold something up: with that button gone, at least one rope would
+// be free earlier (lower peel layer). A button that matters for nobody is just decoration.
+function buttonsMattering(shape, arrows, layers) {
+  let m = 0;
+  shape.buttons.forEach((btn, j) => {
+    const others = shape.buttons.filter((_, k) => k !== j);
+    const sh = Object.assign({}, shape, { buttons: others });
+    const without = Solver.peelLayers(Solver.buildModel(asDef(sh, arrows, null, [], 1, 5)));
+    if (without && without.some((l, i) => l < layers[i])) m++;
+  });
+  return m;
+}
+
+function buildBoard(shape0, plan, rng) {
   let best = null;
-  for (let attempt = 0; attempt < 400; attempt++) {
+  for (let attempt = 0; attempt < (plan.buttons ? 900 : 400); attempt++) {
+    let shape = shape0;
+    if (plan.buttons) {
+      const buttons = pickButtons(shape0, plan.buttons, rng);
+      if (!buttons) continue;
+      const set = new Set(shape0.set);
+      for (const [r, c] of buttons) set.delete(r + ',' + c);
+      shape = Object.assign({}, shape0, { set, buttons });
+    }
     const paths = partition(shape, rng, plan.len[0], plan.len[1]);
     if (!paths || paths.length % 3 !== 0) continue;
     const arrows = makeArrows(paths, shape, rng);
     if (!arrows) continue;
     const layers = repair(shape, arrows, rng);
     if (!layers) continue;
+    let matter = 0;
+    if (shape.buttons) {
+      matter = buttonsMattering(shape, arrows, layers);
+      // at least one button must truly hold a rope up (multi-button boards rarely manage more:
+      // the ropes beside a button usually block the same line already); more scores higher
+      if (matter < 1) continue;
+    }
     const depth = Math.max(...layers) + 1;
     const free0 = layers.filter((l) => l === 0).length;
-    // prefer deep, interlocked boards with few free ropes at the start
-    const score = depth * 2 - free0 * 0.7 + rng();
-    if (!best || score > best.score) best = { arrows, layers, score, depth, free0 };
-    if (attempt > 60 && best) break;
+    // prefer deep, interlocked boards with few free ropes at the start (and buttons that matter)
+    const score = depth * 2 - free0 * 0.7 + matter * 3 + rng();
+    if (!best || score > best.score) best = { arrows, layers, score, depth, free0, shape, matter };
+    if (attempt > (plan.buttons ? 200 : 60) && best) break;
   }
   return best;
 }
@@ -460,7 +606,7 @@ function generateLevel(idx, plan) {
       const ac = assignColors(board, plan, rng);
       const queue = ac.queue;
       const colors = applyRainbow(ac.colors, board, plan, rng);
-      const def = asDef(shape, board.arrows, colors, queue, plan.A, dock);
+      const def = asDef(board.shape, board.arrows, colors, queue, plan.A, dock, makeLocks(queue, plan, rng));
       const model = Solver.buildModel(def);
       const rate = Solver.casualSuccessRate(model, 160, rng);
       if (rate < plan.rate[0] - 0.08 || rate > plan.rate[1] + 0.08) continue;
@@ -487,7 +633,7 @@ function generateLevel(idx, plan) {
   return {
     level: Object.assign({ levelId: id, name: plan.shape.replace(/([a-z])([A-Z])/g, '$1 $2'), art: ART[plan.shape] || { '#': '#FF8A2B' }, mask: best.shape.mask },
       plan.tag ? { tag: plan.tag } : {}, best.def),
-    stats: { rate: best.rate, inBand: best.inBand, arrows: best.def.arrows.length, depth: best.board.depth, colors: new Set(best.def.boxQueue).size }
+    stats: { matter: best.board.matter, rate: best.rate, inBand: best.inBand, arrows: best.def.arrows.length, depth: best.board.depth, colors: new Set(best.def.boxQueue).size }
   };
 }
 
@@ -554,7 +700,7 @@ function checkFile() {
       (ok ? 'OK  ' : 'BAD ') + lv.levelId.padEnd(9) + (lv.name || '').padEnd(10) +
       ' arrows=' + String(lv.arrows.length).padStart(2) + ' colors=' + colors + ' holders=' + lv.activeBoxCount +
       ' dock=' + lv.dockSize + ' minDock=' + minDock(lv) + ' casualWin=' + (rate * 100).toFixed(0).padStart(3) + '%' +
-      ' hidden=' + lv.arrows.filter((a) => a.hidden).length + (rb ? ' rainbow=' + rb : '') +
+      ' hidden=' + lv.arrows.filter((a) => a.hidden).length + (rb ? ' rainbow=' + rb : '') + (lv.buttons ? ' buttons=' + lv.buttons.length : '') + (lv.boxLocks ? ' locks=' + lv.boxLocks.filter((n) => n).join('/') : '') +
       ' len=' + Math.min(...lv.arrows.map((a) => a.cells.length)) + '-' + Math.max(...lv.arrows.map((a) => a.cells.length)) + (lv.tag ? ' [' + lv.tag + ']' : '')
     );
   }
@@ -562,7 +708,7 @@ function checkFile() {
   process.exitCode = bad ? 1 : 0;
 }
 
-module.exports = { SHAPES, PLAN, parseShape, scaleShape, shapeFor, partition, makeArrows, repair, buildBoard, assignColors, asDef, mulberry32 };
+module.exports = { pickButtons, buttonsMattering, SHAPES, ART, ACCENTS, PLAN, parseShape, scaleShape, shapeFor, partition, makeArrows, repair, buildBoard, assignColors, asDef, mulberry32 };
 
 if (require.main !== module) {
   // required as a library
@@ -578,7 +724,7 @@ if (require.main !== module) {
     levels.push(level);
     console.log(
       level.levelId, plan.shape.padEnd(10), 'arrows', stats.arrows, 'depth', stats.depth, 'colors', stats.colors,
-      'casual', (stats.rate * 100).toFixed(0) + '%', stats.inBand ? '' : '(OUT OF BAND ' + plan.rate + ')', (Date.now() - t0) + 'ms'
+      'casual', (stats.rate * 100).toFixed(0) + '%', stats.matter ? 'buttonsThatMatter ' + stats.matter : '', stats.inBand ? '' : '(OUT OF BAND ' + plan.rate + ')', (Date.now() - t0) + 'ms'
     );
   });
   if (!only) {

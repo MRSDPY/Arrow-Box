@@ -87,7 +87,7 @@ async function main() {
   await shot('01_home');
 
   // replays every level's solver solution through the real game; returns failures
-  const replayAll = `(async()=>{const g=arrowBoxGame,S=ArrowSolver;g.save.seen={hint:1,cut:1,spool:1,reveal:1};const bad=[];
+  const replayAll = `(async()=>{const g=arrowBoxGame,S=ArrowSolver;g.save.seen={hint:1,cut:1,spool:1,reveal:1,magnet:1};const bad=[];
     const N=ArrowLevels.count();for(let n=1;n<=N;n++){await g.startLevel(n);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
       const s=g.state;const sol=S.solve(g.solverModel,null,{budget:200000});if(!sol.solved){bad.push(n+':nosolution');continue;}
       const busy=()=>s.flyingRopes.length||s.activeBoxes.some(b=>b&&(b.completeTimer>=0||b.leaving))||s.arrows.some(a=>a.bonk);
@@ -115,6 +115,25 @@ async function main() {
     return JSON.stringify({first,open,closed,again});})()`));
   ok(intro.open && intro.closed && !intro.again, 'mystery-rope intro shows once on level ' + intro.first + ' and closes');
   await size(390, 844, true);
+
+  console.log('   buttons + daily gift');
+  const btn = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame;let first=0;
+    for(let n=1;n<=ArrowLevels.count()&&!first;n++)if((ArrowLevels.getLevel(n).buttons||[]).length)first=n;
+    delete g.save.seen.m_buttons;await g.startLevel(first);const intro=document.getElementById('mechTitle').textContent;
+    document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
+    const lockedHome=(g.save.level=1,g.showScreen('home'),getComputedStyle(document.getElementById('btnDaily')).display);
+    g.save.level=Math.max(31,first);g.save.daily={day:0,last:null};g.daily.shownThisSession=true;g.showScreen('home');
+    const c0=g.save.coins;g.daily.open();g.daily.claim();
+    return JSON.stringify({first,intro,lockedHome,gain:g.save.coins-c0,again:g.daily.available()});})()`));
+  ok(btn.first === 31 && btn.intro === 'Stuck Buttons', 'buttons start on level ' + btn.first + ' with their intro');
+  ok(btn.lockedHome === 'none' && btn.gain === 30 && !btn.again, 'daily gift hidden before L31, claims +30 once per day');
+  await ev(`(document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open')),1)`);
+  const mag = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame;await g.startLevel(41);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
+    const s=g.state;const lockedAtStart=s.activeBoxes.filter(b=>b&&b.lock>0).length;g.save.boosters.magnet=1;
+    g.onBoosterButton('magnet');const pulled=s.flyingRopes.length;const box=s.activeBoxes.find(b=>b&&!b.lock);
+    let k=0;while((s.flyingRopes.length||s.activeBoxes.some(b=>b&&(b.completeTimer>=0||b.leaving)))&&k++<400)g.update(0.05);
+    return JSON.stringify({lockedAtStart,pulled,left:g.save.boosters.magnet,lockAfter:s.activeBoxes.map(b=>b&&b.lock)});})()`));
+  ok(mag.lockedAtStart === 1 && mag.pulled === 3 && mag.left === 0, 'locked holder on L41; magnet pulls 3 ropes (locks now ' + JSON.stringify(mag.lockAfter) + ')');
 
   console.log('3. fail + continue');
   await size(390, 844, true);

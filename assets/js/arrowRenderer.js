@@ -491,16 +491,28 @@
     }
 
     resize() {
-      const rect = this.canvas.parentElement.getBoundingClientRect();
+      const wrap = this.canvas.parentElement;
+      const rect = wrap.getBoundingClientRect();
       this.width = Math.max(200, Math.floor(rect.width));
       this.height = Math.max(200, Math.floor(rect.height));
+      // The game lives in a centred column (max 640px). Let the canvas reach into the empty side
+      // margins of the window so ropes flying off the board's left/right edge aren't clipped at
+      // the column edge. Layout stays column-sized; drawing is shifted by `ox`.
+      const screen = wrap.closest('.screen');
+      const sr = screen ? screen.getBoundingClientRect() : rect;
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const padL = Math.abs(rect.left - sr.left) < 2 ? Math.max(0, Math.floor(sr.left)) : 0;
+      const padR = Math.abs(rect.right - sr.right) < 2 ? Math.max(0, Math.floor(vw - sr.right)) : 0;
+      this.ox = padL;
+      this.fullWidth = this.width + padL + padR;
       // keep the backing store under ~4.5 MP so big desktop screens stay fast
-      const budget = Math.sqrt(4.5e6 / (this.width * this.height));
+      const budget = Math.sqrt(4.5e6 / (this.fullWidth * this.height));
       this.dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, budget));
-      this.canvas.width = Math.floor(this.width * this.dpr);
+      this.canvas.width = Math.floor(this.fullWidth * this.dpr);
       this.canvas.height = Math.floor(this.height * this.dpr);
-      this.canvas.style.width = this.width + 'px';
+      this.canvas.style.width = this.fullWidth + 'px';
       this.canvas.style.height = this.height + 'px';
+      this.canvas.style.left = -padL + 'px';
       this.pathCache.clear();
       this.layout = null;
     }
@@ -675,7 +687,8 @@
 
       ctx.save();
       ctx.scale(this.dpr, this.dpr);
-      ctx.clearRect(0, 0, this.width, this.height);
+      ctx.clearRect(0, 0, this.fullWidth || this.width, this.height);
+      ctx.translate(this.ox || 0, 0);
 
       this.drawBoard(ctx, state, now);
       this.drawBoxes(ctx, state, now);
@@ -835,6 +848,7 @@
             ctx.stroke();
           }
         }
+        if (box.lock > 0) this.drawLock(ctx, rect, box);
         ctx.restore();
       }
 
@@ -858,6 +872,14 @@
           roundRectPath(ctx, x + 3, y - bh / 2 + 1.5, bw - 6, 2.5, 1.2);
           ctx.fillStyle = 'rgba(255,255,255,0.55)';
           ctx.fill();
+          if (state.boxLocks && state.boxLocks[i] > 0) {
+            // tiny padlock on locked upcoming holders
+            const lx = x + bw / 2, ly = y + 1;
+            ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.4 * sc;
+            ctx.beginPath(); ctx.arc(lx, ly - 2.2 * sc, 2.2 * sc, Math.PI, 0); ctx.stroke();
+            roundRectPath(ctx, lx - 3.2 * sc, ly - 2 * sc, 6.4 * sc, 4.8 * sc, 1.2 * sc);
+            ctx.fillStyle = '#FFFFFF'; ctx.fill();
+          }
           x -= bw + 4 * sc;
         }
         const more = state.boxQueue.length - shown.length;
@@ -1123,6 +1145,8 @@
         ctx.restore();
       }
 
+      this.drawButtons(ctx, state, now);
+
       const w = this.layout.ropeWidth;
       for (const arrow of state.arrows) {
         if (arrow.removing) continue;
@@ -1166,6 +1190,87 @@
           ctx.textBaseline = 'middle';
           ctx.fillText('?', mid.x, mid.y + 1);
         }
+        ctx.restore();
+      }
+    }
+
+    // Locked holder: frosted cover with a padlock and the number of ropes still to clear
+    drawLock(ctx, rect, box) {
+      const x = rect.x, y = rect.y, w = rect.w, h = rect.h;
+      ctx.save();
+      roundRectPath(ctx, x + 1, y + h * 0.16, w - 2, h * 0.88, 14);
+      ctx.fillStyle = 'rgba(40, 60, 95, 0.55)';
+      ctx.fill();
+      // diagonal chain stripes
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 6;
+      for (let k = -h; k < w + h; k += 16) {
+        ctx.beginPath(); ctx.moveTo(x + k, y + h); ctx.lineTo(x + k + h, y); ctx.stroke();
+      }
+      ctx.restore();
+      const cx = x + w / 2, cy = y + h * 0.56;
+      const sc = Math.min(w, h) / 110;
+      const pop = 1 + Math.sin((box.lockPop || 0) * Math.PI) * 0.22;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sc * pop, sc * pop);
+      // shackle
+      ctx.lineWidth = 7; ctx.lineCap = 'round';
+      ctx.strokeStyle = '#C9D3E0';
+      ctx.beginPath(); ctx.moveTo(-13, -6); ctx.lineTo(-13, -18); ctx.arc(0, -18, 13, Math.PI, 0); ctx.lineTo(13, -6); ctx.stroke();
+      // body
+      roundRectPath(ctx, -22, -8, 44, 36, 9);
+      ctx.fillStyle = '#B88A1E'; ctx.fill();
+      roundRectPath(ctx, -22, -11, 44, 35, 9);
+      const g = ctx.createLinearGradient(0, -11, 0, 24);
+      g.addColorStop(0, '#FFE58A'); g.addColorStop(1, '#F2B705');
+      ctx.fillStyle = g; ctx.fill();
+      // number
+      ctx.font = '700 24px Fredoka, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#7A4E00';
+      ctx.fillText(String(box.lock), 0, 7);
+      ctx.restore();
+    }
+
+    // Buttons: cream sewing buttons stitched to the board; they block ropes and pop off when free
+    drawButtons(ctx, state, now) {
+      if (!state.buttons || !state.buttons.length || state.reveal) return;
+      const cs = this.layout.grid.cellSize;
+      for (const b of state.buttons) {
+        if (b.popped && b.pop <= 0) continue;
+        const pt = this.cellCenter(b.r, b.c);
+        const k = b.popped ? 1 - b.pop : 0; // 0 -> 1 while popping
+        const R = cs * 0.38 * (1 + k * 0.5);
+        const shake = b.shake > 0 ? Math.sin(now * 0.08) * cs * 0.05 * b.shake : 0;
+        ctx.save();
+        ctx.globalAlpha = b.popped ? b.pop : 1;
+        ctx.translate(pt.x + shake, pt.y - k * cs * 0.3);
+        ctx.rotate(k * 1.4);
+        // shadow
+        ctx.beginPath(); ctx.arc(0, R * 0.12, R, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(25,45,80,0.22)'; ctx.fill();
+        // body
+        const grad = ctx.createRadialGradient(-R * 0.35, -R * 0.4, R * 0.1, 0, 0, R);
+        grad.addColorStop(0, '#FFF8EA');
+        grad.addColorStop(0.7, '#F2D7AE');
+        grad.addColorStop(1, '#D9B07C');
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2);
+        ctx.fillStyle = grad; ctx.fill();
+        ctx.lineWidth = Math.max(1, R * 0.1); ctx.strokeStyle = b.shake > 0 ? '#E0526A' : '#B9875A'; ctx.stroke();
+        // inner rim
+        ctx.beginPath(); ctx.arc(0, 0, R * 0.7, 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(1, R * 0.07); ctx.strokeStyle = 'rgba(150,100,55,0.45)'; ctx.stroke();
+        // four holes + pink cross-stitch
+        const h = R * 0.27, hr = Math.max(1.2, R * 0.12);
+        ctx.strokeStyle = '#E8607E'; ctx.lineWidth = Math.max(1.2, R * 0.12); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-h, -h); ctx.lineTo(h, h); ctx.moveTo(h, -h); ctx.lineTo(-h, h); ctx.stroke();
+        ctx.fillStyle = '#8A5A33';
+        for (const [x, y] of [[-h, -h], [h, -h], [-h, h], [h, h]]) { ctx.beginPath(); ctx.arc(x, y, hr, 0, Math.PI * 2); ctx.fill(); }
+        // shine
+        ctx.beginPath(); ctx.ellipse(-R * 0.38, -R * 0.45, R * 0.28, R * 0.13, -0.6, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
         ctx.restore();
       }
     }
