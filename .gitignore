@@ -1,0 +1,6 @@
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
+tools/e2e-out/
+assets/Audio/backup/*.wav
+*.tmp
