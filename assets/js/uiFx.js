@@ -233,7 +233,8 @@
           ctx.strokeStyle = q.c;
           ctx.lineWidth = 2 + 10 * k;
           ctx.beginPath();
-          ctx.arc(q.x, q.y, q.size * (0.2 + (1 - (1 - e) * (1 - e)) * 0.8), 0, TWO_PI);
+          // k can step just past its range on a long frame: keep the radius >= 0 (arc throws otherwise)
+          ctx.arc(q.x, q.y, Math.max(0, q.size * (0.2 + (1 - (1 - e) * (1 - e)) * 0.8)), 0, TWO_PI);
           ctx.stroke();
           ctx.restore();
           break;

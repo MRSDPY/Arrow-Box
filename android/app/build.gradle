@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.arrowbox.puzzle"
+    namespace = "com.hitsquare.tugspool"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.arrowbox.puzzle"
+        applicationId "com.hitsquare.tugspool"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
@@ -17,7 +17,7 @@ android {
         }
     }
     // Release signing: create android/keystore.properties (git-ignored) with
-    //   storeFile=S:/AndroidDev/keys/arrowbox-upload.jks
+    //   storeFile=S:/AndroidDev/keys/tugspool-upload.jks
     //   storePassword=...   keyAlias=upload   keyPassword=...
     // Without it, release builds come out unsigned (fine for testing, not for Play).
     def keystorePropsFile = rootProject.file("keystore.properties")

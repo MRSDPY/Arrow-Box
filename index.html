@@ -8,7 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#3F9BFF" />
   <meta name="format-detection" content="telephone=no" />
-  <title>Arrow Box Puzzle</title>
+  <title>Tug &amp; Spool: Rope Arrow Puzzle</title>
+  <link rel="stylesheet" href="HSCore/css/hscore.css" />
   <style>
     @font-face { font-family: 'Fredoka'; src: url('assets/Fonts/Fredoka-Medium.ttf') format('truetype'); font-weight: 500; }
     @font-face { font-family: 'Fredoka'; src: url('assets/Fonts/Fredoka-SemiBold.ttf') format('truetype'); font-weight: 600; }
@@ -81,12 +82,26 @@
     .logo-spools svg:nth-child(2) { width: 92px; height: 120px; animation-delay: -0.9s; }
     .logo-spools svg:nth-child(3) { animation-delay: -1.7s; }
     @keyframes bob { 50% { transform: translateY(-9px) rotate(-2deg); } }
-    .game-title {
-      margin: 0; font-size: 50px; line-height: 0.95; font-weight: 700; color: #FFFFFF; letter-spacing: 1px;
-      -webkit-text-stroke: 7px #1B3B6F; paint-order: stroke fill;
-      text-shadow: 0 6px 0 #1B3B6F, 0 12px 20px rgba(10, 30, 70, 0.35);
-    }
-    .game-title .sub { display: block; font-size: 34px; color: #FFD23F; }
+    /* logo: one inline SVG (thread-textured letters, rope arrow threaded through, button "&",
+       stitched ribbon). Intro animations play once; the idle float moves the whole SVG (an HTML
+       transform, composited) so the logo never repaints while the home screen sits idle. */
+    .game-title { margin: 0; line-height: 0; font-family: 'Fredoka', sans-serif; }
+    .logo-svg { display: block; width: 100%; height: auto; overflow: visible; font-family: 'Fredoka', sans-serif;
+      filter: drop-shadow(0 10px 12px rgba(10, 30, 70, 0.28)); animation: logoFloat 4.2s ease-in-out 1.8s infinite; will-change: transform; }
+    @keyframes logoFloat { 50% { transform: translateY(-4px) rotate(-0.6deg); } }
+    .logo-word { transform-box: fill-box; transform-origin: 50% 100%; animation: logoWordIn 0.75s var(--spring) both; }
+    .lw-1 { animation-delay: 0.05s; }
+    .lw-2 { transform-origin: 50% 50%; animation-name: logoBadgeIn; animation-delay: 0.3s; }
+    .lw-3 { animation-delay: 0.18s; }
+    @keyframes logoWordIn { from { transform: translateY(-46px) scale(0.4); opacity: 0; } 70% { opacity: 1; } }
+    @keyframes logoBadgeIn { from { transform: scale(0) rotate(-200deg); } }
+    .logo-rope-draw { stroke-dasharray: 100 100; stroke-dashoffset: 100; animation: logoRopeDraw 0.9s cubic-bezier(0.45, 0, 0.25, 1) 0.6s forwards; }
+    @keyframes logoRopeDraw { to { stroke-dashoffset: 0; } }
+    .logo-head { transform-box: fill-box; transform-origin: 0% 50%; animation: logoHeadIn 0.45s var(--spring) 1.35s both; }
+    @keyframes logoHeadIn { from { transform: scale(0) translateX(-12px); opacity: 0; } }
+    .logo-ribbon { transform-box: fill-box; transform-origin: 50% 50%; animation: logoRibbonIn 0.6s var(--spring) 0.85s both; }
+    @keyframes logoRibbonIn { from { transform: scaleX(0.2) scaleY(0.6); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .logo-svg, .logo-word, .logo-head, .logo-ribbon, .logo-rope-draw { animation: none; } .logo-rope-draw { stroke-dashoffset: 0; } }
     .game-subtitle { margin: 14px 0 0; font-size: 16px; font-weight: 600; color: #FFFFFF; text-shadow: 0 2px 0 rgba(20,50,100,0.35); }
 
     .btn-primary {
@@ -164,10 +179,13 @@
 
     /* ---------- overlays / modals ---------- */
     .overlay {
-      position: absolute; inset: 0; background: rgba(12, 30, 62, 0.6); backdrop-filter: blur(5px);
+      position: absolute; inset: 0; background: rgba(12, 30, 62, 0.6); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
       display: none; align-items: center; justify-content: center; padding: 24px; z-index: 50;
     }
     .overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+    /* phones/tablets: a full-screen backdrop blur over the animating board + sky is re-computed
+       every frame and is the most expensive thing on mobile GPUs; a denser tint looks the same */
+    @media (pointer: coarse) { .overlay { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(12, 30, 62, 0.72); } }
     .overlay.open .modal-card { animation: popIn 0.45s var(--spring); }
     @keyframes popIn { from { transform: scale(0.6) translateY(40px); opacity: 0; } }
 
@@ -449,25 +467,36 @@
     .next-info .bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(180deg, #FFD166, #FF9F1C); }
     .next-info .s { font-size: 12px; font-weight: 600; color: var(--ink-soft); margin-top: 4px; }
 
-    #sceneWipe {
-      position: absolute; inset: 0; z-index: 120; display: none; align-items: center; justify-content: center; pointer-events: all;
+    /* Scene wipe: the original circular reveal, built from transforms only so it runs on the GPU
+       compositor (an animated clip-path repaints the whole screen on the main thread every frame
+       and stutters on Android). .wipe-clip is a round window that scales; .wipe-fill inside it is
+       scaled by the inverse amount so the cover stays fixed on screen while the circle opens. */
+    #sceneWipe { position: absolute; inset: 0; z-index: 120; display: none; pointer-events: all; overflow: hidden; contain: strict; }
+    #sceneWipe.on { display: block; }
+    .wipe-clip {
+      position: absolute; left: 0; top: 0; width: 400px; height: 400px; border-radius: 50%; overflow: hidden;
+      transform-origin: 50% 50%; transform: scale(0); will-change: transform;
+    }
+    .wipe-fill {
+      position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
+      transform-origin: 0 0; will-change: transform;
       background:
         radial-gradient(circle at 30% 30%, rgba(255,255,255,0.10) 0 3px, transparent 4px) 0 0 / 30px 30px,
         radial-gradient(circle at 50% 45%, #3F8CF0, #1B3B6F 75%);
-      clip-path: circle(0px at 50% 50%);
     }
-    /* rays layer is much bigger than the screen so its corners never show while it spins */
-    #sceneWipe::before {
-      content: ''; position: absolute; left: 50%; top: 45%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax;
+    .wipe-fill::before {
+      content: ''; position: absolute; left: 50%; top: 45%; width: 140vmax; height: 140vmax; margin: -70vmax 0 0 -70vmax;
       background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,0.07) 0deg 9deg, transparent 9deg 18deg);
-      -webkit-mask-image: radial-gradient(circle, #000 0 18%, rgba(0,0,0,0.35) 40%, transparent 62%);
-      mask-image: radial-gradient(circle, #000 0 18%, rgba(0,0,0,0.35) 40%, transparent 62%);
-      animation: spin 16s linear infinite; pointer-events: none;
+      -webkit-mask-image: radial-gradient(circle, #000 0 33%, rgba(0,0,0,0.35) 75%, transparent 100%);
+      mask-image: radial-gradient(circle, #000 0 33%, rgba(0,0,0,0.35) 75%, transparent 100%);
+      animation: spin 16s linear infinite; pointer-events: none; will-change: transform;
     }
-    #sceneWipe::after {
+    .wipe-fill::after {
       content: ''; position: absolute; inset: 0; pointer-events: none;
       background: radial-gradient(circle at 50% 45%, rgba(255, 240, 190, 0.28), transparent 45%);
     }
+    /* idle wipe: no infinite animations running in a display:none subtree's style updates */
+    #sceneWipe:not(.on) * { animation-play-state: paused; }
     .wipe-emblem { z-index: 1; }
     .wipe-label { margin-top: 4px; color: #FFFFFF; font-size: 26px; font-weight: 700; letter-spacing: 1.5px; text-shadow: 0 3px 0 rgba(0,0,0,0.3); min-height: 32px; }
     .wipe-sub { color: #FFE58A; font-size: 16px; font-weight: 600; margin-top: -4px; min-height: 20px; }
@@ -630,7 +659,7 @@
     body.landscape #screenMap { max-width: 760px; }
 
     /* map scenery */
-    .map-band { overflow: hidden; }
+    .map-band { overflow: hidden; content-visibility: auto; }
     .map-prop { position: absolute; width: var(--ps, 54px); height: var(--ps, 54px); margin: calc(var(--ps, 54px) / -2) 0 0 calc(var(--ps, 54px) / -2);
       pointer-events: none; filter: saturate(0.75); animation: propSway 5s ease-in-out infinite; z-index: 0; }
     .map-prop svg { width: 100%; height: 100%; }
@@ -644,6 +673,307 @@
       88% { opacity: var(--co, 0.7); }
       100% { transform: translateX(calc(100vw + 20px)) scale(var(--cs, 1)); opacity: 0; }
     }
+    /* =================== CRAFT THEME (popups, headers, buttons) ===================
+       Same materials as the game board and the app icon: wooden frames, stitched cream linen,
+       fabric ribbons with folded tails and white stitching, buttons with a sewn inner seam.
+       Overrides the base rules above; the map's level nodes are untouched. */
+    :root {
+      --wood-hi: #FBDDA8; --wood: #E2A05A; --wood-lo: #A9682E; --wood-edge: #5E3410;
+      --linen-hi: #FFFCF4; --linen: #F7EAD2; --stitch: #D3A86C;
+      --linen-weave: repeating-linear-gradient(0deg, rgba(201,169,122,0.10) 0 2px, transparent 2px 6px), repeating-linear-gradient(90deg, rgba(255,255,255,0.45) 0 2px, transparent 2px 6px);
+      --ad: linear-gradient(180deg, #C38BFF 0%, #8A4DF0 100%); --ad-edge: #5A2BB0;
+    }
+
+    /* popup card: stitched linen in a wooden frame */
+    .modal-card {
+      border: 9px solid transparent; border-radius: 32px; padding: 44px 20px 22px;
+      background: var(--linen-weave), linear-gradient(180deg, var(--linen-hi), var(--linen)) padding-box,
+                  linear-gradient(160deg, var(--wood-hi), var(--wood) 45%, var(--wood-lo)) border-box;
+      box-shadow: 0 0 0 3px var(--wood-edge), 0 9px 0 3px var(--wood-edge), 0 24px 46px rgba(5, 20, 50, 0.5), inset 0 0 0 2px rgba(255,255,255,0.6), inset 0 6px 14px rgba(120, 70, 20, 0.12);
+    }
+    .modal-card::before {
+      content: ''; position: absolute; inset: 6px; border-radius: 20px; pointer-events: none;
+      border: 2.5px dashed var(--stitch); opacity: 0.85;
+    }
+    .modal-card p, .daily-sub { color: #7A5A3A; }
+    .win-title, .mech-title { color: #5E3410 !important; }
+    #winSubtitle { color: #8A6A48; }
+
+    /* header ribbon: fabric banner, folded tails, sewn seam */
+    .ribbon {
+      top: -30px; border-radius: 14px; border: 3px solid rgba(0,0,0,0.22); min-width: 230px;
+      outline: 2px dashed rgba(255,255,255,0.75); outline-offset: -8px;
+    }
+    /* no tail pieces: they paint over the ribbon corners (the ribbon's transform makes its own layer) */
+    .ribbon::before, .ribbon::after, .ribbon.shine::after { display: none; }
+    .ribbon-sheen { border-radius: 12px; }
+    .ribbon.gold { background: linear-gradient(180deg, #FFE27A, #F5A623); box-shadow: 0 6px 0 #B9740C, 0 10px 18px rgba(0,0,0,0.2); text-shadow: 0 2px 0 rgba(120,60,0,0.5); }
+    .ribbon.red { background: linear-gradient(180deg, #FF8A9E, #EE3E5E); box-shadow: 0 6px 0 #A8183A, 0 10px 18px rgba(0,0,0,0.2); text-shadow: 0 2px 0 rgba(110,0,30,0.45); }
+
+    /* buttons: glossy patch with a sewn seam */
+    .btn-primary { outline: 2px dashed rgba(255,255,255,0.6); outline-offset: -7px; border: 3px solid rgba(0,0,0,0.16); }
+    .btn-primary::before { content: ''; position: absolute; left: 14px; right: 14px; top: 5px; height: 38%; border-radius: 18px 18px 40px 40px; background: linear-gradient(180deg, rgba(255,255,255,0.35), rgba(255,255,255,0)); pointer-events: none; }
+    .btn-primary.btn-ghost { background: linear-gradient(180deg, #FFF7E6, #EAD7B4); color: #7A4A1C; text-shadow: none; box-shadow: 0 5px 0 #B98A52, inset 0 2px 0 #FFFFFF; outline-color: rgba(150,100,50,0.45); font-size: 18px !important; }
+    .btn-small { width: auto !important; font-size: 16px !important; padding: 8px 14px 10px !important; border-radius: 16px; }
+    .btn-small:disabled { filter: grayscale(0.9); opacity: 0.6; }
+    .map-btn { outline: 2px dashed rgba(255,255,255,0.6); outline-offset: -7px; border: 3px solid rgba(0,0,0,0.16); }
+
+    /* small square buttons (pause, back, settings, album...): wooden blocks */
+    .icon-btn {
+      border: 3px solid var(--wood-edge); color: var(--wood-edge);
+      background: linear-gradient(180deg, var(--wood-hi), var(--wood) 70%, #CF8A45);
+      box-shadow: 0 4px 0 var(--wood-edge), 0 8px 12px rgba(20, 40, 80, 0.25), inset 0 2px 0 rgba(255,255,255,0.6);
+      outline: 2px dashed rgba(94,52,16,0.35); outline-offset: -8px;
+    }
+    .icon-btn svg.ico { stroke-width: 2.8; }
+    .icon-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wood-edge), inset 0 2px 0 rgba(255,255,255,0.6); }
+    .daily-btn { color: #7B3FD6; }
+    .round-icon {
+      border: 3px solid var(--wood-edge); color: var(--wood-edge);
+      background: linear-gradient(180deg, var(--wood-hi), var(--wood) 70%, #CF8A45);
+      box-shadow: 0 6px 0 var(--wood-edge), inset 0 3px 0 rgba(255,255,255,0.55);
+      outline: 2px dashed rgba(94,52,16,0.35); outline-offset: -8px;
+    }
+    .round-icon:active { box-shadow: 0 2px 0 var(--wood-edge); }
+
+    /* close: red sewing button */
+    .modal-close {
+      border: 3px solid #7A0E26; top: -18px; right: -16px;
+      background: radial-gradient(circle at 38% 32%, #FF9DAF, #FF4D6D 55%, #D3264A);
+      box-shadow: 0 4px 0 #7A0E26, 0 6px 10px rgba(0,0,0,0.25), inset 0 0 0 4px rgba(255,255,255,0.0);
+      outline: 2px dashed rgba(255,255,255,0.7); outline-offset: -8px; z-index: 3;
+    }
+
+    /* coins: navy felt pill with stitching + a "+" for free coins */
+    .coin-pill {
+      background: linear-gradient(180deg, #2C5598, #1B3B6F); border: 3px solid #10284F; padding-right: 8px;
+      box-shadow: 0 3px 0 #10284F, inset 0 2px 0 rgba(255,255,255,0.18);
+      outline: 1.5px dashed rgba(255,255,255,0.35); outline-offset: -6px;
+    }
+    .coin-pill .coinCount { padding-right: 4px; }
+    .coin-plus {
+      width: 24px; height: 24px; border-radius: 50%; border: 2px solid #0E5C3A; padding: 0; margin-left: 2px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; color: #FFFFFF;
+      background: linear-gradient(180deg, #6BF2B4, #1DC07B); box-shadow: 0 2px 0 #0E5C3A;
+    }
+    .coin-plus svg.ico { width: 16px; height: 16px; stroke-width: 3.4; }
+    .coin-plus:active { transform: scale(0.88); }
+    body.no-rewarded .coin-plus { display: none; }
+
+    /* game HUD level tag + progress thread */
+    .level-badge .lv {
+      border: 3px solid var(--wood-edge); color: var(--wood-edge);
+      background: var(--linen-weave), linear-gradient(180deg, var(--linen-hi), var(--linen));
+      box-shadow: 0 4px 0 var(--wood-edge); outline: 2px dashed var(--stitch); outline-offset: -7px;
+    }
+    .progress { height: 12px; background: #5E3410; border: 2px solid #3F2008; box-shadow: inset 0 2px 3px rgba(0,0,0,0.35); }
+    .progress i { background: repeating-linear-gradient(-55deg, rgba(255,255,255,0.28) 0 4px, transparent 4px 8px), linear-gradient(180deg, #8CF5C6, #1DC07B); }
+
+    /* booster tray: wooden shelf with a stitched felt inset */
+    .booster-tray {
+      border: 6px solid transparent; border-radius: 28px;
+      background: var(--linen-weave), linear-gradient(180deg, var(--linen-hi), var(--linen)) padding-box,
+                  linear-gradient(170deg, var(--wood-hi), var(--wood) 50%, var(--wood-lo)) border-box;
+      box-shadow: 0 0 0 3px var(--wood-edge), 0 7px 0 3px var(--wood-edge), 0 14px 26px rgba(20, 40, 80, 0.3);
+      outline: 2px dashed var(--stitch); outline-offset: -9px;
+    }
+    .b-label { color: #6E4520; }
+    .b-badge.ad { background: var(--ad); padding: 0 6px 0 4px; font-size: 11px; gap: 2px; }
+    .b-badge.ad svg.ico { width: 13px; height: 13px; stroke-width: 2.6; }
+
+    /* settings rows: sewn patches */
+    .setting-row { background: #FFFDF7; border: 2px dashed #E0BE8A; box-shadow: 0 3px 0 #E2C99C; color: #5E3410; }
+    .reward-line { background: linear-gradient(180deg, #FFF4D6, #FFDF94); border: 2px solid #D69A3C; box-shadow: 0 3px 0 #B9740C; }
+
+    /* map header: back button is a wooden block; the title is a fabric banner */
+    .mt-main {
+      color: #FFFFFF; background: linear-gradient(180deg, #6FB9FF, #2E8BFF); border: 3px solid #10408A; border-radius: 14px;
+      box-shadow: 0 4px 0 #10408A; text-shadow: 0 2px 0 rgba(10,50,120,0.45); outline: 2px dashed rgba(255,255,255,0.7); outline-offset: -7px;
+    }
+    .mt-stars { background: #1B3B6F; border: 2px solid #10284F; }
+
+    /* map: world header cards = fabric patches (world colour), stitched seam, linen icon tile, felt star pill */
+    .map-world {
+      border: 3px solid color-mix(in srgb, var(--wd) 65%, #000);
+      outline: 2px dashed rgba(255,255,255,0.7); outline-offset: -8px;
+      background: repeating-linear-gradient(90deg, rgba(255,255,255,0.07) 0 2px, transparent 2px 6px), linear-gradient(180deg, var(--wc), var(--wd));
+      box-shadow: 0 6px 0 color-mix(in srgb, var(--wd) 60%, #000), 0 12px 22px rgba(0,0,0,0.22), inset 0 3px 0 rgba(255,255,255,0.35);
+    }
+    .map-world .mw-icon {
+      background: var(--linen-weave), linear-gradient(180deg, var(--linen-hi), var(--linen));
+      border: 2px solid color-mix(in srgb, var(--wd) 65%, #000); box-shadow: 0 3px 0 color-mix(in srgb, var(--wd) 60%, #000);
+    }
+    .map-world .mw-name { text-shadow: 0 2px 0 color-mix(in srgb, var(--wd) 55%, #000); }
+    .map-world .mw-stars { background: #1B3B6F; border: 2px solid #10284F; box-shadow: inset 0 2px 0 rgba(255,255,255,0.15); }
+    .map-world.locked {
+      filter: none; --wc: #A3B0C4 !important; --wd: #6C7A92 !important;
+    }
+    .map-world.locked .mw-icon { filter: grayscale(0.2); }
+    .map-world.locked .mw-stars { background: #4E5B72; border-color: #39445A; color: #DDE5F0; }
+    .map-world.locked .mw-k, .map-world.locked .mw-name { color: #F4F7FB; }
+
+    /* level start banner: navy felt ribbon with a sewn seam; HARD tags are stitched patches */
+    .lb-strip {
+      padding: 10px 38px 12px; border-radius: 18px; border: 3px solid #10284F;
+      background: repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 6px), linear-gradient(180deg, #2E5BA2, #1B3B6F);
+      box-shadow: 0 6px 0 #10284F, 0 14px 26px rgba(10, 25, 60, 0.35), inset 0 3px 0 rgba(255,255,255,0.18);
+      outline: 2px dashed rgba(255,255,255,0.6); outline-offset: -8px;
+    }
+    .lb-tag { margin-top: -4px; border: 3px solid rgba(0,0,0,0.25); outline: 2px dashed rgba(255,255,255,0.7); outline-offset: -6px; position: relative; z-index: 1; }
+
+    /* hearts: HUD row next to the progress thread; lost ones go grey and crack */
+    .hud-sub { display: flex; align-items: center; gap: 6px; }
+    .hud-sub .progress { width: 96px; }
+    .hud-hearts { display: none; gap: 1px; }
+    .hud-hearts.on { display: flex; }
+    .hud-hearts svg { width: 19px; height: 19px; fill: #FF4D6D; stroke: #7A0E26; stroke-width: 2.2; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.2)); transition: transform 0.2s var(--spring); }
+    .hud-hearts svg.lost { fill: #9AA6B8; stroke: #5E6A7E; transform: scale(0.82); }
+    .hud-hearts svg.break { animation: heartBreak 0.6s ease-out; }
+    @keyframes heartBreak { 0% { transform: scale(1.5); fill: #FF4D6D; } 30% { transform: scale(1.5) rotate(-14deg); } 60% { transform: scale(0.9) rotate(10deg); } 100% { transform: scale(0.82); } }
+    .hud-hearts.last svg:not(.lost) { animation: heartBeat 0.9s ease-in-out infinite; }
+    @keyframes heartBeat { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.25); } 40% { transform: scale(1); } 60% { transform: scale(1.15); } }
+    .hearts-art { display: flex; justify-content: center; gap: 6px; margin: 4px 0 12px; }
+    .hearts-art svg { width: 52px; height: 52px; fill: #FF4D6D; stroke: #7A0E26; stroke-width: 1.8; filter: drop-shadow(0 4px 0 rgba(122,14,38,0.35)); animation: heartBeat 1.4s ease-in-out infinite; }
+    .hearts-art svg:nth-child(2) { width: 62px; height: 62px; animation-delay: -0.3s; }
+    .hearts-art svg:nth-child(3) { animation-delay: -0.6s; }
+    .modal-card p.hearts-tip { margin-top: -10px; font-size: 15px; }
+    .booster.pulse .b-ring { animation: boosterPulse 0.9s ease-in-out infinite; }
+
+    /* game HUD: level name, progress thread and hearts in ONE stitched linen card (was three loose rows) */
+    .level-badge {
+      gap: 4px; padding: 5px 12px 7px; border-radius: 16px; border: 3px solid var(--wood-edge);
+      background: var(--linen-weave), linear-gradient(180deg, var(--linen-hi), var(--linen));
+      box-shadow: 0 4px 0 var(--wood-edge), 0 8px 14px rgba(20, 40, 80, 0.2);
+      outline: 2px dashed var(--stitch); outline-offset: -7px;
+    }
+    .level-badge .lv { padding: 0 6px; border: none; background: none; box-shadow: none; outline: none; font-size: 18px; line-height: 1.05; }
+    .hud-sub { gap: 6px; }
+    .hud-sub .progress { width: 104px; height: 9px; border-width: 1.5px; }
+    .level-badge:has(.hud-hearts.on) .progress { width: 70px; }
+    .hud-hearts svg { width: 15px; height: 15px; stroke-width: 2.4; }
+
+    /* home: 3D spools, tagline on a stitched linen tag, Next Picture card in linen + wood */
+    .logo-spools { gap: 2px; margin-bottom: -2px; }
+    .logo-spools svg { width: 64px; height: 84px; filter: drop-shadow(0 8px 6px rgba(20, 40, 90, 0.3)); }
+    .logo-spools svg:nth-child(2) { width: 80px; height: 104px; }
+    .game-subtitle { margin: 10px 0 0; text-shadow: none; }
+    .game-subtitle span {
+      display: inline-block; padding: 6px 16px 7px; border-radius: 14px; font-size: 14px; font-weight: 700; color: #6E4520;
+      border: 2.5px solid var(--wood-edge); background: var(--linen-weave), linear-gradient(180deg, var(--linen-hi), var(--linen));
+      box-shadow: 0 3px 0 var(--wood-edge), 0 8px 14px rgba(20, 40, 80, 0.18); outline: 1.5px dashed var(--stitch); outline-offset: -6px;
+    }
+    .next-card {
+      border: 8px solid transparent; border-radius: 26px; padding: 10px 12px;
+      background: var(--linen-weave), linear-gradient(180deg, var(--linen-hi), var(--linen)) padding-box,
+                  linear-gradient(160deg, var(--wood-hi), var(--wood) 45%, var(--wood-lo)) border-box;
+      box-shadow: 0 0 0 3px var(--wood-edge), 0 7px 0 3px var(--wood-edge), 0 16px 28px rgba(20, 40, 80, 0.3);
+      outline: 2px dashed var(--stitch); outline-offset: -5px;
+    }
+    .next-pic { border: 3px solid var(--wood-edge); box-shadow: inset 0 2px 6px rgba(120, 70, 20, 0.25); background: #FFFBF2; }
+    .next-info .k { color: #B9740C; }
+    .next-info .v { color: #5E3410; }
+    .next-info .s { color: #8A6A48; }
+    .next-info .bar { background: #E8D6B4; border: 1.5px solid #C9A877; }
+    .next-info .bar i { background: repeating-linear-gradient(-55deg, rgba(255,255,255,0.3) 0 4px, transparent 4px 8px), linear-gradient(180deg, #FFD166, #FF9F1C); }
+
+    /* ---------- rewarded-ad buttons ---------- */
+    .btn-ad {
+      position: relative; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+      padding: 13px 18px 15px; border: 3px solid rgba(0,0,0,0.18); border-radius: 22px; font-family: inherit;
+      background: var(--ad); color: #FFFFFF; font-size: 21px; font-weight: 700; letter-spacing: 0.5px; text-shadow: 0 2px 0 rgba(50,10,110,0.5);
+      box-shadow: 0 6px 0 var(--ad-edge), 0 12px 22px rgba(90, 43, 176, 0.35), inset 0 3px 0 rgba(255,255,255,0.4);
+      outline: 2px dashed rgba(255,255,255,0.6); outline-offset: -7px; margin-bottom: 12px; transition: transform 0.12s var(--spring);
+    }
+    .btn-ad:active { transform: translateY(4px) scale(0.98); box-shadow: 0 2px 0 var(--ad-edge); }
+    .btn-ad:disabled { filter: grayscale(0.85); opacity: 0.6; }
+    .btn-ad .ad-ico { width: 26px; height: 26px; stroke-width: 2.4; flex: none; padding: 3px; border-radius: 8px; background: rgba(255,255,255,0.22); }
+    .btn-ad img { width: 26px; height: 26px; }
+    .btn-ad .cost { display: inline-flex; align-items: center; gap: 3px; padding: 2px 10px 2px 4px; border-radius: 999px; background: rgba(0,0,0,0.22); font-size: 18px; }
+    .btn-ad.pulse { animation: playPulse 1.2s ease-in-out infinite; }
+    body.no-rewarded .btn-ad, body.no-rewarded .mult-panel, body.no-rewarded .home-offers { display: none !important; }
+    .ad-left { margin: -4px 0 12px; font-size: 13px; font-weight: 600; color: #9A7A58; min-height: 16px; }
+    .link-btn { border: none; background: none; font-family: inherit; font-size: 15px; font-weight: 600; color: #9A7A58; text-decoration: underline; cursor: pointer; padding: 6px 12px; }
+
+    /* fail: free pin first, coins second (the countdown sits on the first button) */
+    .continue-btns { display: flex; flex-direction: column; gap: 0; }
+    .continue-btns .btn-ad { margin-bottom: 12px; }
+    .continue-wrap .btn-continue-ad { padding-left: 64px; }
+    .continue-wrap .countdown { top: 29px; }
+    .continue-wrap .btn-continue { padding-left: 64px; }
+    .continue-btns .btn-continue-ad:not([style*="none"]) + .btn-continue { padding-left: 20px; font-size: 19px; }
+
+    /* win: lucky multiplier */
+    .mult-panel { display: none; margin: -6px 0 14px; }
+    .mult-panel.show { display: block; animation: popIn 0.45s var(--spring); }
+    .mult-bar { position: relative; display: flex; height: 34px; margin: 0 4px 12px; border-radius: 12px; overflow: visible; border: 3px solid var(--wood-edge); background: var(--wood-edge); }
+    .mult-bar span { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; color: #FFFFFF; text-shadow: 0 1px 0 rgba(0,0,0,0.35); transition: transform 0.12s; }
+    .mult-bar span:nth-child(1), .mult-bar span:nth-child(5) { background: #4FB3FF; }
+    .mult-bar span:nth-child(2), .mult-bar span:nth-child(4) { background: #2ED8A3; }
+    .mult-bar span.hi { background: linear-gradient(180deg, #FFE27A, #F5A623); color: #7A3C00; text-shadow: none; }
+    .mult-bar span:first-child { border-radius: 9px 0 0 9px; } .mult-bar span:nth-child(5) { border-radius: 0 9px 9px 0; }
+    .mult-bar span.on { transform: scale(1.12); z-index: 1; box-shadow: 0 0 0 2px #FFFFFF; border-radius: 8px; }
+    .mult-needle { position: absolute; top: -10px; bottom: -10px; width: 8px; margin-left: -4px; border-radius: 4px; background: #FFFFFF; border: 2px solid var(--wood-edge); z-index: 2; box-shadow: 0 2px 4px rgba(0,0,0,0.35); }
+    .mult-needle::before { content: ''; position: absolute; left: 50%; top: -9px; margin-left: -8px; border: 8px solid transparent; border-top-color: #FF4D6D; }
+    .mult-done { display: none; font-size: 26px; font-weight: 700; color: #B9740C; text-shadow: 0 2px 0 #FFE7A8; }
+    .mult-panel.claimed .mult-bar, .mult-panel.claimed .btn-ad { display: none; }
+    .mult-panel.claimed .mult-done { display: block; animation: popIn 0.45s var(--spring); }
+    #winMult .btn-ad { margin-bottom: 0; }
+
+    /* home: offer buttons on the left (lucky spin, video chest) */
+    #screenHome > .home-offers, .home-offers { position: absolute; left: 14px; top: 92px; display: flex; flex-direction: column; gap: 12px; z-index: 4; zoom: var(--ui, 1); }
+    .offer-btn {
+      position: relative; width: 64px; height: 70px; border: 3px solid var(--wood-edge); border-radius: 18px; padding: 4px 0 0; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: inherit;
+      background: var(--linen-weave), linear-gradient(180deg, var(--linen-hi), var(--linen));
+      box-shadow: 0 4px 0 var(--wood-edge), 0 8px 14px rgba(20, 40, 80, 0.25); outline: 2px dashed var(--stitch); outline-offset: -7px;
+    }
+    .offer-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wood-edge); }
+    .ob-art { width: 40px; height: 40px; display: block; }
+    .ob-art svg { width: 100%; height: 100%; }
+    .offer-btn.spin .ob-art svg { animation: spin 7s linear infinite; }
+    .ob-label { font-size: 12px; font-weight: 700; color: #5E3410; letter-spacing: 0.5px; }
+    .offer-btn .dot { position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: #FF4D6D; border: 2px solid #FFFFFF; display: none; }
+    .offer-btn.ready .dot { display: block; animation: playPulse 1.2s ease-in-out infinite; }
+    .offer-btn.chest.ready .ob-art { animation: wiggle 0.6s ease-in-out infinite; }
+
+    /* free coins + video chest */
+    .coin-stack { display: flex; justify-content: center; margin: 2px 0 8px; }
+    .coin-stack img { width: 56px; height: 56px; margin: 0 -10px; filter: drop-shadow(0 4px 2px rgba(0,0,0,0.25)); animation: bob 2s ease-in-out infinite; }
+    .coin-stack img:nth-child(2) { width: 68px; height: 68px; animation-delay: -0.6s; z-index: 1; }
+    .coin-stack img:nth-child(3) { animation-delay: -1.2s; }
+    .chest-box { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 18px; background: #FFFDF7; border: 2px dashed #E0BE8A; box-shadow: 0 3px 0 #E2C99C; text-align: left; }
+    .chest-art { width: 56px; height: 50px; flex: none; }
+    .chest-art svg { width: 100%; height: 100%; }
+    .chest-art.ready { animation: wiggle 0.6s ease-in-out infinite; }
+    .chest-art.opening { animation: popIn 0.6s var(--spring); }
+    .chest-info { flex: 1; min-width: 0; }
+    .chest-info .k { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: #B9740C; }
+    .chest-info .v { font-size: 13px; font-weight: 600; color: #5E3410; margin: 1px 0 5px; }
+    .chest-info .bar { height: 10px; border-radius: 6px; background: #E8D6B4; overflow: hidden; box-shadow: inset 0 2px 3px rgba(0,0,0,0.12); }
+    .chest-info .bar i { display: block; height: 100%; width: 0%; border-radius: 6px; background: var(--ad); transition: width 0.5s var(--spring); }
+
+    /* lucky spin wheel */
+    .wheel-wrap { position: relative; width: 260px; height: 260px; margin: 6px auto 18px; }
+    .wheel { position: absolute; inset: 0; border-radius: 50%; border: 8px solid var(--wood); box-shadow: 0 0 0 3px var(--wood-edge), 0 6px 0 3px var(--wood-edge), inset 0 0 0 3px rgba(255,255,255,0.5); will-change: transform; }
+    .wheel-label { position: absolute; left: 50%; top: 0; width: 0; height: 50%; transform-origin: 50% 100%; }
+    .wheel-label span { position: absolute; left: -26px; top: 12px; width: 52px; display: flex; flex-direction: column; align-items: center; gap: 0; color: #FFFFFF; font-weight: 700; font-size: 15px; text-shadow: 0 2px 0 rgba(0,0,0,0.3); }
+    .wheel-label img { width: 26px; height: 26px; }
+    .wheel-label svg.ico { width: 26px; height: 26px; stroke-width: 2.8; }
+    .wheel-label.jackpot span { color: #7A3C00; text-shadow: 0 1px 0 #FFF2B8; font-size: 17px; }
+    .wheel-line { position: absolute; left: 50%; top: 0; width: 2px; margin-left: -1px; height: 50%; transform-origin: 50% 100%; background: rgba(255,255,255,0.55); }
+    .wheel-hub { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #FFF2B8, #FFC531 60%, #D98A0A); border: 4px solid var(--wood-edge); z-index: 2; }
+    .wheel-pointer { position: absolute; left: 50%; top: -16px; margin-left: -17px; width: 34px; height: 42px; z-index: 3; background: #FF4D6D; clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 3px 0 #7A0E26); }
+    #btnSpinFree { margin-bottom: 10px; }
+
+    /* video offer popup */
+    .offer-icon { position: relative; }
+    .offer-ring { width: 96px !important; height: 96px !important; --bg: var(--ad); --edge: var(--ad-edge); }
+    .offer-card .btn-ad { margin-bottom: 4px; }
+
+    .mini-toast { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); z-index: 200; padding: 10px 18px; border-radius: 16px; background: #1B3B6F; color: #FFFFFF; font-weight: 700; font-size: 16px; border: 3px solid #10284F; box-shadow: 0 4px 0 #10284F; white-space: nowrap; animation: popIn 0.35s var(--spring); pointer-events: none; }
+
+    /* Android banner (assets/js/adBanner.js): home + map lift their bottom edge above it */
+    #screenHome, #screenMap { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ad-banner-h, 0px)); }
   </style>
 </head>
 <body>
@@ -652,6 +982,9 @@
     <defs>
       <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></symbol>
       <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 2.8 4.5 6.6 4.1c2.1-.2 3.9.9 5.4 2.9 1.5-2 3.3-3.1 5.4-2.9 3.8.4 5.7 4.2 4.2 7.6C19.5 16.4 12 21 12 21z"/></symbol>
+      <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="14" height="13" rx="3"/><path d="M16.5 10.5l5-3v9l-5-3z"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></symbol>
       <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></symbol>
@@ -680,6 +1013,24 @@
       <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></symbol>
       <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
       <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" d="M12 1.8l3.1 6.4 7 .9-5.1 4.9 1.3 6.9L12 17.6l-6.3 3.3 1.3-6.9L1.9 9.1l7-.9z"/></symbol>
+      <!-- home logo spools: 3/4 view, wound thread in currentColor, same look as the app icon -->
+      <linearGradient id="sp3Band" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6E3C14"/><stop offset="0.22" stop-color="#B9773A"/><stop offset="0.46" stop-color="#F6CC8E"/><stop offset="0.72" stop-color="#D08D47"/><stop offset="1" stop-color="#5E3210"/></linearGradient>
+      <radialGradient id="sp3Top" cx="42%" cy="38%" r="70%"><stop offset="0" stop-color="#FFE6B8"/><stop offset="0.6" stop-color="#E8AC66"/><stop offset="1" stop-color="#B27036"/></radialGradient>
+      <linearGradient id="sp3Shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.45"/><stop offset="0.18" stop-color="#000" stop-opacity="0.12"/><stop offset="0.36" stop-color="#FFF" stop-opacity="0.35"/><stop offset="0.5" stop-color="#FFF" stop-opacity="0.08"/><stop offset="0.82" stop-color="#000" stop-opacity="0.14"/><stop offset="1" stop-color="#000" stop-opacity="0.5"/></linearGradient>
+      <symbol id="i-spool3d" viewBox="0 0 80 104">
+        <path d="M6 84v7a34 9 0 0 0 68 0v-7z" fill="url(#sp3Band)" stroke="#4E2A0C" stroke-width="2.5"/>
+        <ellipse cx="40" cy="84" rx="34" ry="9" fill="url(#sp3Top)" stroke="#4E2A0C" stroke-width="2.5"/>
+        <path d="M15 20v63a25 7 0 0 0 50 0V20z" fill="currentColor"/>
+        <path d="M15 20v63a25 7 0 0 0 50 0V20z" fill="url(#sp3Shade)"/>
+        <path d="M15 30a25 7 0 0 0 50 0M15 38a25 7 0 0 0 50 0M15 46a25 7 0 0 0 50 0M15 54a25 7 0 0 0 50 0M15 62a25 7 0 0 0 50 0M15 70a25 7 0 0 0 50 0M15 78a25 7 0 0 0 50 0" fill="none" stroke="#000" stroke-opacity="0.2" stroke-width="1.6"/>
+        <path d="M24 33a25 7 0 0 0 8 3.6M24 49a25 7 0 0 0 8 3.6M24 65a25 7 0 0 0 8 3.6" fill="none" stroke="#FFF" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round"/>
+        <path d="M15 20v63M65 20v63" stroke="#3A1A08" stroke-opacity="0.55" stroke-width="2.5"/>
+        <path d="M6 13v7a34 9 0 0 0 68 0v-7z" fill="url(#sp3Band)" stroke="#4E2A0C" stroke-width="2.5"/>
+        <ellipse cx="40" cy="13" rx="34" ry="9" fill="url(#sp3Top)" stroke="#4E2A0C" stroke-width="2.5"/>
+        <ellipse cx="40" cy="13" rx="24" ry="6" fill="none" stroke="#9A5E28" stroke-opacity="0.35" stroke-width="1.5"/>
+        <ellipse cx="40" cy="13" rx="7" ry="2.4" fill="#3A1D08"/>
+        <path d="M14 10.5a30 8 0 0 1 16 -5" fill="none" stroke="#FFF" stroke-opacity="0.6" stroke-width="2.2" stroke-linecap="round"/>
+      </symbol>
       <symbol id="i-spoolart" viewBox="0 0 60 80"><rect x="6" y="64" width="48" height="12" rx="6" fill="#B8763A"/><rect x="6" y="60" width="48" height="10" rx="5" fill="#F6C987"/><rect x="14" y="14" width="32" height="48" fill="#E7A85E"/><rect x="10" y="17" width="40" height="42" rx="9" fill="currentColor"/><path d="M12 25h36M12 33h36M12 41h36M12 49h36" stroke="rgba(0,0,0,0.18)" stroke-width="3"/><path d="M16 21l6 36M28 21l6 36M40 21l6 36" stroke="rgba(255,255,255,0.28)" stroke-width="3"/><rect x="8" y="6" width="44" height="11" rx="5.5" fill="#B8763A"/><rect x="8" y="3" width="44" height="10" rx="5" fill="#F6C987"/><ellipse cx="30" cy="8" rx="6" ry="2.6" fill="#5E3517"/></symbol>
     </defs>
   </svg>
@@ -702,12 +1053,78 @@
 
       <div class="logo-wrap">
         <div class="logo-spools">
-          <svg style="color:#FF4D6D"><use href="#i-spoolart"/></svg>
-          <svg style="color:#2ED8A3"><use href="#i-spoolart"/></svg>
-          <svg style="color:#FFC531"><use href="#i-spoolart"/></svg>
+          <svg viewBox="0 0 80 104" style="color:#FF4D6D"><use href="#i-spool3d"/></svg>
+          <svg viewBox="0 0 80 104" style="color:#2ED8A3"><use href="#i-spool3d"/></svg>
+          <svg viewBox="0 0 80 104" style="color:#FFC531"><use href="#i-spool3d"/></svg>
         </div>
-        <h1 class="game-title">ARROW BOX<span class="sub">Rope Puzzle</span></h1>
-        <p class="game-subtitle">Pull the ropes free and wind them onto their spools!</p>
+        <h1 class="game-title" aria-label="Tug &amp; Spool: Rope Arrow Puzzle"><svg class="logo-svg" viewBox="0 0 340 114" aria-hidden="true">
+          <defs>
+            <linearGradient id="lgRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8FA6"/><stop offset="0.45" stop-color="#FF4D6D"/><stop offset="1" stop-color="#C41E45"/></linearGradient>
+            <linearGradient id="lgTeal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8CF2D0"/><stop offset="0.45" stop-color="#2ED8A3"/><stop offset="1" stop-color="#139A70"/></linearGradient>
+            <linearGradient id="lgGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE58A"/><stop offset="0.5" stop-color="#FFC531"/><stop offset="1" stop-color="#E8941A"/></linearGradient>
+            <linearGradient id="lgGloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/><stop offset="0.42" stop-color="#FFFFFF" stop-opacity="0.12"/><stop offset="0.43" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+            <linearGradient id="lgRibbon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A6FC4"/><stop offset="1" stop-color="#1F4787"/></linearGradient>
+            <!-- twisted-thread texture: diagonal strands -->
+            <pattern id="lgTwist" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="3.2" height="8" fill="#000" fill-opacity="0.14"/><rect x="3.2" width="1" height="8" fill="#FFF" fill-opacity="0.18"/></pattern>
+            <text id="lgTug" x="8" y="62" textLength="92" lengthAdjust="spacingAndGlyphs" font-size="48" font-weight="700">TUG</text>
+            <text id="lgSpool" x="150" y="62" textLength="152" lengthAdjust="spacingAndGlyphs" font-size="48" font-weight="700">SPOOL</text>
+            <path id="lgRopePath" d="M10 47 C 60 30, 112 60, 168 45 S 278 34, 312 44"/>
+            <mask id="lgRopeMask" maskUnits="userSpaceOnUse" x="0" y="0" width="340" height="114"><use href="#lgRopePath" class="logo-rope-draw" fill="none" stroke="#FFF" stroke-width="26" stroke-linecap="round" pathLength="100"/></mask>
+          </defs>
+
+          <!-- rope arrow threaded behind the name -->
+          <g class="logo-rope">
+            <g mask="url(#lgRopeMask)" fill="none" stroke-linecap="round">
+              <use href="#lgRopePath" stroke="#1B3B6F" stroke-width="14"/>
+              <use href="#lgRopePath" stroke="url(#lgGold)" stroke-width="8.5"/>
+              <use href="#lgRopePath" stroke="#C97A0E" stroke-opacity="0.55" stroke-width="8.5" stroke-dasharray="2.6 4.4"/>
+              <use href="#lgRopePath" stroke="#FFF" stroke-opacity="0.5" stroke-width="1.6" transform="translate(0 -2)"/>
+              <path d="M8 47 l-6 -5 M8 47 l-7 1 M8 47 l-5 6" stroke="#1B3B6F" stroke-width="3"/>
+            </g>
+            <g class="logo-head">
+              <path d="M309 30 L335 45 L309 60 Q314 45 309 30 Z" fill="url(#lgGold)" stroke="#1B3B6F" stroke-width="4" stroke-linejoin="round"/>
+              <path d="M313 37 L326 45" stroke="#FFF" stroke-opacity="0.6" stroke-width="2.4" stroke-linecap="round"/>
+            </g>
+          </g>
+
+          <!-- TUG -->
+          <g class="logo-word lw-1">
+            <use href="#lgTug" fill="#1B3B6F" stroke="#1B3B6F" stroke-width="11" stroke-linejoin="round" transform="translate(0 6)"/>
+            <use href="#lgTug" fill="#1B3B6F" stroke="#1B3B6F" stroke-width="10" stroke-linejoin="round"/>
+            <use href="#lgTug" fill="url(#lgRed)"/>
+            <use href="#lgTug" fill="url(#lgTwist)"/>
+            <use href="#lgTug" fill="url(#lgGloss)"/>
+          </g>
+
+          <!-- & as a sewing button -->
+          <g class="logo-word lw-2">
+            <g transform="rotate(-10 125 44)">
+              <circle cx="125" cy="48" r="18" fill="#1B3B6F"/>
+              <circle cx="125" cy="44" r="18" fill="url(#lgGold)" stroke="#1B3B6F" stroke-width="4"/>
+              <circle cx="125" cy="44" r="12.5" fill="none" stroke="#B86A0C" stroke-opacity="0.45" stroke-width="1.6" stroke-dasharray="2.4 2.6"/>
+              <text x="125" y="53" text-anchor="middle" font-size="25" font-weight="700" fill="#FFFFFF" stroke="#1B3B6F" stroke-width="4.5" stroke-linejoin="round" paint-order="stroke">&amp;</text>
+            </g>
+          </g>
+
+          <!-- SPOOL -->
+          <g class="logo-word lw-3">
+            <use href="#lgSpool" fill="#1B3B6F" stroke="#1B3B6F" stroke-width="11" stroke-linejoin="round" transform="translate(0 6)"/>
+            <use href="#lgSpool" fill="#1B3B6F" stroke="#1B3B6F" stroke-width="10" stroke-linejoin="round"/>
+            <use href="#lgSpool" fill="url(#lgTeal)"/>
+            <use href="#lgSpool" fill="url(#lgTwist)"/>
+            <use href="#lgSpool" fill="url(#lgGloss)"/>
+          </g>
+
+          <!-- stitched ribbon -->
+          <g class="logo-ribbon">
+            <path d="M44 84 L20 84 L30 96 L20 108 L58 108 Z" fill="#163A70" stroke="#10284F" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M296 84 L320 84 L310 96 L320 108 L282 108 Z" fill="#163A70" stroke="#10284F" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M44 76 Q170 70 296 76 L296 102 Q170 96 44 102 Z" fill="url(#lgRibbon)" stroke="#10284F" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M50 80.5 Q170 74.5 290 80.5 M50 97.5 Q170 91.5 290 97.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="1.4" stroke-dasharray="4 3" stroke-linecap="round"/>
+            <text x="170" y="93.5" text-anchor="middle" textLength="214" lengthAdjust="spacingAndGlyphs" font-size="16.5" font-weight="700" letter-spacing="1.5" fill="#FFD23F">ROPE ARROW PUZZLE</text>
+          </g>
+        </svg></h1>
+        <p class="game-subtitle"><span>Pull the ropes free · wind them onto spools!</span></p>
       </div>
 
       <button id="nextCard" class="next-card">
@@ -730,7 +1147,7 @@
     <section id="screenMap" class="screen">
       <header class="map-top">
         <button id="btnMapBack" class="icon-btn press" aria-label="Back"><svg class="ico"><use href="#i-back"/></svg></button>
-        <div class="map-title"><div class="mt-main">WORLD MAP</div><div class="mt-stars">★ <span id="mapStars">0 / 90</span></div></div>
+        <div class="map-title"><div class="mt-main">WORLD MAP</div><div class="mt-stars">★ <span id="mapStars">0 / 300</span></div></div>
         <div class="coin-pill"><img src="assets/UI/Icon-Coin-Button.svg" alt="" /><span class="coinCount">0</span></div>
       </header>
       <div id="mapView" class="map-view"><div id="mapContent" class="map-content"></div></div>
@@ -743,7 +1160,7 @@
         <button id="btnSettings" class="icon-btn press" aria-label="Pause"><svg class="ico"><use href="#i-pause"/></svg></button>
         <div class="level-badge">
           <div id="hudLevel" class="lv">Level 1</div>
-          <div class="progress"><i id="hudProgress"></i></div>
+          <div class="hud-sub"><div class="progress"><i id="hudProgress"></i></div><div id="hudHearts" class="hud-hearts"><svg><use href="#i-heart"/></svg><svg><use href="#i-heart"/></svg><svg><use href="#i-heart"/></svg></div></div>
         </div>
         <div id="hudCoinPill" class="coin-pill"><img src="assets/UI/Icon-Coin-Button.svg" alt="" /><span class="coinCount">0</span></div>
       </header>
@@ -783,6 +1200,11 @@
           <div id="winReward" class="reward-line"><img src="assets/UI/Icon-Coin-Button.svg" alt="" />+<span id="winCoins">0</span></div>
           <div id="winBonus" class="reward-line bonus">PERFECT +<span id="winBonusVal">5</span></div>
         </div>
+        <div id="winMult" class="mult-panel hs-btn-ad">
+          <div class="mult-bar"><span>×2</span><span>×3</span><span class="hi">×5</span><span>×3</span><span>×2</span><i id="multNeedle" class="mult-needle"></i></div>
+          <button id="btnWinMult" class="btn-ad"><svg class="ico ad-ico"><use href="#i-video"/></svg><span>CLAIM ×<b id="multVal">3</b></span><span class="cost"><img src="assets/UI/Icon-Coin-Button.svg" alt="" /><b id="multCoins">60</b></span></button>
+          <div id="multDone" class="mult-done">×3!</div>
+        </div>
         <div id="winButtons" class="btn-row">
           <button id="btnWinHome" class="round-icon" aria-label="World map"><svg class="ico"><use href="#i-map"/></svg></button>
           <button id="btnNextLevel" class="btn-primary shine">NEXT LEVEL</button>
@@ -793,7 +1215,7 @@
     <!-- Fail Overlay -->
     <div id="overlayFail" class="overlay">
       <div class="modal-card fail-card">
-        <div class="ribbon">OUT OF PINS!</div>
+        <div id="failRibbon" class="ribbon">OUT OF PINS!</div>
         <svg class="sad-spool" viewBox="0 0 120 110">
           <ellipse cx="60" cy="102" rx="40" ry="6" fill="rgba(0,0,0,0.15)"/>
           <rect x="30" y="86" width="60" height="12" rx="6" fill="#B8763A"/><rect x="30" y="82" width="60" height="10" rx="5" fill="#F6C987"/>
@@ -812,7 +1234,10 @@
         </div>
         <div id="continueWrap" class="continue-wrap">
           <div id="countdown" class="countdown"><svg viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="20"/><circle class="fg" cx="23" cy="23" r="20"/></svg><span id="countdownNum">10</span></div>
-          <button id="btnContinue" class="btn-primary btn-blue btn-continue">+1 PIN <span class="cost"><img src="assets/UI/Icon-Coin-Button.svg" alt="" /><span id="continuePrice">60</span></span></button>
+          <div class="continue-btns">
+            <button id="btnContinueAd" class="btn-ad btn-continue-ad hs-btn-ad"><svg class="ico ad-ico"><use href="#i-video"/></svg><span id="continueAdText">+1 PIN FREE</span></button>
+            <button id="btnContinue" class="btn-primary btn-blue btn-continue"><span id="continueText">+1 PIN</span> <span class="cost"><img src="assets/UI/Icon-Coin-Button.svg" alt="" /><span id="continuePrice">60</span></span></button>
+          </div>
         </div>
         <button id="btnRetry" class="btn-primary btn-retry">TRY AGAIN</button>
       </div>
@@ -825,6 +1250,17 @@
         <div class="modal-art"><div class="sunburst small cool"></div><div id="boosterIcon" style="position:relative"></div></div>
         <p id="boosterText">Cut any rope free, even if it is blocked.</p>
         <button id="btnBoosterOk" class="btn-primary">GOT IT · +2 FREE</button>
+      </div>
+    </div>
+
+    <!-- Hearts intro (first level with hearts) -->
+    <div id="modalHearts" class="overlay">
+      <div class="modal-card">
+        <div class="ribbon red shine">HEARTS!<i class="ribbon-sheen"></i></div>
+        <div class="hearts-art"><svg><use href="#i-heart"/></svg><svg><use href="#i-heart"/></svg><svg><use href="#i-heart"/></svg></div>
+        <p>If you tap a <b>blocked rope</b>, you lose a heart. Lose all <b>3 hearts</b> and the level ends.</p>
+        <p class="hearts-tip">Not sure which rope is free? Use a <b>💡 Hint</b>.</p>
+        <button id="btnHeartsOk" class="btn-primary">GOT IT</button>
       </div>
     </div>
 
@@ -849,7 +1285,7 @@
       <div class="modal-card skins-card">
         <div class="ribbon blue shine">SKIN SHOP<i class="ribbon-sheen"></i></div>
         <button id="btnSkinsClose" class="modal-close press" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>
-        <p class="daily-sub">New looks for ropes and holders — colors stay the same.</p>
+        <p class="daily-sub">New looks for ropes and holders. The colors stay the same.</p>
         <div id="skinsGrid" class="skins-grid"></div>
       </div>
     </div>
@@ -861,6 +1297,7 @@
         <button id="btnDailyClose" class="modal-close press" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>
         <p class="daily-sub">Come back every day for a new gift!</p>
         <div id="dailyGrid" class="daily-grid"></div>
+        <button id="btnDailyDouble" class="btn-ad hs-btn-ad" style="display:none"><svg class="ico ad-ico"><use href="#i-video"/></svg><span>CLAIM ×2</span></button>
         <button id="btnDailyClaim" class="btn-primary">CLAIM</button>
       </div>
     </div>
@@ -898,18 +1335,25 @@
     </div>
     <canvas id="fxTop" class="fx-layer"></canvas>
     <div id="sceneWipe">
-      <div class="wipe-emblem">
-        <svg style="color:#FF5FA2"><use href="#i-spoolart"/></svg>
-        <div class="wipe-dots"><i></i><i></i><i></i></div>
-        <div id="wipeLabel" class="wipe-label"></div>
-        <div id="wipeSub" class="wipe-sub"></div>
-      </div>
+      <div class="wipe-clip"><div class="wipe-fill">
+        <div class="wipe-emblem">
+          <svg style="color:#FF5FA2"><use href="#i-spoolart"/></svg>
+          <div class="wipe-dots"><i></i><i></i><i></i></div>
+          <div id="wipeLabel" class="wipe-label"></div>
+          <div id="wipeSub" class="wipe-sub"></div>
+        </div>
+      </div></div>
     </div>
   </div>
 
   <script src="assets/js/audioEngine.js"></script>
   <script src="assets/js/viewport.js"></script>
+  <script src="hscore.config.js"></script>
+  <script src="HSCore/js/hscore.js"></script>
+  <script src="HSCore/js/platform.js"></script>
+  <script src="HSCore/js/ads.js"></script>
   <script src="assets/js/platform.js"></script>
+  <script src="assets/js/adBanner.js"></script>
   <script src="assets/js/homeScene.js"></script>
   <script src="assets/js/uiFx.js"></script>
   <script src="assets/js/fxParticles.js"></script>
@@ -922,6 +1366,7 @@
   <script src="assets/js/dailyReward.js"></script>
   <script src="assets/js/threadSkins.js"></script>
   <script src="assets/js/albumBook.js"></script>
+  <script src="assets/js/adRewards.js"></script>
   <script src="assets/js/arrowGame.js"></script>
   <!-- DEBUG MENU: remove this line for release builds -->
   <script src="assets/js/debugMenu.js"></script>

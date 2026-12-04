@@ -8,13 +8,16 @@
   // Boosters unlock as the player progresses; each unlock comes with free charges.
   // With no charges left a booster can be bought with coins.
   const BOOSTERS = {
-    hint: { unlock: 1, price: 25, free: 3, icon: '💡', name: 'Hint', text: 'Shows a rope that is safe to pull right now.' },
-    cut: { unlock: 4, price: 50, free: 2, icon: '✂️', name: 'Scissors', text: 'Cut any rope free, even when another rope blocks it.' },
-    spool: { unlock: 7, price: 70, free: 2, icon: '🧵', name: '+1 Pin', text: 'Adds an extra pin to the dock so one more rope can wait.' },
-    reveal: { unlock: 12, price: 35, free: 2, icon: '👁️', name: 'Reveal', text: 'Shows the color of every mystery "?" rope.' },
-    magnet: { unlock: 41, price: 90, free: 2, icon: '🧲', name: 'Magnet', text: 'Pulls the ropes the first open holder still needs — from anywhere on the board, even blocked ones.' },
-    shuffle: { unlock: 71, price: 80, free: 2, icon: '🔀', name: 'Shuffle', text: 'Re-deals the colors of the ropes left on the board — always into a layout you can still win.' }
+    hint: { unlock: 1, price: 25, free: 3, icon: '💡', name: 'Hint', text: 'Shows a rope you can pull now.' },
+    cut: { unlock: 4, price: 50, free: 2, icon: '✂️', name: 'Scissors', text: 'Cuts any rope free, even a blocked one.' },
+    spool: { unlock: 7, price: 70, free: 2, icon: '🧵', name: '+1 Pin', text: 'Adds one more pin to the dock, so one more rope can wait there.' },
+    reveal: { unlock: 12, price: 35, free: 2, icon: '👁️', name: 'Reveal', text: 'Shows the color of every "?" rope.' },
+    magnet: { unlock: 41, price: 90, free: 2, icon: '🧲', name: 'Magnet', text: 'Fills the first holder with ropes of its color. It can take blocked ropes too.' },
+    shuffle: { unlock: 71, price: 80, free: 2, icon: '🔀', name: 'Shuffle', text: 'Mixes up the colors of the ropes on the board. You can always still win after it.' }
   };
+  // Hearts: from HEART_LEVEL on, tapping a blocked rope costs a heart; out of hearts = level failed.
+  const MAX_HEARTS = 3;
+  const HEART_LEVEL = 3;
   const START_COINS = 100;
   const CONTINUE_PRICE = 60;
   const MAX_EXTRA_SPOOLS = 3;
@@ -46,14 +49,21 @@
       this.homeProps = global.HomeProps ? global.HomeProps.create(document.getElementById('homeProps')) : null;
       this.levelMap = global.LevelMap ? new global.LevelMap(this) : null;
       this.splitTitle();
+      this.boosterInfo = BOOSTERS;
+      this.platform = global.Platform || null;
+      this.adRewards = global.AdRewards ? new global.AdRewards(this) : null;
       this.bindUI();
       this.bindInput();
       this.bindButtonFx();
       this.updateSettingsUI();
       this.showScreen('home');
 
-      // Preload levels.json & levelOrder.json
+      // Preload levels.json & levelOrder.json; the home card's mystery picture needs them, and the
+      // first refreshHomeCard() above ran before this promise existed (blank picture on launch)
       this.levelsReady = global.ArrowLevels.load();
+      this.levelsReady.then(() => {
+        if (document.getElementById('screenHome').classList.contains('active')) this.refreshHomeCard();
+      });
 
       // Re-layout on any size / orientation change (window resize, rotation, portal iframe resize)
       const relayout = () => {
@@ -70,14 +80,20 @@
         if (!this.hidden) this.lastTime = performance.now();
       });
 
-      // Portal SDK (no-op on plain web)
-      this.platform = global.Platform || null;
+      // Portal / store SDKs and ads (HSCore via assets/js/platform.js)
       if (this.platform) {
         this.platform.onMute((m) => {
           this.adMuted = m;
           this.sound.setMuted(m || this.hidden);
         });
-        this.platform.init().then(() => this.levelsReady).then(() => this.platform.loadingFinished());
+        this.platform.init()
+          .then(() => {
+            if (this.adRewards) this.adRewards.refresh();
+            this.updateBoosterUI();
+            this.syncBanner();
+          })
+          .then(() => this.levelsReady)
+          .then(() => this.platform.loadingFinished());
       }
 
       window.addEventListener('keydown', (e) => {
@@ -88,6 +104,7 @@
         }
       });
 
+      this.fpsCap = !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
       this.loop = this.loop.bind(this);
       requestAnimationFrame(this.loop);
     }
@@ -177,6 +194,14 @@
         else this.showLevelBanner();
       });
 
+      $('btnHeartsOk').addEventListener('click', () => {
+        this.sound.play('button');
+        $('modalHearts').classList.remove('open');
+        this.pulseBooster('hint', 3500);
+        if (this.unlockQueue && this.unlockQueue.length) this.showNextUnlock();
+        else this.showLevelBanner();
+      });
+
       $('btnMechanicOk').addEventListener('click', () => {
         this.sound.play('button');
         this.closeMechanicIntro();
@@ -184,7 +209,18 @@
         else this.showLevelBanner();
       });
 
-      $('btnContinue').addEventListener('click', () => this.continueAfterFail());
+      $('btnContinue').addEventListener('click', () => this.continueAfterFail(false));
+      $('btnContinueAd').addEventListener('click', () => {
+        const s = this.state;
+        if (!s || s.status !== 'lost' || !this.adRewards) return;
+        this.sound.play('button');
+        this.stopCountdown();
+        this.adRewards.watch('continue').then((ok) => {
+          if (ok) this.continueAfterFail(true);
+          else if (s.status === 'lost') document.getElementById('continueWrap').classList.add('expired');
+        });
+      });
+      $('btnWinMult').addEventListener('click', () => this.claimMultiplier());
 
       $('btnSettings').addEventListener('click', () => {
         this.sound.play('button');
@@ -225,7 +261,7 @@
         const next = this.state ? this.state.level + 1 : this.save.level;
         this.transition(async () => {
           this.closeWin();
-          if (this.platform) await this.platform.commercialBreak();
+          if (this.platform) await this.platform.commercialBreak(next - 1);
           return this.startLevel(next);
         }, e, 'LEVEL ' + next);
       });
@@ -233,8 +269,9 @@
       $('btnWinHome').addEventListener('click', (e) => {
         this.sound.play('button');
         const done = this.state ? this.state.level : null;
-        this.transition(() => {
+        this.transition(async () => {
           this.closeWin();
+          if (this.platform && done) await this.platform.commercialBreak(done);
           return this.openMap({ celebrate: done });
         }, e, 'WORLD MAP');
       });
@@ -246,46 +283,101 @@
         this.stopCountdown();
         this.transition(async () => {
           $('overlayFail').classList.remove('open');
-          if (this.platform) await this.platform.commercialBreak();
+          if (this.platform) await this.platform.commercialBreak(this.state.level);
           return this.startLevel(this.state.level);
         }, e, 'LEVEL ' + this.state.level);
       });
     }
 
-    // Circular wipe: cover from the tap point, run `fn` (may be async), reveal from center
+    // Circular wipe: cover from the tap point, run `fn` (may be async), reveal toward the center.
+    // Same look as a clip-path circle, but built from transforms only so it runs on the compositor
+    // thread (smooth on Android even while the main thread builds the next screen): .wipe-clip is a
+    // round window scaled to radius r; .wipe-fill inside it gets the inverse transform so the cover
+    // stays pinned to the screen. Keyframes are sampled densely so the inverse scale tracks exactly.
     async transition(fn, evt, label, sub) {
       if (this.transitioning) return;
       this.transitioning = true;
       const el = document.getElementById('sceneWipe');
+      const clip = el.querySelector('.wipe-clip');
+      const fill = el.querySelector('.wipe-fill');
       const shell = document.querySelector('.app-shell').getBoundingClientRect();
       const w = shell.width, h = shell.height;
       const cx = evt && evt.clientX != null ? evt.clientX - shell.left : w / 2;
       const cy = evt && evt.clientY != null ? evt.clientY - shell.top : h / 2;
       // generous radius so no corner ever peeks through (also covers zoom/safe-area offsets)
       const R = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) * 1.08 + 60;
-      const ease = 'cubic-bezier(0.65, 0, 0.35, 1)';
+      const R2 = Math.hypot(w / 2, h / 2) * 1.08 + 60;
+      const B = 200; // .wipe-clip radius in CSS px
+      const bez = (p1x, p1y, p2x, p2y) => (x) => {
+        // cubic-bezier easing (same curve the CSS version used)
+        let t = x;
+        for (let i = 0; i < 8; i++) {
+          const cxv = 3 * p1x * t * (1 - t) * (1 - t) + 3 * p2x * t * t * (1 - t) + t * t * t - x;
+          const d = 3 * p1x * (1 - t) * (1 - 3 * t) + 3 * p2x * t * (2 - 3 * t) + 3 * t * t;
+          if (Math.abs(d) < 1e-6) break;
+          t = Math.min(1, Math.max(0, t - cxv / d));
+        }
+        return 3 * p1y * t * (1 - t) * (1 - t) + 3 * p2y * t * t * (1 - t) + t * t * t;
+      };
+      const ease = bez(0.65, 0, 0.35, 1);
+      // keyframes for a circle at (x, y) going from radius r0 to r1
+      const tracks = (x, y, r0, r1) => {
+        const outer = [], inner = [];
+        const push = (o) => {
+          const r = Math.max(0.6, r0 + (r1 - r0) * ease(o));
+          const s = r / B;
+          outer.push({ offset: o, transform: 'translate3d(' + (x - B) + 'px,' + (y - B) + 'px,0) scale(' + s.toFixed(5) + ')' });
+          inner.push({ offset: o, transform: 'translate3d(' + B + 'px,' + B + 'px,0) scale(' + (1 / s).toFixed(5) + ') translate3d(' + -x + 'px,' + -y + 'px,0)' });
+        };
+        // sample so the radius never changes by more than ~6% (or 2.5% of the time) between keyframes
+        let o = 0, lastR = Math.max(0.6, r0);
+        push(0);
+        for (let k = 1; k <= 400; k++) {
+          const t = k / 400;
+          const r = Math.max(0.6, r0 + (r1 - r0) * ease(t));
+          if (t === 1 || Math.abs(r - lastR) / Math.min(r, lastR) > 0.06 || t - o >= 0.025) { push(t); o = t; lastR = r; }
+        }
+        return { outer, inner };
+      };
+      const play = (x, y, r0, r1, duration) => {
+        const k = tracks(x, y, r0, r1);
+        const opts = { duration, easing: 'linear', fill: 'forwards' };
+        if (!clip.animate) return Promise.resolve();
+        const a = clip.animate(k.outer, opts), b = fill.animate(k.inner, opts);
+        return Promise.all([a.finished, b.finished]).then(() => {
+          // keep the end state as inline style so the next animation starts from it
+          clip.style.transform = k.outer[k.outer.length - 1].transform;
+          fill.style.transform = k.inner[k.inner.length - 1].transform;
+          a.cancel(); b.cancel();
+        });
+      };
+      const frames = (n) => new Promise((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
       try {
         document.getElementById('wipeLabel').textContent = label || '';
         document.getElementById('wipeSub').textContent = sub || '';
-        el.style.display = 'flex';
+        fill.style.width = w + 'px';
+        fill.style.height = h + 'px';
+        const k0 = tracks(cx, cy, 0, 0);
+        clip.style.transform = k0.outer[0].transform;
+        fill.style.transform = k0.inner[0].transform;
+        el.classList.add('on');
         this.sound.play('whoosh', 0.45);
-        if (el.animate) {
-          await el.animate(
-            [{ clipPath: 'circle(0px at ' + cx + 'px ' + cy + 'px)' }, { clipPath: 'circle(' + R + 'px at ' + cx + 'px ' + cy + 'px)' }],
-            { duration: 460, easing: ease, fill: 'forwards' }
-          ).finished;
-        }
+        await frames(1); // let the layers get created before the animation starts
+        await play(cx, cy, 0, R, 460);
+        this.wipeCovered = true;
+        if (this.sky) this.sky.stop(); // hidden under the cover: free the GPU for the new screen
         await fn();
-        await new Promise((r) => setTimeout(r, 220));
-        const R2 = Math.hypot(w / 2, h / 2) * 1.08 + 60;
-        if (el.animate) {
-          await el.animate(
-            [{ clipPath: 'circle(' + R2 + 'px at 50% 50%)' }, { clipPath: 'circle(0px at 50% 50%)' }],
-            { duration: 520, easing: ease, fill: 'forwards' }
-          ).finished;
-        }
+        // let the new screen lay out, paint and render its first frames under the cover
+        if (this.sky) this.sky.start();
+        this.wipeCovered = false;
+        await frames(2);
+        await new Promise((r) => setTimeout(r, 160));
+        await frames(1);
+        await play(w / 2, h / 2, R2, 0, 520);
       } finally {
-        el.style.display = 'none';
+        el.classList.remove('on');
+        if (this.wipeCovered && this.sky) this.sky.start();
+        this.wipeCovered = false;
         this.transitioning = false;
       }
     }
@@ -370,9 +462,13 @@
           return;
         }
         const n = this.save.boosters[key] || 0;
+        const adFree = n <= 0 && this.save.coins < cfg.price && this.adRewards && this.adRewards.available() && this.adRewards.left('booster') > 0;
         if (n > 0) {
           badge.className = 'b-badge';
           badge.textContent = n;
+        } else if (adFree) {
+          badge.className = 'b-badge ad';
+          badge.innerHTML = '<svg class="ico"><use href="#i-video"/></svg>FREE';
         } else {
           badge.className = 'b-badge price';
           badge.innerHTML = '<img src="assets/UI/Icon-Coin-Button.svg" alt="" />' + cfg.price;
@@ -411,7 +507,7 @@
         return;
       }
       if (!this.canAfford(key)) {
-        s.toast = { text: 'Not enough coins', t: 1.4 };
+        if (!(this.adRewards && this.adRewards.offerBooster(key))) s.toast = { text: 'Not enough coins', t: 1.4 };
         return;
       }
       if (key === 'hint') {
@@ -423,7 +519,7 @@
         this.updateBoosterUI();
       } else if (key === 'spool') {
         if (s.dock.length >= s.baseDock + MAX_EXTRA_SPOOLS) {
-          s.toast = { text: 'Dock is at max size', t: 1.4 };
+          s.toast = { text: 'The dock is full size already', t: 1.4 };
           return;
         }
         if (this.payBooster('spool')) this.addDockSpool();
@@ -434,7 +530,7 @@
       } else if (key === 'reveal') {
         const hidden = s.arrows.filter((a) => a.hidden && !a.removing);
         if (hidden.length === 0) {
-          s.toast = { text: 'No mystery ropes here', t: 1.4 };
+          s.toast = { text: 'There are no "?" ropes here', t: 1.4 };
           return;
         }
         if (this.payBooster('reveal')) {
@@ -538,7 +634,7 @@
         }
         pool.forEach((a, i) => { a.color = before[i]; });
       }
-      s.toast = { text: 'No better shuffle found', t: 1.6 };
+      s.toast = { text: 'Shuffle cannot help here', t: 1.6 };
     }
 
     // solver model from the live board (after a shuffle the level file's colors are stale)
@@ -562,12 +658,12 @@
       this.sound.play('dock');
     }
 
-    continueAfterFail() {
+    continueAfterFail(free) {
       const s = this.state;
       if (!s || s.status !== 'lost') return;
-      const price = CONTINUE_PRICE + s.continues * 30;
+      const price = free ? 0 : CONTINUE_PRICE + s.continues * 30;
       if (this.save.coins < price) return;
-      this.sound.play('button');
+      if (!free) this.sound.play('button');
       this.stopCountdown();
       this.save.coins -= price;
       s.continues++;
@@ -576,7 +672,15 @@
       document.getElementById('overlayFail').classList.remove('open');
       s.status = 'playing';
       if (this.platform) this.platform.gameplayStart();
-      this.addDockSpool();
+      if (s.failReason === 'hearts') {
+        s.hearts = MAX_HEARTS;
+        this.updateHeartsUI();
+        this.sound.play('sparkle');
+        s.toast = { text: '❤ Hearts refilled!', t: 1.4 };
+      } else {
+        this.addDockSpool();
+      }
+      s.failReason = null;
     }
 
     // Queue intro popups shown before play: new level mechanics first, then new boosters
@@ -584,13 +688,15 @@
       const mech = global.GameMechanics ? global.GameMechanics.newIn(this.levelDef, this.save.seen) : [];
       this.unlockQueue = mech.map((k) => ({ mech: k })).concat(
         Object.keys(BOOSTERS).filter((k) => level >= BOOSTERS[k].unlock && !this.save.seen[k]).map((k) => ({ booster: k })));
+      if (level >= HEART_LEVEL && !this.save.seen.hearts) this.unlockQueue.push({ hearts: true });
       this.showNextUnlock();
     }
 
     // true while any pre-play intro popup is open
     introOpen() {
       return document.getElementById('modalBooster').classList.contains('open') ||
-        document.getElementById('modalMechanic').classList.contains('open');
+        document.getElementById('modalMechanic').classList.contains('open') ||
+        document.getElementById('modalHearts').classList.contains('open');
     }
 
     showMechanicIntro(key) {
@@ -627,6 +733,13 @@
       if (!this.unlockQueue || this.unlockQueue.length === 0) return;
       const item = this.unlockQueue.shift();
       if (item.mech) return this.showMechanicIntro(item.mech);
+      if (item.hearts) {
+        this.save.seen.hearts = true;
+        this.persistSave();
+        document.getElementById('modalHearts').classList.add('open');
+        this.sound.play('popup');
+        return;
+      }
       const key = item.booster;
       const cfg = BOOSTERS[key];
       this.save.seen[key] = true;
@@ -636,7 +749,7 @@
       const src = document.querySelector('.booster-tray .booster[data-booster="' + key + '"] .b-ring');
       document.getElementById('boosterIcon').innerHTML =
         '<div class="booster" data-booster="' + key + '" style="pointer-events:none;width:auto">' + (src ? src.outerHTML : cfg.icon) + '</div>';
-      document.getElementById('boosterText').innerHTML = '<b>' + cfg.name + '</b> — ' + cfg.text;
+      document.getElementById('boosterText').innerHTML = '<b>' + cfg.name + ':</b> ' + cfg.text;
       document.getElementById('btnBoosterOk').textContent = 'GOT IT · +' + cfg.free + ' FREE';
       document.getElementById('modalBooster').classList.add('open');
       this.sound.play('popup');
@@ -661,6 +774,7 @@
     }
 
     showScreen(name) {
+      this.screen = name;
       document.getElementById('screenHome').classList.toggle('active', name === 'home');
       document.getElementById('screenGame').classList.toggle('active', name === 'game');
       document.getElementById('screenMap').classList.toggle('active', name === 'map');
@@ -687,9 +801,18 @@
       }
       this.sound.setMuffled(false);
       if (name !== 'game' && this.platform) this.platform.gameplayStop();
+      this.syncBanner();
+      if (name === 'home' && this.adRewards) this.adRewards.refresh();
       if (name === 'game') {
         this.renderer.resize();
       }
+    }
+
+    // Android banner: home + map screens only, never while playing
+    syncBanner() {
+      if (!global.AdBanner) return;
+      if (this.screen === 'home' || this.screen === 'map') global.AdBanner.show();
+      else global.AdBanner.hide();
     }
 
     // lock = ropes that must leave the board before this holder opens (0 = open)
@@ -749,6 +872,9 @@
         pulleyMap: global.ArrowSolver ? global.ArrowSolver.pulleyMap(def.pulleys) : new Map(),
         baseDock: def.dockSize,
         continues: 0,
+        heartsOn: def.level >= HEART_LEVEL,
+        hearts: MAX_HEARTS,
+        failReason: null,
         mode: null,
         reveal: null,
         queueTotal: def.boxQueue.length,
@@ -801,7 +927,8 @@
       this.renderer.computeLayout(this.state);
       this._hudPct = -1;
       this.paused = false;
-      if (this.platform) this.platform.gameplayStart();
+      if (this.platform) { this.platform.gameplayStart(); this.platform.levelStarted(def.level); }
+      this.updateHeartsUI();
       this.updateBoosterUI();
       this.queueUnlocks(def.level);
       if (!this.introOpen()) this.showLevelBanner();
@@ -882,6 +1009,7 @@
         // Slide forward until the tip touches the blocking rope, then spring back
         this.startBonk(a, Math.max(cell * 0.15, (blocked.steps - 0.52) * cell), blocked.arrow);
         a.bonk.button = blocked.button || null;
+        a.bonk.costHeart = !!s.heartsOn;
         if (a !== arrow) { this.startBonk(arrow, cell * 0.12, null); this.stitchTug(arrow); }
         return;
       }
@@ -918,7 +1046,7 @@
       const s = this.state;
       if (!this.placeTargets([a, b])) {
         this.startBonk(a, this.renderer.layout.grid.cellSize * 0.22, null);
-        s.toast = { text: 'No room for both stitched ropes', t: 1.4 };
+        s.toast = { text: 'No room for both sewn ropes', t: 1.4 };
         this.checkLoseCondition();
         return;
       }
@@ -943,7 +1071,7 @@
       if (arrow.bonk || arrow.removing) return;
       const mate = this.partnerOf(arrow);
       if (!this.placeTargets(mate ? [arrow, mate] : [arrow])) {
-        s.toast = { text: mate ? 'No room for both stitched ropes' : 'No free spool for that rope', t: 1.4 };
+        s.toast = { text: mate ? 'No room for both sewn ropes' : 'No free spool for this rope', t: 1.4 };
         return;
       }
       if (!this.payBooster('cut')) return;
@@ -1329,7 +1457,7 @@
       if (!anyArrowsLeft && !anyBoxesLeft && s.flyingRopes.length === 0) {
         s.status = 'won';
         s.mode = null;
-        if (this.platform) this.platform.gameplayStop();
+        if (this.platform) { this.platform.gameplayStop(); this.platform.levelCompleted(s.level); }
         const stars = s.continues > 0 ? 1 : s.boostersUsed > 0 ? 2 : 3;
         const firstClear = s.level >= this.save.level;
         const reward = firstClear ? levelReward(s.level) : Math.max(3, Math.ceil(levelReward(s.level) / 3));
@@ -1387,11 +1515,57 @@
       this.triggerLose();
     }
 
+    // ------------------------------------------------------------ hearts
+    updateHeartsUI(brokeIdx) {
+      const s = this.state;
+      const row = document.getElementById('hudHearts');
+      if (!row) return;
+      const on = !!(s && s.heartsOn);
+      row.classList.toggle('on', on);
+      if (!on) return;
+      row.querySelectorAll('svg').forEach((el, i) => {
+        el.classList.toggle('lost', i >= s.hearts);
+        if (i === brokeIdx) { el.classList.remove('break'); void el.getBoundingClientRect(); el.classList.add('break'); }
+      });
+      row.classList.toggle('last', s.hearts === 1);
+    }
+
+    // make a booster button pulse for ms (one timer per button, so overlapping calls don't cut it short)
+    pulseBooster(key, ms) {
+      const btn = document.querySelector('.booster-tray .booster[data-booster="' + key + '"]');
+      if (!btn) return;
+      this.pulseTimers = this.pulseTimers || {};
+      clearTimeout(this.pulseTimers[key]);
+      btn.classList.add('pulse');
+      this.pulseTimers[key] = setTimeout(() => btn.classList.remove('pulse'), ms);
+    }
+
+    loseHeart() {
+      const s = this.state;
+      if (!s || !s.heartsOn || s.status !== 'playing' || s.hearts <= 0) return;
+      s.hearts--;
+      this.updateHeartsUI(s.hearts);
+      this.sound.play('fail', 0.35);
+      if (navigator.vibrate) { try { navigator.vibrate([30, 40, 30]); } catch (_) {} }
+      if (s.hearts === 0) {
+        s.failReason = 'hearts';
+        const token = this.levelToken;
+        setTimeout(() => { if (this.levelToken === token && s.status === 'playing') this.triggerLose(); }, 380);
+        return;
+      }
+      if (s.hearts === 1) {
+        s.toast = { text: 'Last heart! Not sure? Use a 💡 Hint', t: 2.4, kind: 'warn' };
+        this.pulseBooster('hint', 4500);
+      } else {
+        s.toast = { text: 'That rope is blocked! You lost a heart', t: 1.6, kind: 'warn' };
+      }
+    }
+
     triggerLose() {
       const s = this.state;
       s.status = 'lost';
       s.mode = null;
-      if (this.platform) this.platform.gameplayStop();
+      if (this.platform) { this.platform.gameplayStop(); this.platform.levelFailed(s.level); }
       this.sound.play('fail');
       const token = this.levelToken;
       setTimeout(() => {
@@ -1416,6 +1590,9 @@
       // PERFECT +5 only the first time a level gets 3 stars; without it the coin line stays centred
       $('winBonus').style.display = bonus ? '' : 'none';
       $('winButtons').classList.remove('show');
+      this.stopMultiplier();
+      $('winMult').classList.remove('show', 'claimed');
+      this.winBase = reward;
       const starEls = $('winStars').querySelectorAll('svg');
       starEls.forEach((el) => el.classList.remove('on'));
       $('overlayWin').classList.add('open');
@@ -1461,10 +1638,71 @@
         }
       });
       later(t0 + (bonus ? 950 : 700), () => this.flyCoins($('winReward').querySelector('img'), total, 8));
-      later(t0 + (bonus ? 1150 : 850), () => $('winButtons').classList.add('show'));
+      later(t0 + (bonus ? 1150 : 850), () => {
+        $('winButtons').classList.add('show');
+        this.startMultiplier();
+      });
+    }
+
+    // ------------------------------------------------------------ win: lucky multiplier (rewarded)
+    // A needle sweeps over x2 x3 x5 x3 x2; "CLAIM xN" watches a video and multiplies the level coins.
+    startMultiplier() {
+      const panel = document.getElementById('winMult');
+      const ok = this.adRewards && this.adRewards.available() && this.adRewards.left('multiplier') > 0 && this.winBase > 0;
+      panel.classList.toggle('show', !!ok);
+      if (!ok) return;
+      const MULTS = [2, 3, 5, 3, 2];
+      const needle = document.getElementById('multNeedle');
+      const t0 = performance.now();
+      const step = (now) => {
+        const ph = ((now - t0) / 1500) % 2;
+        const x = ph < 1 ? ph : 2 - ph; // 0..1..0
+        needle.style.left = (x * 100).toFixed(2) + '%';
+        const m = MULTS[Math.min(MULTS.length - 1, Math.floor(x * MULTS.length))];
+        if (m !== this.multNow) {
+          this.multNow = m;
+          document.getElementById('multVal').textContent = m;
+          document.getElementById('multCoins').textContent = this.winBase * m;
+          panel.querySelectorAll('.mult-bar span').forEach((el, i) => el.classList.toggle('on', MULTS[i] === m && Math.floor(x * MULTS.length) === i));
+        }
+        this.multRaf = requestAnimationFrame(step);
+      };
+      this.multNow = 0;
+      this.multRaf = requestAnimationFrame(step);
+    }
+
+    stopMultiplier() {
+      if (this.multRaf) cancelAnimationFrame(this.multRaf);
+      this.multRaf = 0;
+    }
+
+    claimMultiplier() {
+      if (!this.multRaf || !this.adRewards) return;
+      this.sound.play('button');
+      this.stopMultiplier();
+      const m = this.multNow || 2;
+      const token = this.levelToken;
+      this.adRewards.watch('multiplier').then((ok) => {
+        if (this.levelToken !== token || !document.getElementById('overlayWin').classList.contains('open')) return;
+        if (!ok) { this.startMultiplier(); return; }
+        const extra = this.winBase * (m - 1);
+        this.save.coins += extra;
+        this.persistSave();
+        const panel = document.getElementById('winMult');
+        panel.classList.add('claimed');
+        document.getElementById('multDone').textContent = '×' + m + '!  +' + extra;
+        document.getElementById('winCoins').textContent = this.winBase * m;
+        this.flyCoins(document.getElementById('btnWinMult'), extra, 10);
+        this.sound.play('star3');
+        if (global.UiFx) {
+          const p = global.UiFx.at(panel);
+          global.UiFx.starBurst(p.x, p.y, 1.1);
+        }
+      });
     }
 
     closeWin() {
+      this.stopMultiplier();
       document.getElementById('overlayWin').classList.remove('open');
       document.getElementById('hudCoinPill').classList.remove('raised');
       if (global.UiFx) global.UiFx.clear();
@@ -1555,13 +1793,22 @@
       const ratio = done / Math.max(1, s.queueTotal);
       $('failProgressLabel').textContent = ratio >= 0.6 ? 'So close!' : ratio >= 0.3 ? 'Halfway there!' : 'Keep trying!';
       $('failProgress').style.width = '0%';
+      const hearts = s.failReason === 'hearts';
+      $('failRibbon').textContent = hearts ? 'OUT OF HEARTS!' : 'OUT OF PINS!';
+      $('continueAdText').textContent = hearts ? '+3 ❤ FREE' : '+1 PIN FREE';
+      $('continueText').textContent = hearts ? '+3 ❤' : '+1 PIN';
       const price = CONTINUE_PRICE + s.continues * 30;
-      const canContinue = this.save.coins >= price && s.dock.length < s.baseDock + MAX_EXTRA_SPOOLS;
+      const room = hearts || s.dock.length < s.baseDock + MAX_EXTRA_SPOOLS;
+      const coinOk = this.save.coins >= price && room;
+      const adOk = room && !!(this.adRewards && this.adRewards.available() && this.adRewards.left('continue') > 0);
+      const canContinue = coinOk || adOk;
       $('continuePrice').textContent = price;
-      $('btnContinue').disabled = !canContinue;
+      $('btnContinue').disabled = !coinOk;
+      $('btnContinueAd').style.display = adOk ? '' : 'none';
+      $('btnContinueAd').classList.toggle('pulse', adOk);
       const wrap = $('continueWrap');
       wrap.classList.remove('expired');
-      $('btnContinue').classList.toggle('pulse', canContinue);
+      $('btnContinue').classList.toggle('pulse', coinOk && !adOk);
       $('overlayFail').classList.add('open');
       this.sound.play('popup');
       requestAnimationFrame(() => ($('failProgress').style.width = Math.round((done / Math.max(1, s.queueTotal)) * 100) + '%'));
@@ -1627,6 +1874,13 @@
       };
       if (this.transitioning) setTimeout(go, 700);
       else go();
+      if (this.difficulty && this.adRewards) {
+        const token = this.levelToken;
+        setTimeout(() => {
+          if (this.levelToken !== token || document.querySelector('.overlay.open')) return;
+          this.adRewards.offerStartBoost();
+        }, this.transitioning ? 2300 : 1600);
+      }
     }
 
     // ------------------------------------------------------------ juice helpers
@@ -1736,7 +1990,7 @@
           return true;
         }
         if (!res.exhausted) {
-          s.toast = { text: 'No way out — use a booster or Restart', t: 2.2 };
+          s.toast = { text: 'No moves left. Use a booster or restart.', t: 2.2 };
           return false;
         }
       } else {
@@ -1783,6 +2037,7 @@
       if (!bk.hit && bk.t >= bk.tOut) {
         bk.hit = true;
         this.sound.play('bonk');
+        if (bk.costHeart) this.loseHeart();
         if (bk.blocker) {
           s.blockerArrowId = bk.blocker.id;
           s.blockerFlash = 1;
@@ -1888,15 +2143,26 @@
     }
 
     loop(now) {
+      requestAnimationFrame(this.loop);
+      // 90/120 Hz phones call rAF up to 120x a second; the board is a full-screen 2D canvas, so
+      // on touch devices draw at most 60 fps (a frame budget, so 90 Hz still gets 60, not 45).
+      if (this.fpsCap) {
+        const el = now - (this.lastVsync || now);
+        this.lastVsync = now;
+        this.frameBudget = Math.min(40, (this.frameBudget || 1000) + el);
+        if (this.frameBudget < 1000 / 60 - 2) return;
+        this.frameBudget = Math.max(0, this.frameBudget - 1000 / 60);
+      }
       const dt = Math.min(0.05, (now - this.lastTime) / 1000);
       this.lastTime = now;
 
       if (this.state) {
         if (!this.paused && !this.hidden) this.update(dt * (this.timeScale || 1));
+        // nothing to draw while the board is not on screen (home / map) or hidden by the wipe
+        if (this.screen !== 'game' || this.wipeCovered) return;
         this.updateHud();
         this.renderer.render(this.state, now);
       }
-      requestAnimationFrame(this.loop);
     }
   }
 

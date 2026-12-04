@@ -1,5 +1,5 @@
 /*
- * HSCore project config for Arrow Box Puzzle (see HSCore/README.md and HSCore/templates/hscore.config.js).
+ * HSCore project config for Tug & Spool (see HSCore/README.md and HSCore/templates/hscore.config.js).
  *
  * This game uses HSCore's BUILD SYSTEM only:
  *     S:\AndroidDev\node\node.exe HSCore\tools\build.js all      (or poki | crazygames | playgama | android)
@@ -11,12 +11,12 @@
  */
 (function (root) {
   var HSCORE_CONFIG = {
-    /** zip names (dist/arrowbox-poki.zip ...). */
-    id: "arrowbox",
-    name: "Arrow Box Puzzle",
-    /** Android bundle id — TEMPORARY until the final name/ASO is decided (it can never change after the
-     *  first Play Store upload, so set the final one before that). */
-    appId: "com.arrowbox.puzzle",
+    /** zip names (dist/tugspool-poki.zip ...). */
+    id: "tugspool",
+    name: "Tug & Spool",
+    /** Android bundle id = iOS bundle id. FINAL (decided 2026-12-04 after ASO research): it can never
+     *  change after the first Play Store upload. */
+    appId: "com.hitsquare.tugspool",
     version: "1.0.0",
     versionCode: 1,
     orientation: "any",
@@ -24,6 +24,34 @@
 
     /** The game loads assets/Data/levels.json itself (assets/js/arrowLevels.js): no packed level file. */
     levels: null,
+
+    /**
+     * Ads (HSCore/js/ads.js; the game calls it through assets/js/platform.js).
+     * AdMob ids are Google's TEST ids: replace them with the real ones from the AdMob console and set
+     * testing: false before the Play release (also the APPLICATION_ID in AndroidManifest.xml).
+     */
+    ads: {
+      admob: {
+        testing: true,
+        rewardedIdAndroid: "ca-app-pub-2355136911810440/7963913517",
+        rewardedIdIos: "ca-app-pub-3940256099942544/1712485313",
+        interstitialIdAndroid: "ca-app-pub-2355136911810440/9276995181",
+        interstitialIdIos: "ca-app-pub-3940256099942544/4411468910",
+        /** Banner (assets/js/adBanner.js, Android only): home + map screens, never during play. */
+        bannerIdAndroid: "ca-app-pub-2355136911810440/5030628411",
+        bannerIdIos: "ca-app-pub-3940256099942544/2934735716",
+      },
+      mockSeconds: 3,
+      mockInterstitialSeconds: 2,
+      loadTimeoutMs: 12000,
+      interLoadTimeoutMs: 6000,
+      adBreakMinMs: 900,
+      /** Between-level ads (Next Level / Retry): from level 6, every 2nd level, at least 75 s apart,
+       *  never within 45 s of a rewarded ad. Poki / Playgama pace their own. */
+      interstitial: { enabled: true, minLevel: 6, everyLevels: 2, minGapSec: 75, afterRewardedGapSec: 45 },
+      /** Rewarded ads per day per placement (Poki: never capped). Keeps the coin economy sane. */
+      dailyCaps: { coins: 8, spin: 6, multiplier: 25, continue: 12, booster: 15, daily: 1, startBoost: 10, chest: 3 },
+    },
 
     platforms: {
       poki: { sdk: "https://game-cdn.poki.com/scripts/v2/poki-sdk.js", zip: true },
@@ -36,6 +64,11 @@
       entry: "index.html",
       /** Exactly what the game loads at runtime (legacy files from the older project, backups and tools stay out). */
       copy: [
+        "hscore.config.js",
+        "HSCore/js/hscore.js",
+        "HSCore/js/platform.js",
+        "HSCore/js/ads.js",
+        "HSCore/css/hscore.css",
         "assets/Audio/AB",
         "assets/Data/levels.json",
         "assets/Data/levelOrder.json",
@@ -44,6 +77,8 @@
         "assets/js/audioEngine.js",
         "assets/js/viewport.js",
         "assets/js/platform.js",
+        "assets/js/adBanner.js",
+        "assets/js/adRewards.js",
         "assets/js/homeScene.js",
         "assets/js/uiFx.js",
         "assets/js/fxParticles.js",
@@ -64,7 +99,7 @@
       /** SFX are 44.1 kHz mono WAVs; 22 kHz keeps them clean and halves their size. */
       shrinkWav: true,
       globalAliases: [],
-      /** This game's own portal adapter (instead of HSCore/js/platform.js). */
+      /** The game's portal adapter: drives HSCore.Platform / HSCore.Ads and adds CrazyGames. */
       requireScript: "assets/js/platform.js",
       distDir: "dist",
     },

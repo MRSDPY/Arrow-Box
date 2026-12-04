@@ -176,7 +176,13 @@ async function main() {
   for (const lvl of [8, 29]) for (const [w, h, m] of [[390, 844, 1], [360, 640, 1], [844, 390, 1], [800, 450, 0], [1920, 1080, 0], [820, 1180, 1]]) {
     await size(w, h, m);
     await ev(`(async()=>{document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));await arrowBoxGame.startLevel(${lvl});document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));return 1})()`);
+    // the canvas follows the new size through a ResizeObserver: wait until its height has settled
     await sleep(500);
+    for (let i = 0, prev = -1; i < 20; i++) {
+      const hNow = await ev(`arrowBoxGame.renderer.height`);
+      if (hNow === prev) break;
+      prev = hNow; await sleep(250);
+    }
     const r = JSON.parse(await ev(`JSON.stringify({over:document.documentElement.scrollHeight>innerHeight+1,boardBottom:arrowBoxGame.renderer.layout.board.y+arrowBoxGame.renderer.layout.board.h,canvasH:arrowBoxGame.renderer.height,cell:arrowBoxGame.renderer.layout.grid.cellSize})`));
     ok(!r.over && r.boardBottom <= r.canvasH + 1 && r.cell >= 15, `L${lvl} ${w}x${h}: fits (board bottom ${Math.round(r.boardBottom)} / canvas ${r.canvasH}, cell ${Math.round(r.cell)}px)`);
     await shot(`03_game_L${lvl}_${w}x${h}`);

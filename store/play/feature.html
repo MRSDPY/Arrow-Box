@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<!--
+  Google Play feature graphic (1024 x 500). Rendered by tools/storeArt.mjs (--feature re-does only this).
+  The story in one look: a real level board full of rope arrows -> rope arrow -> the picture it becomes.
+  Left: the in-game logo (taken live from index.html), tagline, a row of real finished pictures.
+  Boards/holders: raw/feature-*.png, cut out of the real game canvas by storeArt.mjs.
+  Pictures: drawn live with ArrowRenderer.drawPicture from assets/Data/levels.json.
+  Google may crop the edges on some devices: keep words inside the middle area.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: 'Fredoka'; src: url('../../assets/Fonts/Fredoka-Bold.ttf') format('truetype'); font-weight: 700; }
+  html, body { margin: 0; width: 1024px; height: 500px; overflow: hidden; }
+  body {
+    position: relative; font-family: 'Fredoka', sans-serif;
+    background:
+      radial-gradient(circle at 74% 46%, rgba(255, 240, 200, 0.42), rgba(255,255,255,0) 36%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0 3px, transparent 3px 11px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 3px, transparent 3px 11px),
+      radial-gradient(ellipse at 62% 40%, #5AAEFF 0%, #2E6BE3 50%, #16237C 100%);
+  }
+  .abs { position: absolute; }
+  .dots { inset: 0; background: radial-gradient(circle, rgba(255,255,255,0.10) 0 4px, transparent 5px) 0 0 / 64px 64px; }
+  .rays { left: 860px; top: 250px; width: 1500px; height: 1500px; margin: -750px 0 0 -750px;
+    background: repeating-conic-gradient(rgba(255,255,255,0.10) 0deg 8deg, transparent 8deg 16deg);
+    -webkit-mask-image: radial-gradient(circle, #000 0 8%, transparent 42%); mask-image: radial-gradient(circle, #000 0 8%, transparent 42%); }
+
+  /* left: brand */
+  .logo { left: 30px; top: 34px; width: 450px; filter: drop-shadow(0 10px 12px rgba(5, 15, 50, 0.4)); }
+  .logo svg { display: block; width: 100%; height: auto; overflow: visible; font-family: 'Fredoka', sans-serif; }
+  .tag {
+    left: 62px; top: 222px; padding: 8px 22px 10px; border-radius: 18px; font-size: 24px; font-weight: 700; color: #6E4520; white-space: nowrap;
+    border: 4px solid #5E3410; background: linear-gradient(180deg, #FFFCF4, #F7EAD2);
+    box-shadow: 0 5px 0 #5E3410, 0 12px 20px rgba(5, 15, 50, 0.3); outline: 2.5px dashed #D3A86C; outline-offset: -9px;
+  }
+  .shelf { left: 50px; top: 316px; display: flex; gap: 14px; align-items: flex-end; }
+  .mini {
+    width: 78px; height: 78px; border-radius: 16px; box-sizing: border-box; padding: 5px;
+    background: linear-gradient(160deg, #F6C987, #E7A85E 55%, #B8763A);
+    box-shadow: 0 5px 0 #8A5326, 0 10px 16px rgba(5, 15, 50, 0.35);
+  }
+  .mini > div { width: 100%; height: 100%; border-radius: 11px; background: #FFF8EA; box-shadow: inset 0 0 0 2px rgba(110,66,30,0.25);
+    display: flex; align-items: center; justify-content: center; }
+  .mini canvas { width: 60px; height: 60px; }
+  .mini:nth-child(1) { transform: rotate(-6deg); }
+  .mini:nth-child(2) { transform: rotate(4deg) translateY(-6px); }
+  .mini:nth-child(3) { transform: rotate(-3deg); }
+  .mini:nth-child(4) { transform: rotate(5deg) translateY(-4px); }
+  .count {
+    left: 112px; top: 418px; padding: 6px 18px 8px; border-radius: 16px; font-size: 21px; color: #FFFFFF; white-space: nowrap;
+    background: linear-gradient(180deg, #2B3F86, #1B2A63); border: 3px solid #0F1A45;
+    box-shadow: 0 4px 0 #0F1A45, 0 10px 16px rgba(5, 15, 50, 0.3); outline: 2px dashed rgba(255,255,255,0.45); outline-offset: -7px;
+  }
+  .count b { color: #FFD23F; }
+
+  /* right: the story */
+  .holders { left: 492px; top: 18px; width: 270px; clip-path: inset(9% 0 0 0); transform: rotate(-3deg); filter: drop-shadow(0 10px 12px rgba(5, 15, 50, 0.35)); }
+  .board { left: 470px; top: 104px; width: 318px; transform: rotate(-5deg); filter: drop-shadow(0 18px 20px rgba(5, 15, 50, 0.45)); }
+  .card {
+    left: 786px; top: 150px; width: 204px; height: 222px; box-sizing: border-box; padding: 10px; border-radius: 26px; transform: rotate(6deg);
+    background: linear-gradient(160deg, #F6C987, #E7A85E 55%, #B8763A);
+    box-shadow: 0 8px 0 #8A5326, 0 22px 30px rgba(5, 15, 50, 0.5);
+  }
+  .card > div { width: 100%; height: 100%; box-sizing: border-box; border-radius: 18px; background: #FFF8EA;
+    box-shadow: inset 0 0 0 2px rgba(110,66,30,0.3); outline: 2.5px dashed #D3A86C; outline-offset: -8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .card canvas { width: 150px; height: 150px; }
+  .card .name { font-size: 22px; color: #6E4520; margin-top: -4px; }
+  .stars { left: 878px; top: 88px; width: 128px; transform: rotate(6deg); filter: drop-shadow(0 6px 6px rgba(5, 15, 50, 0.35)); }
+  .sparkle { filter: drop-shadow(0 0 6px rgba(255,255,255,0.8)); }
+</style>
+</head>
+<body>
+  <div class="abs dots"></div>
+  <div class="abs rays"></div>
+
+  <!-- soft stitched thread across the bottom -->
+  <svg class="abs" style="inset:0" viewBox="0 0 1024 500"><path d="M-20 470 C 200 420, 330 510, 560 462 S 820 486, 1044 420" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="5" stroke-dasharray="20 14" stroke-linecap="round"/></svg>
+
+  <div class="abs" style="left:700px; top:60px; width:380px; height:380px; background: radial-gradient(circle, rgba(255,250,225,0.55), rgba(255,255,255,0) 62%);"></div>
+  <img class="abs holders" src="raw/feature-holders.png" alt="">
+  <img class="abs board" src="raw/feature-octopus.png" alt="">
+
+  <div class="abs card"><div><canvas id="hero" width="300" height="300"></canvas><div class="name">Octopus!</div></div></div>
+  <!-- the twisted-rope arrow: board -> picture (on top of the card so its head shows) -->
+  <svg class="abs" style="left:700px; top:36px; width:200px; height:170px; overflow:visible" viewBox="0 0 200 170">
+    <defs>
+      <linearGradient id="rp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9BC4"/><stop offset="1" stop-color="#E8338A"/></linearGradient>
+      <marker id="head" markerUnits="userSpaceOnUse" markerWidth="90" markerHeight="90" refX="8" refY="30" orient="auto" viewBox="0 0 60 60" overflow="visible">
+        <path d="M4 4 L50 30 L4 56 Z" fill="#E8338A" stroke="#9E1F5E" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M12 14 L36 29 L12 29 Z" fill="#FFFFFF" fill-opacity="0.4"/>
+      </marker>
+    </defs>
+    <g filter="drop-shadow(0 6px 5px rgba(5,15,50,0.4))">
+      <path d="M36 150 C 36 46, 128 6, 150 84" fill="none" stroke="#9E1F5E" stroke-width="26" stroke-linecap="round"/>
+      <path d="M36 150 C 36 46, 128 6, 150 84" fill="none" stroke="url(#rp)" stroke-width="20" stroke-linecap="round"/>
+      <path d="M36 150 C 36 46, 128 6, 150 84" fill="none" stroke="#B5246B" stroke-opacity="0.55" stroke-width="20" stroke-dasharray="5 7"/>
+      <path d="M36 150 C 36 46, 128 6, 150 84" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="4" stroke-dasharray="5 8" transform="translate(-3 -4)"/>
+      <path d="M36 150 C 36 46, 128 6, 150 84" fill="none" stroke="none" marker-end="url(#head)"/>
+    </g>
+  </svg>
+
+  <svg class="abs stars" viewBox="0 0 180 60">
+    <defs><linearGradient id="gs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE873"/><stop offset="1" stop-color="#FFA81F"/></linearGradient></defs>
+    <g stroke="#B86A06" stroke-width="3.5" stroke-linejoin="round" fill="url(#gs)">
+      <path transform="translate(34 36) scale(0.85)" d="M0-24 7-8 24-7 11 4 15 21 0 12-15 21-11 4-24-7-7-8Z"/>
+      <path transform="translate(90 28) scale(1.15)" d="M0-24 7-8 24-7 11 4 15 21 0 12-15 21-11 4-24-7-7-8Z"/>
+      <path transform="translate(146 36) scale(0.85)" d="M0-24 7-8 24-7 11 4 15 21 0 12-15 21-11 4-24-7-7-8Z"/>
+    </g>
+  </svg>
+
+  <!-- sparkles -->
+  <svg class="abs sparkle" style="left:990px; top:206px; width:28px" viewBox="-10 -10 20 20"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#FFF"/></svg>
+  <svg class="abs sparkle" style="left:776px; top:350px; width:26px" viewBox="-10 -10 20 20"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#FFF7C2"/></svg>
+  <svg class="abs sparkle" style="left:990px; top:330px; width:20px" viewBox="-10 -10 20 20"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#FFF"/></svg>
+  <svg class="abs sparkle" style="left:458px; top:96px; width:22px" viewBox="-10 -10 20 20"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#FFF"/></svg>
+
+  <div id="logo" class="abs logo"></div>
+  <div class="abs tag">Pull the ropes. Reveal the picture!</div>
+  <div class="abs shelf" id="shelf"></div>
+  <div class="abs count"><b>100</b> pictures to collect</div>
+
+<script src="../../assets/js/arrowColors.js"></script>
+<script src="../../assets/js/arrowRenderer.js"></script>
+<script>
+  const HERO = 'Octopus', SHELF = ['Cat', 'Heart', 'Butterfly', 'Ladybug'];
+  const logo = fetch('../../index.html').then((r) => r.text()).then((html) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const svg = doc.querySelector('.logo-svg');
+    svg.removeAttribute('class');
+    document.getElementById('logo').appendChild(document.importNode(svg, true));
+  });
+  const pics = fetch('../../assets/Data/levels.json').then((r) => r.text()).then((t) => {
+    const levels = JSON.parse(t.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')).levels;
+    const byName = (n) => levels.find((l) => l.name === n);
+    const h = byName(HERO);
+    ArrowRenderer.drawPicture(document.getElementById('hero'), h.mask, h.art);
+    const shelf = document.getElementById('shelf');
+    for (const n of SHELF) {
+      const L = byName(n);
+      const m = document.createElement('div'); m.className = 'mini';
+      const inner = document.createElement('div'); const c = document.createElement('canvas'); c.width = c.height = 120;
+      ArrowRenderer.drawPicture(c, L.mask, L.art);
+      inner.appendChild(c); m.appendChild(inner); shelf.appendChild(m);
+    }
+  });
+  const imgs = Promise.all([...document.images].map((i) => i.decode()));
+  window.featureReady = Promise.all([logo, pics, imgs]);
+</script>
+</body>
+</html>

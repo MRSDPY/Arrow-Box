@@ -1,7 +1,72 @@
-# Arrow Box Puzzle — Handover
+# Tug & Spool — Handover
 
 Context for anyone (human or AI model) picking up this project. Read this first, then
-`README.txt` for the player-facing rules. Last updated: 2026-12-03 (foundation for 100 levels).
+`README.txt` for the player-facing rules. Last updated: 2026-12-04 (end of a long session: see
+"Current status" right below first).
+
+**Name:** the game is **Tug & Spool** (studio: Hit Square), store title "Tug & Spool: Rope Arrow Puzzle".
+It was called "Arrow Box Puzzle" before 2026-12-04 (dropped: other apps use "Arrow Box"); code names
+(`ArrowBoxGame`, `arrow*.js`, save key `arrow_box_puzzle_save_v1`) keep the old name on purpose —
+renaming the save key would wipe players' progress. Naming and store metadata: `ASO_RESEARCH.md` §14–15.
+
+---
+
+---
+
+## 0. Current status (2026-12-04) — read this first
+
+**Git:** all of the 2026-12-04 work below is **staged but NOT committed** (last commit `18de046`).
+`hscore.config.js` also has an unstaged change by the owner (real AdMob ad-unit ids). Commit when
+the owner asks.
+
+**Done on 2026-12-04** (details in the sections named):
+- Android perf + smooth scene transition (compositor-only wipe, 60 fps cap on touch, no overlay blur on
+  mobile, board not drawn off-screen) — §6, §10.
+- Final name **Tug & Spool**, studio **Hit Square**, app id **`com.hitsquare.tugspool`** (final) — top, §10.
+- ASO research + store metadata — `ASO_RESEARCH.md` §14–16.
+- In-game SVG logo, app icon (`store/icon/`, spool-as-board, `?v=g`), Play store art (8 screenshots +
+  feature graphic, `store/play/`, `tools/storeArt.mjs`) — §8, §10.
+- Ads through HSCore (interstitial, rewarded, Android banner) + 8 rewarded offers (win multiplier, fail
+  free pin / hearts, booster, free coins, Video Chest, Lucky Spin, daily ×2, hard-level start boost) — §10.
+- Craft UI theme for every popup/header/button, map world cards, HUD card, NEXT tag, toasts, level
+  banner, home screen spools/tagline/Next Picture card — §8.
+- **Hearts** (3 per level from level 3; blocked tap costs one) — §8.
+- Home Next Picture blank-on-launch fix; calmer gameplay sky; all player-facing text in plain English
+  with no "—" (owner rule: keep it that way) — §8.
+- Play Console setup checklist: `store/play/PLAY_CONSOLE_SETUP.md`.
+- **World 10 Golden Loom (L91-100) authored**: remix of every mechanic on big pictures (Spool, Thimble, Scissors,
+  Pincushion, Sewing Machine [hard], Gift, Fox, Penguin, Lion, Peacock [super boss, 6 colors, 4-pin dock]). No new
+  mechanic or intro popup. Phase 1 (100 levels) is complete; after L100 play loops from `loopAfterX` (5) — §5.
+
+**Open items, in order:**
+1. **AdMob App ID**: `AndroidManifest.xml` still has Google's TEST App ID
+   (`ca-app-pub-3940256099942544~3347511713`) while `hscore.config.js` now has the owner's real Android
+   ad-unit ids. Real units do not serve under the test App ID: put the owner's AdMob App ID
+   (`ca-app-pub-2355136911810440~…`, from the AdMob console) in the manifest. Keep `testing: true` until
+   the release build, then set it to `false`.
+2. **APK not rebuilt since the rename** (owner asked to wait for the final build). Final build:
+   `node HSCore/tools/build.js android` → `npx cap sync android` → `HSCore	oolsndroid.cmd
+   bundleRelease` (needs an upload keystore first; see PLAY_CONSOLE_SETUP §8). Uninstall the old
+   `com.arrowbox.puzzle` test app from the phone first.
+3. Test on a real phone: real AdMob rewarded/interstitial/banner, banner padding on home/map, the
+   transitions, hearts. Portal SDK ad calls (Poki/CrazyGames/Playgama) are untested against real SDKs.
+4. Not written yet: **privacy policy** page (required: AdMob), **Data safety** answers (draft table in
+   PLAY_CONSOLE_SETUP §4.6), website + `app-ads.txt`.
+5. Nice to have before launch: rating prompt (in-app review API), cloud save, analytics (Firebase),
+   splash screen + favicon in the new style, tablet screenshots, promo video, USPTO check for the name.
+
+**Owner preferences learned this session:** wants polished, non-flat art that matches the craft theme
+(wood frames, stitched linen, twisted rope); the icon must say "arrow puzzle" at a glance AND show the
+spool; keep UI uncluttered on mobile portrait; plain simple English, no em dashes in game text; don't
+rebuild the APK until asked; the owner often plays in the preview pane, so back up and restore their
+`localStorage` save around any test that changes it.
+
+**Dev tips:** the preview server is `python -m http.server 8080` (`.claude/launch.json`); it lets the
+browser cache JS/CSS, so after edits fetch the changed files with `{cache:'reload'}` and reload.
+Portable Node: `S:\AndroidDev
+ode
+ode.exe`. Store art: `node tools/storeArt.mjs`; icons:
+`python tools/makeIcons.py`.
 
 ---
 
@@ -80,7 +145,10 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `index.html` | All markup, all CSS (incl. responsive rules), inline SVG icon/prop symbols, script tags |
 | `assets/js/audioEngine.js` | `AudioEngine` — Web Audio: SFX, music crossfade, ducking, pause muffle, mute; `<audio>` fallback |
 | `assets/js/viewport.js` | `GameViewport` — sets `body.landscape/portrait/short`, CSS var `--ui`, blocks scroll/zoom/long-press, fires `gameviewport` event |
-| `assets/js/platform.js` | `Platform` — Poki / CrazyGames / Playgama SDK adapter (no-op without an SDK) |
+| `hscore.config.js` + `HSCore/js/{hscore,platform,ads}.js` + `HSCore/css/hscore.css` | HSCore runtime: platform (Poki/Playgama/Android), ads (rewarded + interstitial), build config. Never edit `HSCore/` |
+| `assets/js/platform.js` | `Platform` — the game's adapter on top of HSCore (adds CrazyGames); every ad goes through `HSCore.Ads` |
+| `assets/js/adBanner.js` | `AdBanner` — Android AdMob banner on home + map only |
+| `assets/js/adRewards.js` | `AdRewards` — Free Coins, Video Chest, Lucky Spin, booster / hard-level video offers, `watch(placement)` |
 | `assets/js/homeScene.js` | `SkyShader` (WebGL animated background on every screen) + `HomeProps` (drifting yarn/buttons/needle on home) |
 | `assets/js/uiFx.js` | `UiFx` — screen-space particles: confetti, fireworks, star bursts, sparkles, ambient glints |
 | `assets/js/fxParticles.js` | `FxParticles` — pooled in-game particles + floating text (drawn by the renderer) |
@@ -90,9 +158,10 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `assets/js/arrowRenderer.js` | `ArrowRenderer` — canvas drawing: board, ropes, holders, dock, flights, picture reveal, layout (portrait/landscape) |
 | `assets/js/levelMap.js` | `LevelMap` — world map / level select (own drag scroller); `LevelMap.WORLDS` (10 worlds) |
 | `assets/js/mechanics.js` | `GameMechanics` — registry of level mechanics + content of the "NEW!" intro popup (see §5) |
-| `assets/js/arrowGame.js` | `ArrowBoxGame` — main controller: state, input, rules, boosters, economy, popups, transitions, save |
+| `assets/js/arrowGame.js` | `ArrowBoxGame` — main controller: state, input, rules, boosters, hearts, economy, popups, transitions, save |
+| `assets/js/dailyReward.js` / `albumBook.js` / `threadSkins.js` | Daily gift (with video ×2), picture album, skin shop |
 | `assets/js/debugMenu.js` | Dev-only debug panel (DBG button). Delete its `<script>` tag for release |
-| `assets/Data/levels.json` | 30 generated levels (see §5) |
+| `assets/Data/levels.json` | 100 levels (see §5) |
 | `assets/Data/levelOrder.json` | Play order + `loopAfterX` (endless loop start index) |
 | `assets/Audio/AB/` | All audio actually used (generated) |
 | `assets/UI/Icon-Coin-Button.svg` | The game's coin (gold sewing button with pink thread) |
@@ -100,6 +169,10 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `tools/arrowLevelGen.js` | Level generator + verifier |
 | `tools/makeAudio.js` | Offline synth that renders all audio |
 | `tools/e2e.mjs` | Headless regression test |
+| `tools/makeIcons.py` | Renders `store/icon/icon.html` into every Android mipmap + Play/App Store icons (headless Edge + Pillow) |
+| `tools/storeArt.mjs` | Google Play screenshots + feature graphic from the real game (`store/play/`) |
+| `store/icon/`, `store/play/` | Icon source + outputs; Play art, frame/feature HTML, `PLAY_CONSOLE_SETUP.md` |
+| `ASO_RESEARCH.md` | Name research, keywords, store metadata, listing-art upload list |
 
 ### Legacy files — NOT used by this game (left from another project, "Rope Drop / Drop Ball")
 Safe to ignore; delete when convenient (confirm with the owner first):
@@ -275,11 +348,11 @@ on the home screen when claimable. `save.daily = {day, last}`. Debug menu: "Dail
 | 7 Ribbon Railway | 61–70 | Pulleys ✅ (10 travel pictures Suitcase…Train) | holder skins ✅ |
 | 8 Silk Garden | 71–80 | Chameleon thread ✅ (disguise color = unused color, so counts stay exact; 10 garden pictures Tulip…Rose) | Shuffle booster ✅ |
 | 9 Tapestry Sky | 81–90 | holder sizes 2/4 ✅ + 4-pin docks ✅ (10 sky pictures Cloud…Planet) | Golden Gallery album page ✅ |
-| 10 Golden Loom | 91–100 | remix + giant boss pictures | phase-1 finale |
+| 10 Golden Loom | 91–100 | remix ✅ (sewing kit + big animal pictures Spool…Peacock, up to 12×12) | phase-1 finale |
 Per mechanic: rule in `arrowSolver.js` (+ casual sim) → renderer → game logic → `GameMechanics.register`
 → generator option → 10 levels → owner playtest. ~70 more shapes are needed (add a shape import/draw tool).
-- The map shows all 100 nodes now; levels past the authored count (90) still loop (`loopAfterX`),
-  so level 91+ replays old boards until World 10 is authored.
+- The map shows all 100 nodes; all 100 are authored. Past level 100 play loops from `loopAfterX`
+  (old boards replay) until phase 2 adds worlds.
 - World 4 pictures are drawn at full size in `SHAPES` (no `scale`). Preview new shapes as finished
   pictures before generating (see how `tools/e2e-out/shapes.html` was built from `G.parseShape` +
   `ArrowRenderer.drawPicture`); white details need a tint (`#E4EEF9`) to show on the cream board.
@@ -299,7 +372,16 @@ Key members of `ArrowBoxGame`:
   `checkWinOrLose` → win: picture reveal → `showWin()`; lose: `triggerLose()` → `showFail()`.
 - `update(dt)` advances all animation; `loop()` skips updates while `paused` or `hidden`;
   `timeScale` (debug) scales dt.
-- `transition(fn, evt, label)` = circular wipe used for every screen change.
+- `transition(fn, evt, label)` = circular wipe used for every screen change. It looks like a clip-path circle but animates
+  **only transforms**: `.wipe-clip` (round window) scales, `.wipe-fill` inside it gets the inverse
+  transform (densely sampled keyframes) so the cover stays pinned to the screen. Runs on the compositor; don't go back to
+  `clip-path` (that repainted the whole screen every frame and stuttered on Android). While covered,
+  `wipeCovered` stops the sky shader and board drawing; `fn` runs, then a few frames render under the
+  cover before the reveal.
+- Mobile perf rules: on touch devices (`pointer: coarse`) the board loop and the home sky/props layers
+  are capped at 60 fps (90/120 Hz phones), the board is only drawn while `screen === 'game'`, overlays
+  have no `backdrop-filter`, and map world bands use `content-visibility: auto`. Don't read
+  `getBoundingClientRect()` inside rAF loops (use cached sizes / ResizeObserver).
 - `solverSnapshot()` converts live state → solver state (only when nothing is animating).
 - `levelToken` increments per level start; delayed callbacks check it so stale timers die.
 
@@ -352,6 +434,29 @@ locked, low-opacity props + clouds (seeded placement), own momentum scroller.
 - Win popup sequence: rays, picture thumbnail, stars one by one, coin count-up, coins fly to the
   HUD pill, buttons. Fail: shake-in card, near-miss bar, Continue with 10 s countdown.
 - In-game particles via `state.fx` (`FxParticles`); screen particles via `UiFx` (`#fxTop`, `#fxBack`).
+- **Craft theme** (2026-12-04, block "CRAFT THEME" at the end of the `<style>` in `index.html`): popups
+  are stitched linen in a wooden frame, headers are stitched fabric ribbons (no tail pieces: they drew over
+  the ribbon corners), map world cards are stitched fabric patches (locked = slate fabric, no grey filter),
+  buttons carry a sewn seam (dashed `outline` inset), small buttons are wooden blocks, close = red
+  sewing button, coin pill = navy felt with a green "+", booster tray = wooden shelf. Rewarded buttons
+  use `.btn-ad` (purple + video icon). The map's level nodes are deliberately unchanged (owner likes them).
+- **Hearts** (2026-12-04, `arrowGame.js` MAX_HEARTS = 3, HEART_LEVEL = 3): from level 3 every level starts
+  with 3 hearts (HUD `#hudHearts`; level name, progress thread and hearts share one stitched linen card). Tapping a blocked rope costs one when it
+  bumps (`bonk.costHeart` → `loseHeart()`); a stitched pair costs one. Last heart: warning toast + the Hint
+  booster pulses. 0 hearts → `failReason = 'hearts'` → fail screen "OUT OF HEARTS!" with "+3 ❤" for a
+  video (placement `continue`) or coins; `continueAfterFail` refills hearts instead of adding a pin.
+  One-time intro popup `#modalHearts` (`save.seen.hearts`) in the intro queue. Solver/levels unaffected
+  (hearts only punish wrong taps).
+- Level-start banner = navy felt ribbon; canvas toasts (`drawToast`) are stitched pills: linen (`big`,
+  level names), navy (info), red (`kind: 'warn'`, or text about hearts / not enough / max). The NEXT
+  holder strip above the holders is a stitched linen tag with outlined mini holders.
+- Home screen: the three spools above the logo use `#i-spool3d` (3/4-view wooden spool, thread in
+  currentColor; `#i-spoolart` stays for the wipe emblem and map marker), the tagline sits on a stitched
+  linen tag, and the Next Picture card is linen in a wooden frame.
+- Gameplay sky (`homeScene.js` shader, `uCalm` = 1 in game): the polka dots stay as a faint, slow print
+  with no pulsing so the board keeps the focus; home stays lively.
+- Extra popups from `adRewards.js`: `#modalCoins` (free coins + Video Chest), `#modalSpin` (Lucky Spin),
+  `#modalAdOffer` (generic "watch a video for X"); home side buttons `.home-offers` (SPIN, chest x/3).
 
 ---
 
@@ -383,10 +488,13 @@ locked, low-opacity props + clouds (seeded placement), own momentum scroller.
 
 - `viewport.js` → layouts: portrait (stacked) and landscape (left column holders+dock, board
   right, boosters vertical). Tested 280×653 … 1920×1080. Safe areas via `env(safe-area-inset-*)`.
-- `platform.js`: add the portal SDK `<script>` in `index.html` (URLs in the file header).
-  Hooks wired: loadingFinished, gameplayStart/Stop, happyTime (3 stars), commercialBreak before
-  Next Level / Retry. `rewardedBreak()` exists but no UI uses it yet. **The SDK calls were
-  written from API knowledge and are untested against real SDKs — verify with each portal's docs.**
+- `platform.js` (window.Platform) drives **HSCore** (`HSCore/js/hscore.js` + `platform.js` + `ads.js`,
+  loaded before it in `index.html`, configured in `hscore.config.js`): Poki, Playgama and Android/AdMob
+  come from HSCore; CrazyGames (not in HSCore) is started here and plugged into `HSCore.AdBridge`, so
+  every ad on every platform goes through `HSCore.Ads` (one set of caps and pacing). Game calls:
+  loadingFinished, gameplayStart/Stop, levelStarted/Completed/Failed, happyTime, `commercialBreak(level)`
+  (interstitial; HSCore decides), `rewarded(placement)`, `rewardedLeft`, `hasRewarded`. **Portal SDK
+  calls are untested against the real SDKs — verify in each portal's QA tool.**
 - Game pauses + mutes on `visibilitychange`; Esc toggles pause.
 
 ### Release builds (HSCore submodule, added 2026-12-03)
@@ -398,17 +506,18 @@ ode
 ode.exe HSCore	oolsuild.js all
 ```
 (or `poki` | `crazygames` | `playgama` | `android`). Output in `dist/` (git-ignored):
-`dist/<platform>/` + `dist/arrowbox-<platform>.zip` for the portals, `dist/android/` = Capacitor webDir.
+`dist/<platform>/` + `dist/tugspool-<platform>.zip` for the portals, `dist/android/` = Capacitor webDir.
 Each build injects that portal's SDK `<script>` first in `<head>` plus
 `window.HSCORE_BUILD = { platform, release: true }`, drops `assets/js/debugMenu.js`, shrinks WAVs to
 22 kHz, and copies ONLY the files listed in `build.copy` (≈4 MB; legacy files, backups and tools stay
 out). **Add any new runtime file to `build.copy`**, or the build will miss it.
-- The HSCore runtime (`HSCore/js/*`) is NOT loaded: `assets/js/platform.js` already talks to the SDKs
-  and loading HSCore's platform.js too would init them twice. Adopting HSCore modules later is optional.
+- HSCore runtime files used: `HSCore/js/{hscore,platform,ads}.js` + `HSCore/css/hscore.css` (ad cover and
+  dev mock ad; every class `hs-`). They are in `build.copy`. Never edit files inside `HSCore/`.
 - **Android app** (Capacitor 8, set up 2026-12-03 with `init.js --android`): `android/`,
   `capacitor.config.json` (webDir `dist/android`), `package.json` (Capacitor deps + `hs:*` scripts).
-  `appId` = `com.arrowbox.puzzle` — **TEMPORARY**, to be replaced after ASO research / final name, and
-  it can never change after the first Play upload (`node HSCore/tools/setup.js` applies a new one).
+  `appId` = `com.hitsquare.tugspool` — **FINAL** (2026-12-04; also the iOS bundle id). It can never
+  change after the first Play upload. Name/id live in `hscore.config.js`; `node HSCore/tools/setup.js`
+  copies them into package.json, capacitor.config.json, build.gradle, strings.xml and MainActivity.
   Build (sets JAVA/Gradle/SDK paths for the run only):
   ```powershell
   HSCore	oolsndroid.cmd assembleDebug
@@ -418,7 +527,37 @@ out). **Add any new runtime file to `build.copy`**, or the build will miss it.
   `$env:npm_config_cache='S:\AndroidDev
 pm-cache'` (owner OK: follow HSCore's own paths; never edit
   files inside `HSCore/`). HSCore's tools use `S:\AndroidDev\{node,Gradle,AndroidUser,npm-cache}`.
-- The Android shell includes the AdMob plugin (HSCore template) but the game shows no ads yet.
+- **App icon** (2026-12-04): source art `store/icon/icon.html` (SVG built by a small script, `?v=g`
+  default): **the board is a spool** - wooden flanges top and bottom, the wound barrel is the puzzle
+  board with twisted-rope arrows on it, the red one escaping up over the top flange; no text. Owner
+  rules: the icon must say "arrow puzzle" at a glance AND show the spool clearly (as part of the same
+  object, not hidden or tacked on); flat / busy art reads as cheap. Rejected concepts: `?v=a..f`.
+  `python tools/makeIcons.py` renders it with headless Edge and writes every Android mipmap (adaptive
+  foreground/background layers + legacy square and round) plus `store/icon/play-store-512.png` and
+  `store/icon/app-store-1024.png`. Adaptive art stays inside the 66dp safe circle (scale 0.62; check
+  with `icon.html?layer=full&scale=0.62&guide=1`).
+  `store/icon/preview-masks.png` shows it under circle/squircle/teardrop masks.
+- **Store art** (2026-12-04): `node tools/storeArt.mjs` (own static server + headless Edge over CDP)
+  captures 8 real gameplay shots at 1080×1920 (`store/play/raw/`), frames them with captions
+  (`store/play/frame.html` → `store/play/screenshots/`) and renders the 1024×500 feature graphic
+  (`store/play/feature.html`, redone 2026-12-04 after the owner disliked the icon-art version: real Octopus board + holders cut from the game canvas (`raw/feature-*.png`, `FEATURE_BOARDS`) → rope arrow → the revealed picture card, plus a row of real finished pictures; `node tools/storeArt.mjs --feature` re-does only this). Upload list: ASO_RESEARCH §16; full Play Console checklist: `store/play/PLAY_CONSOLE_SETUP.md`.
+  Headless captures can come out as repeated tiles: the script captures via an explicit clip and
+  retries any image that looks tiled.
+- **Ads (2026-12-04)** — `hscore.config.js` `ads.admob`: the Android rewarded / interstitial / banner ids
+  are the owner's **real** ad units (iOS ones are still Google test ids); `testing: true` stays on until the
+  release build. The manifest `APPLICATION_ID` is still Google's test App ID: replace it (see §0).
+  - Interstitials: Next Level, Retry, Map-from-win, paced by `ads.interstitial` (from level 6, every 2nd
+    level, ≥75 s apart, not within 45 s of a rewarded ad). Portals pace their own.
+  - Banner (Android only, `assets/js/adBanner.js`, AdMob plugin direct — HSCore has no banners): home +
+    map screens, never in gameplay; screens lift by `--ad-banner-h`.
+  - Rewarded placements + daily caps (`ads.dailyCaps`): `multiplier` (win: needle over ×2/×3/×5 →
+    `claimMultiplier`), `continue` (fail: +1 pin free), `booster` (no charges + short of coins → 2 free),
+    `coins` (coin-pill "+": 40+ coins), `spin` (Lucky Spin: 1 free a day, more for a video),
+    `daily` (daily gift ×2), `startBoost` (HARD/SUPER HARD start with +1 pin). Every rewarded ad also
+    counts toward the **Video Chest** (3 a day → 150 coins + Hint + Scissors). Code: `assets/js/adRewards.js`
+    (`save.ads`), win/fail in `arrowGame.js`, daily in `dailyReward.js`.
+  - With no ad provider (release web build without a portal SDK, Playgama site without rewarded)
+    `body.no-rewarded` / `hs-no-rewarded` hides every ad button; dev builds show HSCore's simulated ad.
 - Playgama now gets the v2 bridge URL (HSCore default); `platform.js` still uses the same
   `bridge.initialize()` / `bridge.platform.sendMessage()` calls — verify in Playgama's QA tool.
 - After cloning: `git submodule update --init`. Update HSCore: `git submodule update --remote HSCore`.
@@ -446,8 +585,8 @@ min dock pins, solvable-from-here).
 - Emoji world icons render differently per OS.
 - Flying ropes keep their old paths if the screen rotates mid-flight (cosmetic).
 - One unexplained debug-panel exception was seen once in `refreshInfo()` and never reproduced.
-- Ideas: rewarded-ad option on the fail screen, daily reward, more worlds/levels, rope gloss
-  shader, collection gallery of finished pictures, tutorial hand on level 1.
+- Ideas: more worlds/levels (phase 1 targets 100), rope gloss shader, tutorial hand on level 1,
+  cloud save, rating prompt, analytics. (Done since: rewarded ads on fail, daily reward, album.)
 
 ---
 

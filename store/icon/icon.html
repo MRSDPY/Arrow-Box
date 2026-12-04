@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<!--
+  Tug & Spool app icon: source artwork (1024 x 1024). Rendered to PNG by tools/makeIcons.py.
+    ?v=g          the chosen icon (default): the board IS a spool - wooden flanges top and bottom,
+                  the wound barrel is the puzzle board with twisted-rope arrows on it, the red one
+                  escaping up over the top flange ("spool" and "arrow puzzle" in one object)
+    ?v=a..f       earlier concepts kept for reference (owner rejected: a/c/d spool without a puzzle,
+                  b flat and busy, e no spool, f spool hidden behind the board)
+    &layer=full   background + art     &layer=bg  background only     &layer=fg  art on transparent
+    &scale=1      art size; 0.62 keeps the adaptive foreground inside Android's 66dp safe circle
+    &guide=1      draw that safe circle
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1024px; height: 1024px; overflow: hidden; background: transparent; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<svg id="icon" width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+const q = new URLSearchParams(location.search);
+const V = q.get('v') || 'g', LAYER = q.get('layer') || 'full', SCALE = parseFloat(q.get('scale') || '1');
+const INK = '#10284F';
+
+// ---------- shared paint ----------
+const COLORS = {
+  red:  ['#FF9CB0', '#FF4D6D', '#B3173B', '#7D0E26'],
+  teal: ['#9CF5D8', '#2ED8A3', '#12956C', '#0B5E44'],
+  gold: ['#FFEA9A', '#FFC531', '#E08A12', '#9A5A08'],
+  blue: ['#A6D2FF', '#3A86EC', '#1D4C9E', '#123468'],
+  pink: ['#FFC2E0', '#FF6FB5', '#D23A86', '#8E1E58'],
+  purple: ['#D9C2FF', '#9B6BFF', '#6A3BD6', '#40208C'],
+};
+let defs = `
+  <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C98A4B"/><stop offset="0.35" stop-color="#F8D29A"/><stop offset="0.7" stop-color="#E7A85E"/><stop offset="1" stop-color="#B8763A"/></linearGradient>
+  <linearGradient id="woodDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B8763A"/><stop offset="1" stop-color="#7E4A1E"/></linearGradient>
+  <pattern id="dots" width="84" height="84" patternUnits="userSpaceOnUse" patternTransform="rotate(18)"><circle cx="21" cy="21" r="9" fill="#FFF" fill-opacity="0.12"/><circle cx="63" cy="63" r="6" fill="#FFF" fill-opacity="0.08"/></pattern>`;
+for (const [k, c] of Object.entries(COLORS)) {
+  defs += `<linearGradient id="v_${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="0.45" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient>
+           <linearGradient id="h_${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c[2]}"/><stop offset="0.3" stop-color="${c[0]}"/><stop offset="0.55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient>`;
+}
+
+// thick twisted rope along path d (W = rope width)
+function rope(d, color, W) {
+  const c = COLORS[color];
+  return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="${d}" stroke="${INK}" stroke-width="${W + 30}"/>
+    <path d="${d}" stroke="${c[1]}" stroke-width="${W}"/>
+    <path d="${d}" stroke="${c[3]}" stroke-opacity="0.38" stroke-width="${W}" stroke-dasharray="${(W * 0.26).toFixed(1)} ${(W * 0.38).toFixed(1)}"/>
+    <path d="${d}" stroke="${c[2]}" stroke-opacity="0.55" stroke-width="${(W * 0.34).toFixed(1)}" transform="translate(0 ${(W * 0.3).toFixed(1)})"/>
+    <path d="${d}" stroke="#FFF" stroke-opacity="0.55" stroke-width="${(W * 0.16).toFixed(1)}" transform="translate(0 ${(-W * 0.24).toFixed(1)})"/>
+  </g>`;
+}
+// arrow head with its base centred at (x, y), pointing along angle (deg, 0 = right)
+function head(x, y, ang, color, S) {
+  return `<g transform="translate(${x} ${y}) rotate(${ang})">
+    <path d="M ${-S * 0.12} ${-S * 0.62} L ${S} 0 L ${-S * 0.12} ${S * 0.62} Q ${S * 0.14} 0 ${-S * 0.12} ${-S * 0.62} Z" fill="url(#v_${color})" stroke="${INK}" stroke-width="${S * 0.15}" stroke-linejoin="round"/>
+    <path d="M ${S * 0.1} ${-S * 0.3} L ${S * 0.56} ${-S * 0.05}" stroke="#FFF" stroke-opacity="0.6" stroke-width="${S * 0.1}" stroke-linecap="round"/>
+  </g>`;
+}
+// front-facing spool centred at (0,0): flange width FW, total height H, thread color
+function spool(FW, H, color, id) {
+  const fh = H * 0.13, tw = FW * 0.76, th = H - fh * 2 + 8, c = COLORS[color];
+  let grooves = '', strands = '';
+  for (let y = -th / 2 + th / 8; y < th / 2; y += th / 8) grooves += `M ${-tw / 2 - 4} ${y.toFixed(1)} h ${tw + 8} `;
+  for (let x = -tw / 2 - th * 0.3; x < tw / 2 + 20; x += tw / 4.2) strands += `M ${x.toFixed(1)} ${-th / 2 - 4} l ${(th * 0.17).toFixed(1)} ${th + 8} `;
+  defs += `<clipPath id="tc_${id}"><rect x="${-tw / 2}" y="${-th / 2}" width="${tw}" height="${th}" rx="${tw * 0.12}"/></clipPath>`;
+  const flange = (y) => `
+    <rect x="${-FW / 2}" y="${y + fh * 0.35}" width="${FW}" height="${fh}" rx="${fh / 2}" fill="url(#woodDark)" stroke="${INK}" stroke-width="12"/>
+    <rect x="${-FW / 2}" y="${y}" width="${FW}" height="${fh}" rx="${fh / 2}" fill="url(#wood)" stroke="${INK}" stroke-width="12"/>
+    <path d="M ${-FW / 2 + fh * 0.6} ${y + fh * 0.3} h ${FW * 0.42}" stroke="#FFF" stroke-opacity="0.55" stroke-width="${fh * 0.16}" stroke-linecap="round"/>`;
+  return `<g>
+    <rect x="${-tw / 2 - 6}" y="${-th / 2}" width="${tw + 12}" height="${th}" rx="${tw * 0.12}" fill="${INK}"/>
+    <g clip-path="url(#tc_${id})">
+      <rect x="${-tw / 2}" y="${-th / 2}" width="${tw}" height="${th}" fill="url(#h_${color})"/>
+      <path d="${grooves}" stroke="${c[3]}" stroke-opacity="0.38" stroke-width="${th / 34}"/>
+      <path d="${strands}" stroke="#FFF" stroke-opacity="0.2" stroke-width="${tw / 22}"/>
+    </g>
+    ${flange(H / 2 - fh - fh * 0.35)}
+    ${flange(-H / 2)}
+    <ellipse cx="0" cy="${-H / 2 + fh * 0.5}" rx="${FW * 0.11}" ry="${fh * 0.22}" fill="#5E3517"/>
+  </g>`;
+}
+// yarn ball centred at (x, y), radius r, with wound strands and a loose end
+function yarn(x, y, r, color) {
+  const c = COLORS[color], id = 'yc' + Math.round(x) + Math.round(y);
+  defs += `<clipPath id="${id}"><circle cx="0" cy="0" r="${r}"/></clipPath>
+           <radialGradient id="${id}g" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="${c[0]}"/><stop offset="0.5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></radialGradient>`;
+  let strands = '';
+  [[-35, 0.36, 0], [-35, 0.36, 0.3], [-35, 0.36, -0.32], [50, 0.3, 0.1], [50, 0.3, -0.36], [10, 0.22, 0.52]].forEach(([rot, ry, off]) => {
+    strands += `<ellipse cx="0" cy="${(off * r).toFixed(1)}" rx="${(r * 1.05).toFixed(1)}" ry="${(r * ry).toFixed(1)}" transform="rotate(${rot})" fill="none" stroke="${c[3]}" stroke-opacity="0.42" stroke-width="${(r * 0.07).toFixed(1)}"/>`;
+  });
+  return `<g transform="translate(${x} ${y})">
+    <path d="M ${r * 0.62} ${r * 0.78} C ${r * 1.1} ${r * 1.25}, ${r * 1.65} ${r * 0.95}, ${r * 1.55} ${r * 0.5}" fill="none" stroke="${INK}" stroke-width="${r * 0.3}" stroke-linecap="round"/>
+    <path d="M ${r * 0.62} ${r * 0.78} C ${r * 1.1} ${r * 1.25}, ${r * 1.65} ${r * 0.95}, ${r * 1.55} ${r * 0.5}" fill="none" stroke="${c[1]}" stroke-width="${r * 0.14}" stroke-linecap="round"/>
+    <circle r="${r + 7}" fill="${INK}"/>
+    <circle r="${r}" fill="url(#${id}g)"/>
+    <g clip-path="url(#${id})">${strands}</g>
+    <path d="M ${-r * 0.55} ${-r * 0.42} A ${r * 0.72} ${r * 0.72} 0 0 1 ${-r * 0.05} ${-r * 0.72}" fill="none" stroke="#FFF" stroke-opacity="0.65" stroke-width="${r * 0.11}" stroke-linecap="round"/>
+  </g>`;
+}
+function sparkle(x, y, r, op) {
+  return `<path transform="translate(${x} ${y})" d="M 0 ${-r} Q ${r * 0.16} ${-r * 0.16} ${r} 0 Q ${r * 0.16} ${r * 0.16} 0 ${r} Q ${-r * 0.16} ${r * 0.16} ${-r} 0 Q ${-r * 0.16} ${-r * 0.16} 0 ${-r} Z" fill="#FFF" fill-opacity="${op}"/>`;
+}
+function sunburst(c0, c1, c2, rays) {
+  defs += `<radialGradient id="bgG" cx="50%" cy="46%" r="72%"><stop offset="0" stop-color="${c0}"/><stop offset="0.55" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient>
+           <radialGradient id="bgFade" cx="50%" cy="46%" r="60%"><stop offset="0" stop-color="#FFF" stop-opacity="1"/><stop offset="1" stop-color="#FFF" stop-opacity="0"/></radialGradient>
+           <mask id="rayMask"><rect width="1024" height="1024" fill="url(#bgFade)"/></mask>`;
+  let r = '';
+  for (let i = 0; i < 16; i++) {
+    const a0 = (i / 16) * Math.PI * 2, a1 = a0 + Math.PI / 16;
+    r += `M 512 470 L ${512 + Math.cos(a0) * 900} ${470 + Math.sin(a0) * 900} L ${512 + Math.cos(a1) * 900} ${470 + Math.sin(a1) * 900} Z `;
+  }
+  return `<rect width="1024" height="1024" fill="url(#bgG)"/>
+    <path d="${r}" fill="#FFF" fill-opacity="${rays}" mask="url(#rayMask)"/>
+    <rect width="1024" height="1024" fill="url(#dots)"/>`;
+}
+
+// ---------- concepts (art drawn around 0,0; ~380px radius at scale 1) ----------
+let bg = '', art = '';
+if (V === 'a') {
+  const A_ROPE = 'M -40 120 C -260 160, -380 40, -300 -120 C -250 -230, -120 -300, 10 -290';
+  defs += `<clipPath id="aFront"><rect x="-160" y="-420" width="420" height="190"/></clipPath>`;
+  bg = sunburst('#FFE680', '#FF9A3C', '#E0472F', 0.16);
+  art = `
+    <ellipse cx="0" cy="330" rx="250" ry="34" fill="#7A1F10" fill-opacity="0.3"/>
+    ${rope(A_ROPE, 'red', 72)}
+    ${spool(430, 640, 'teal', 'a')}
+    <g clip-path="url(#aFront)">${rope(A_ROPE, 'red', 72)}</g>
+    ${head(10, -290, -6, 'red', 150)}
+    ${sparkle(250, -270, 46, 0.95)}${sparkle(300, -170, 24, 0.8)}${sparkle(-330, 250, 30, 0.75)}`;
+} else if (V === 'b') {
+  // the game board (arrow puzzle) + the craft theme (spool, yarn ball) on its corners
+  sunburst('#7CC3FF', '#3A86EC', '#1B428C', 0.08);
+  bg = `<rect width="1024" height="1024" fill="url(#bgG)"/><rect width="1024" height="1024" fill="url(#dots)"/>`;
+  const B = 300, cell = 104;           // board half-size, dot spacing
+  let grid = '';
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) grid += `<circle cx="${i * cell}" cy="${j * cell}" r="6" fill="#DCCAA8"/>`;
+  art = `
+    <g transform="rotate(-6)">
+      <rect x="${-B}" y="${-B + 22}" width="${2 * B}" height="${2 * B}" rx="80" fill="#0D2550" fill-opacity="0.35"/>
+      <rect x="${-B}" y="${-B}" width="${2 * B}" height="${2 * B}" rx="80" fill="url(#wood)" stroke="${INK}" stroke-width="16"/>
+      <rect x="${-B + 44}" y="${-B + 44}" width="${2 * B - 88}" height="${2 * B - 88}" rx="48" fill="#FFF7E8" stroke="#C98A4B" stroke-width="6"/>
+      <rect x="${-B + 64}" y="${-B + 64}" width="${2 * B - 128}" height="${2 * B - 128}" rx="34" fill="none" stroke="#E0B27A" stroke-width="7" stroke-dasharray="18 14"/>
+      ${grid}
+      ${rope('M -176 64 L -176 -110', 'teal', 58)}${head(-176, -110, -90, 'teal', 96)}
+      ${rope('M 200 30 L 10 30', 'blue', 58)}${head(10, 30, 180, 'blue', 96)}
+      ${rope('M -84 168 L 20 168', 'gold', 58)}${head(20, 168, 0, 'gold', 96)}
+      ${rope('M -70 -80 L 110 -80 L 110 -285', 'red', 66)}${head(110, -285, -90, 'red', 122)}
+      <path d="M 66 -420 l -14 -34 M 110 -432 l 0 -40 M 154 -420 l 14 -34" stroke="#FFF" stroke-width="13" stroke-linecap="round" stroke-opacity="0.9"/>
+    </g>
+    ${yarn(-262, 262, 92, 'pink')}
+    <g transform="translate(268 226) rotate(8) scale(0.4)">${spool(400, 600, 'purple', 'b')}</g>
+    ${sparkle(-262, -238, 34, 0.9)}`;
+} else if (V === 'd') {
+  // ---- polished hero: 3/4 wooden spool wound with twisted red rope; its free end is the arrow ----
+  defs += `
+    <radialGradient id="dBg" cx="38%" cy="30%" r="85%"><stop offset="0" stop-color="#5AA9FF"/><stop offset="0.45" stop-color="#2F6FE6"/><stop offset="1" stop-color="#16257A"/></radialGradient>
+    <radialGradient id="dBloom" cx="34%" cy="26%" r="45%"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+    <pattern id="dWeave" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M0 5.5h11M11 16.5h11M5.5 11v11M16.5 0v11" stroke="#FFFFFF" stroke-opacity="0.045" stroke-width="3"/></pattern>
+    <filter id="dBlur30" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="30"/></filter>
+    <filter id="dBlur12" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="dBlur4" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+    <linearGradient id="dWoodBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7A4518"/><stop offset="0.18" stop-color="#B9773A"/><stop offset="0.42" stop-color="#F2C78C"/><stop offset="0.62" stop-color="#D99A55"/><stop offset="1" stop-color="#6E3C14"/></linearGradient>
+    <radialGradient id="dWoodTop" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#FFE2B0"/><stop offset="0.55" stop-color="#E9AE68"/><stop offset="1" stop-color="#B8763A"/></radialGradient>
+    <linearGradient id="dThread" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5E0718"/><stop offset="0.16" stop-color="#B0122F"/><stop offset="0.36" stop-color="#FF5D7C"/><stop offset="0.46" stop-color="#FF8AA0"/><stop offset="0.62" stop-color="#E52A4F"/><stop offset="1" stop-color="#4E0513"/></linearGradient>
+    <linearGradient id="dPly" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF9DB0"/><stop offset="0.4" stop-color="#F23F62"/><stop offset="1" stop-color="#A3122F"/></linearGradient>
+    <linearGradient id="dRopeShade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.0"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.0"/></linearGradient>
+    <linearGradient id="dHeadL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB8C6"/><stop offset="1" stop-color="#FF4567"/></linearGradient>
+    <linearGradient id="dHeadR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E0284D"/><stop offset="1" stop-color="#8A0C26"/></linearGradient>`;
+  bg = `<rect width="1024" height="1024" fill="url(#dBg)"/>
+        <rect width="1024" height="1024" fill="url(#dWeave)"/>
+        <rect width="1024" height="1024" fill="url(#dBloom)"/>
+        <circle cx="830" cy="190" r="70" fill="#FFFFFF" fill-opacity="0.06"/><circle cx="170" cy="840" r="110" fill="#FFFFFF" fill-opacity="0.05"/><circle cx="880" cy="760" r="40" fill="#FFFFFF" fill-opacity="0.07"/>`;
+
+  const NS = 'http://www.w3.org/2000/svg', tmpSvg = document.createElementNS(NS, 'svg');
+  document.body.appendChild(tmpSvg);
+  function samples(d, step) {
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); tmpSvg.appendChild(p);
+    const L = p.getTotalLength(), out = [];
+    for (let s = 0; s <= L + 0.01; s += step) {
+      const a = p.getPointAtLength(Math.min(L, s)), b = p.getPointAtLength(Math.min(L, s + 1)), c = p.getPointAtLength(Math.max(0, s - 1));
+      out.push({ x: a.x, y: a.y, ang: Math.atan2(b.y - c.y, b.x - c.x) * 180 / Math.PI });
+    }
+    return out;
+  }
+  // twisted 2-ply rope: dark core + one shaded oval per twist, tilted against the path
+  function plyRope(d, W) {
+    let o = `<path d="${d}" fill="none" stroke="#4A0412" stroke-width="${W + 10}" stroke-linecap="round"/>
+             <path d="${d}" fill="none" stroke="#7E0A22" stroke-width="${W}" stroke-linecap="round"/>`;
+    for (const p of samples(d, W * 0.36)) {
+      o += `<ellipse cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" rx="${(W * 0.5).toFixed(1)}" ry="${(W * 0.19).toFixed(1)}"
+              transform="rotate(${(p.ang + 62).toFixed(1)} ${p.x.toFixed(1)} ${p.y.toFixed(1)})" fill="url(#dPly)" stroke="#7A0A24" stroke-opacity="0.6" stroke-width="1.5"/>`;
+    }
+    // soft light along the top of the rope and shade underneath, so the twists read as one round rope
+    o += `<path d="${d}" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="${W * 0.22}" stroke-linecap="round" transform="translate(-3 ${-W * 0.22})" filter="url(#dBlur4)"/>
+          <path d="${d}" fill="none" stroke="#3A0010" stroke-opacity="0.3" stroke-width="${W * 0.26}" stroke-linecap="round" transform="translate(3 ${W * 0.26})" filter="url(#dBlur4)"/>`;
+    return o;
+  }
+  function arrowHead(p, W) {
+    const L = W * 1.75, B = W * 1.25; // length, half base
+    return `<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.ang.toFixed(1)})">
+      <path d="M ${-W * 0.2} ${-B} L ${L} 0 L ${-W * 0.2} ${B} Q ${W * 0.25} 0 ${-W * 0.2} ${-B} Z" fill="#4A0412" transform="translate(4 10)" opacity="0.5" filter="url(#dBlur4)"/>
+      <path d="M ${-W * 0.2} ${-B} L ${L} 0 L ${W * 0.25} 0 Q ${W * 0.1} ${-B * 0.5} ${-W * 0.2} ${-B} Z" fill="url(#dHeadL)"/>
+      <path d="M ${-W * 0.2} ${B} L ${L} 0 L ${W * 0.25} 0 Q ${W * 0.1} ${B * 0.5} ${-W * 0.2} ${B} Z" fill="url(#dHeadR)"/>
+      <path d="M ${-W * 0.2} ${-B} L ${L} 0 L ${-W * 0.2} ${B} Q ${W * 0.25} 0 ${-W * 0.2} ${-B} Z" fill="none" stroke="#4A0412" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M ${W * 0.1} ${-B * 0.62} L ${L * 0.78} ${-B * 0.12}" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="7" stroke-linecap="round"/>
+    </g>`;
+  }
+
+  // spool geometry (3/4 view): flange ellipses + thread cylinder
+  const FX = 215, FRY = 58, FH = 44, TX = 160, TRY = 44, TOP = -235, BOT = 215;
+  const flange = (y) => `
+    <path d="M ${-FX} ${y} L ${-FX} ${y + FH} A ${FX} ${FRY} 0 0 0 ${FX} ${y + FH} L ${FX} ${y} Z" fill="url(#dWoodBand)" stroke="#4E2A0C" stroke-width="6"/>
+    <ellipse cx="0" cy="${y}" rx="${FX}" ry="${FRY}" fill="url(#dWoodTop)" stroke="#4E2A0C" stroke-width="6"/>
+    <ellipse cx="0" cy="${y}" rx="${FX * 0.72}" ry="${FRY * 0.72}" fill="none" stroke="#9A5E28" stroke-opacity="0.35" stroke-width="3"/>
+    <ellipse cx="0" cy="${y}" rx="${FX * 0.48}" ry="${FRY * 0.48}" fill="none" stroke="#9A5E28" stroke-opacity="0.3" stroke-width="3"/>
+    <path d="M ${-FX * 0.78} ${y - FRY * 0.42} A ${FX * 0.86} ${FRY * 0.86} 0 0 1 ${-FX * 0.1} ${y - FRY * 0.84}" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="7" stroke-linecap="round"/>`;
+  let grooves = '';
+  for (let y = TOP + 26; y < BOT + 30; y += 15) grooves += `M ${-TX} ${y} A ${TX} ${TRY} 0 0 0 ${TX} ${y} `;
+  let shine = '';
+  for (let y = TOP + 33; y < BOT + 30; y += 15) shine += `M ${-TX * 0.5} ${y + TRY * 0.86} A ${TX} ${TRY} 0 0 0 ${-TX * 0.05} ${y + TRY * 0.99} `;
+  defs += `<clipPath id="dThreadClip"><path d="M ${-TX} ${TOP + FH} L ${-TX} ${BOT} A ${TX} ${TRY} 0 0 0 ${TX} ${BOT} L ${TX} ${TOP + FH} Z"/></clipPath>`;
+
+  const ROPE = 'M 96 118 C 250 150, 336 96, 334 -40 L 334 -170';
+  const pts = samples(ROPE, 2), end = pts[pts.length - 1];
+  art = `
+    <ellipse cx="10" cy="${BOT + FH + 40}" rx="260" ry="46" fill="#08103F" fill-opacity="0.55" filter="url(#dBlur30)"/>
+    <path d="${ROPE}" fill="none" stroke="#08103F" stroke-opacity="0.35" stroke-width="80" stroke-linecap="round" transform="translate(16 30)" filter="url(#dBlur12)"/>
+    ${flange(BOT)}
+    <g clip-path="url(#dThreadClip)">
+      <rect x="${-TX}" y="${TOP}" width="${2 * TX}" height="${BOT - TOP + TRY + 10}" fill="url(#dThread)"/>
+      <path d="${grooves}" fill="none" stroke="#4E0513" stroke-opacity="0.45" stroke-width="4"/>
+      <path d="${shine}" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3" stroke-linecap="round"/>
+      <rect x="${-TX}" y="${TOP + FH}" width="${2 * TX}" height="40" fill="#2A0008" fill-opacity="0.35" filter="url(#dBlur12)"/>
+    </g>
+    <path d="M ${-TX} ${TOP + FH} L ${-TX} ${BOT} M ${TX} ${TOP + FH} L ${TX} ${BOT}" stroke="#3A0410" stroke-width="6"/>
+    ${flange(TOP)}
+    <ellipse cx="0" cy="${TOP}" rx="34" ry="10" fill="#3A1D08"/>
+    ${plyRope(ROPE, 74)}
+    ${arrowHead(end, 74)}
+    ${sparkle(-250, -250, 40, 0.9)}${sparkle(-205, -160, 18, 0.7)}`;
+} else if (V === 'e' || V === 'f' || V === 'g') {
+  // ---- polished arrow-puzzle board: twisted-rope arrows on stitched linen, red one escaping ----
+  // e = board only, f = board + a small spool catching the escaping rope (craft accent)
+  const P = {
+    red:  { l: '#FFA3B5', m: '#F23F62', d: '#A3122F', s: '#6A0820', o: '#4A0412' },
+    teal: { l: '#A6F3DA', m: '#22C994', d: '#0E7F5C', s: '#085A40', o: '#053B2A' },
+    gold: { l: '#FFE89E', m: '#FFBE2E', d: '#C77D0A', s: '#8A5206', o: '#5C3603' },
+    blue: { l: '#B0D8FF', m: '#3D8BF0', d: '#1C4FA8', s: '#123A7A', o: '#0B2552' },
+  };
+  for (const [k, c] of Object.entries(P)) {
+    defs += `<linearGradient id="ePly_${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.l}"/><stop offset="0.42" stop-color="${c.m}"/><stop offset="1" stop-color="${c.d}"/></linearGradient>
+             <linearGradient id="eHL_${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.l}"/><stop offset="1" stop-color="${c.m}"/></linearGradient>
+             <linearGradient id="eHR_${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.m}"/><stop offset="1" stop-color="${c.s}"/></linearGradient>`;
+  }
+  defs += `
+    <radialGradient id="eBg" cx="40%" cy="28%" r="88%"><stop offset="0" stop-color="#62B0FF"/><stop offset="0.45" stop-color="#2F6FE6"/><stop offset="1" stop-color="#15237A"/></radialGradient>
+    <radialGradient id="eBloom" cx="36%" cy="22%" r="48%"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.34"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+    <pattern id="eWeave" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M0 5.5h11M11 16.5h11M5.5 11v11M16.5 0v11" stroke="#FFFFFF" stroke-opacity="0.045" stroke-width="3"/></pattern>
+    <pattern id="eLinen" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 2.5h10M0 7.5h10" stroke="#C9A97A" stroke-opacity="0.12" stroke-width="1.6"/><path d="M2.5 0v10M7.5 0v10" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.2"/></pattern>
+    <filter id="eBlur30" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="30"/></filter>
+    <filter id="eBlur10" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="eBlur4" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+    <linearGradient id="eFrame" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#F9D49B"/><stop offset="0.45" stop-color="#E2A05A"/><stop offset="1" stop-color="#A9682E"/></linearGradient>
+    <linearGradient id="eFrameEdge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9A5A22"/><stop offset="1" stop-color="#5E3410"/></linearGradient>
+    <radialGradient id="eFelt" cx="40%" cy="30%" r="85%"><stop offset="0" stop-color="#FFFBF2"/><stop offset="1" stop-color="#F3E3C6"/></radialGradient>
+    <linearGradient id="eWoodBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7A4518"/><stop offset="0.4" stop-color="#F2C78C"/><stop offset="1" stop-color="#6E3C14"/></linearGradient>
+    <radialGradient id="eWoodTop" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#FFE2B0"/><stop offset="1" stop-color="#B8763A"/></radialGradient>
+    <linearGradient id="eSpoolThread" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5E0718"/><stop offset="0.35" stop-color="#FF6A86"/><stop offset="0.6" stop-color="#E52A4F"/><stop offset="1" stop-color="#4E0513"/></linearGradient>`;
+  bg = `<rect width="1024" height="1024" fill="url(#eBg)"/><rect width="1024" height="1024" fill="url(#eWeave)"/><rect width="1024" height="1024" fill="url(#eBloom)"/>
+        <circle cx="850" cy="820" r="90" fill="#FFFFFF" fill-opacity="0.05"/><circle cx="160" cy="860" r="60" fill="#FFFFFF" fill-opacity="0.05"/>`;
+
+  const NS = 'http://www.w3.org/2000/svg', tmp = document.createElementNS(NS, 'svg');
+  document.body.appendChild(tmp);
+  const pathPts = (d, step) => {
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); tmp.appendChild(p);
+    const L = p.getTotalLength(), out = [];
+    for (let s = 0; s <= L + 0.01; s += step) {
+      const a = p.getPointAtLength(Math.min(L, s)), b = p.getPointAtLength(Math.min(L, s + 1)), c = p.getPointAtLength(Math.max(0, s - 1));
+      out.push({ x: a.x, y: a.y, ang: Math.atan2(b.y - c.y, b.x - c.x) * 180 / Math.PI });
+    }
+    return out;
+  };
+  // one game arrow: twisted rope body along d (rounded corners) + bevelled head at the end
+  function ropeArrow(d, col, W) {
+    const c = P[col], pts = pathPts(d, W * 0.36), end = pathPts(d, 2).pop();
+    let o = `<path d="${d}" fill="none" stroke="#0A1240" stroke-opacity="0.45" stroke-width="${W + 14}" stroke-linecap="round" stroke-linejoin="round" transform="translate(8 16)" filter="url(#eBlur10)"/>
+             <path d="${d}" fill="none" stroke="${c.o}" stroke-width="${W + 10}" stroke-linecap="round" stroke-linejoin="round"/>
+             <path d="${d}" fill="none" stroke="${c.s}" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    for (const p of pts.slice(0, -1)) {
+      o += `<ellipse cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" rx="${(W * 0.5).toFixed(1)}" ry="${(W * 0.19).toFixed(1)}" transform="rotate(${(p.ang + 62).toFixed(1)} ${p.x.toFixed(1)} ${p.y.toFixed(1)})" fill="url(#ePly_${col})" stroke="${c.s}" stroke-opacity="0.55" stroke-width="1.5"/>`;
+    }
+    o += `<path d="${d}" fill="none" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="${W * 0.2}" stroke-linecap="round" stroke-linejoin="round" transform="translate(-3 ${-W * 0.22})" filter="url(#eBlur4)"/>`;
+    const L = W * 1.6, B = W * 1.2;
+    o += `<g transform="translate(${end.x.toFixed(1)} ${end.y.toFixed(1)}) rotate(${end.ang.toFixed(1)})">
+      <path d="M ${-W * 0.15} ${-B} L ${L} 0 L ${-W * 0.15} ${B} Q ${W * 0.25} 0 ${-W * 0.15} ${-B} Z" fill="#0A1240" fill-opacity="0.45" transform="translate(8 16)" filter="url(#eBlur10)"/>
+      <path d="M ${-W * 0.15} ${-B} L ${L} 0 L ${W * 0.25} 0 Q ${W * 0.1} ${-B * 0.5} ${-W * 0.15} ${-B} Z" fill="url(#eHL_${col})"/>
+      <path d="M ${-W * 0.15} ${B} L ${L} 0 L ${W * 0.25} 0 Q ${W * 0.1} ${B * 0.5} ${-W * 0.15} ${B} Z" fill="url(#eHR_${col})"/>
+      <path d="M ${-W * 0.15} ${-B} L ${L} 0 L ${-W * 0.15} ${B} Q ${W * 0.25} 0 ${-W * 0.15} ${-B} Z" fill="none" stroke="${c.o}" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M ${W * 0.12} ${-B * 0.6} L ${L * 0.76} ${-B * 0.1}" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="7" stroke-linecap="round"/>
+    </g>`;
+    return o;
+  }
+  // rounded-corner polyline path through grid points
+  const R = 46;
+  function bend(pts) {
+    let d = `M ${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+      const l1 = Math.hypot(x1 - x0, y1 - y0), l2 = Math.hypot(x2 - x1, y2 - y1);
+      const ax = x1 - (x1 - x0) / l1 * R, ay = y1 - (y1 - y0) / l1 * R, bx = x1 + (x2 - x1) / l2 * R, by = y1 + (y2 - y1) / l2 * R;
+      d += ` L ${ax} ${ay} Q ${x1} ${y1} ${bx} ${by}`;
+    }
+    const e = pts[pts.length - 1];
+    return d + ` L ${e[0]} ${e[1]}`;
+  }
+
+  const Bh = 330, inner = 268, cell = 122;
+  let holes = '';
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+    const x = i * cell, y = j * cell;
+    holes += `<circle cx="${x}" cy="${y + 1.5}" r="8" fill="#FFFFFF" fill-opacity="0.9"/><circle cx="${x}" cy="${y}" r="7.5" fill="#C8A274"/>`;
+  }
+  const W = 66;
+  const board = `
+    <rect x="${-Bh}" y="${-Bh + 30}" width="${2 * Bh}" height="${2 * Bh}" rx="86" fill="#0A1240" fill-opacity="0.55" filter="url(#eBlur30)"/>
+    <rect x="${-Bh}" y="${-Bh + 16}" width="${2 * Bh}" height="${2 * Bh}" rx="86" fill="url(#eFrameEdge)"/>
+    <rect x="${-Bh}" y="${-Bh}" width="${2 * Bh}" height="${2 * Bh}" rx="86" fill="url(#eFrame)" stroke="#5E3410" stroke-width="6"/>
+    <rect x="${-Bh + 10}" y="${-Bh + 8}" width="${2 * Bh - 20}" height="${2 * Bh - 20}" rx="78" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="5"/>
+    <rect x="${-inner - 6}" y="${-inner - 6}" width="${2 * inner + 12}" height="${2 * inner + 12}" rx="52" fill="#7A4518"/>
+    <rect x="${-inner}" y="${-inner}" width="${2 * inner}" height="${2 * inner}" rx="46" fill="url(#eFelt)"/>
+    <rect x="${-inner}" y="${-inner}" width="${2 * inner}" height="${2 * inner}" rx="46" fill="url(#eLinen)"/>
+    <rect x="${-inner}" y="${-inner}" width="${2 * inner}" height="${2 * inner}" rx="46" fill="none" stroke="#5E3410" stroke-opacity="0.35" stroke-width="16" filter="url(#eBlur10)"/>
+    <rect x="${-inner + 22}" y="${-inner + 22}" width="${2 * inner - 44}" height="${2 * inner - 44}" rx="30" fill="none" stroke="#D8AE76" stroke-width="5" stroke-dasharray="16 12"/>
+    ${holes}`;
+  const arrows =
+    ropeArrow(bend([[-1.8 * cell, 1.75 * cell], [-1.8 * cell, -0.95 * cell]]), 'teal', W) +
+    ropeArrow(bend([[1.75 * cell, 1.8 * cell], [0.45 * cell, 1.8 * cell]]), 'gold', W) +
+    ropeArrow(bend([[1.8 * cell, 1.05 * cell], [1.8 * cell, -0.55 * cell]]), 'blue', W) +
+    ropeArrow(bend([[-1 * cell, 1 * cell], [-1 * cell, 0], [1 * cell, 0], [1 * cell, -2.75 * cell]]), 'red', W + 6) +
+    `<path d="M ${cell - 58} ${-Bh - 70} l -16 -34 M ${cell} ${-Bh - 84} l 0 -38 M ${cell + 58} ${-Bh - 70} l 16 -34" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-opacity="0.9"/>`;
+
+  let spoolArt = '';
+  if (V === 'f') {
+    // small 3/4 spool at the top-right corner, red thread, sitting on the frame
+    const FX = 104, FRY = 28, FH = 22, TX = 77, TRY = 21, TOP = -118, BOT = 100;
+    const fl = (y) => `<path d="M ${-FX} ${y} L ${-FX} ${y + FH} A ${FX} ${FRY} 0 0 0 ${FX} ${y + FH} L ${FX} ${y} Z" fill="url(#eWoodBand)" stroke="#4E2A0C" stroke-width="4"/>
+                       <ellipse cx="0" cy="${y}" rx="${FX}" ry="${FRY}" fill="url(#eWoodTop)" stroke="#4E2A0C" stroke-width="4"/>`;
+    let gr = ''; for (let y = TOP + 14; y < BOT + 14; y += 9) gr += `M ${-TX} ${y} A ${TX} ${TRY} 0 0 0 ${TX} ${y} `;
+    spoolArt = `<g transform="translate(300 -262) rotate(12)">
+      <ellipse cx="10" cy="${BOT + FH + 14}" rx="120" ry="24" fill="#0A1240" fill-opacity="0.45" filter="url(#eBlur10)"/>
+      ${fl(BOT)}
+      <path d="M ${-TX} ${TOP + FH} L ${-TX} ${BOT} A ${TX} ${TRY} 0 0 0 ${TX} ${BOT} L ${TX} ${TOP + FH} Z" fill="url(#eSpoolThread)" stroke="#3A0410" stroke-width="4"/>
+      <path d="${gr}" fill="none" stroke="#4E0513" stroke-opacity="0.4" stroke-width="2.5"/>
+      <path d="M ${-TX * 0.42} ${TOP + FH + 6} L ${-TX * 0.42} ${BOT + 8}" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="9" stroke-linecap="round"/>
+      ${fl(TOP)}
+      <ellipse cx="0" cy="${TOP}" rx="16" ry="5.5" fill="#3A1D08"/>
+    </g>`;
+  }
+  if (V === 'g') {
+    // g = the board IS a spool: wooden flanges top and bottom, the wound barrel is the puzzle board.
+    // Grid holes and arrows are wrapped onto the barrel's curve so the puzzle sits on the 3D surface.
+    const FX = 318, FRY = 70, FH = 54, BX = 236, TOPY = -330, BOTY = 250, RY = 52; // RY = barrel curve
+    defs += `
+      <linearGradient id="gBarrel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8E7E66"/><stop offset="0.12" stop-color="#D8CBB0"/><stop offset="0.34" stop-color="#FFFBF1"/><stop offset="0.5" stop-color="#FBF1DE"/><stop offset="0.8" stop-color="#D9C8A8"/><stop offset="1" stop-color="#7E6C52"/></linearGradient>
+      <linearGradient id="gBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6E3C14"/><stop offset="0.2" stop-color="#B9773A"/><stop offset="0.45" stop-color="#F2C78C"/><stop offset="0.7" stop-color="#D08D47"/><stop offset="1" stop-color="#5E3210"/></linearGradient>
+      <radialGradient id="gTop" cx="42%" cy="38%" r="70%"><stop offset="0" stop-color="#FFE4B4"/><stop offset="0.6" stop-color="#E8AC66"/><stop offset="1" stop-color="#B27036"/></radialGradient>
+      <radialGradient id="gHole" cx="50%" cy="65%" r="60%"><stop offset="0" stop-color="#1E0E03"/><stop offset="1" stop-color="#5A3212"/></radialGradient>
+      <clipPath id="gBarrelClip"><path d="M ${-BX} ${TOPY - 20} L ${-BX} ${BOTY} A ${BX} ${RY} 0 0 0 ${BX} ${BOTY} L ${BX} ${TOPY - 20} Z"/></clipPath>`;
+
+    // wrap a flat board point onto the barrel: x follows the cylinder, y sags with the curve
+    const U = 1.15;
+    const wrap = (x, y) => {
+      const u = Math.max(-1, Math.min(1, x / BX)) * U;
+      return [BX * Math.sin(u) / Math.sin(U), y + RY * (Math.cos(u) - 1)];
+    };
+    const wrapPath = (d) => {
+      const pts = pathPts(d, 5);
+      return pts.map((p, i) => { const [x, y] = wrap(p.x, p.y); return (i ? 'L ' : 'M ') + x.toFixed(1) + ' ' + y.toFixed(1); }).join(' ');
+    };
+
+    const flangeG = (y, notch) => `
+      <path d="M ${-FX} ${y} L ${-FX} ${y + FH} A ${FX} ${FRY} 0 0 0 ${FX} ${y + FH} L ${FX} ${y} Z" fill="url(#gBand)" stroke="#4E2A0C" stroke-width="8"/>
+      <path d="M ${-FX + 18} ${y + FH * 0.55} A ${FX - 18} ${FRY - 6} 0 0 0 ${FX - 18} ${y + FH * 0.55}" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="6"/>
+      <ellipse cx="0" cy="${y}" rx="${FX}" ry="${FRY}" fill="url(#gTop)" stroke="#4E2A0C" stroke-width="8"/>
+      <ellipse cx="0" cy="${y}" rx="${FX * 0.76}" ry="${FRY * 0.76}" fill="none" stroke="#9A5E28" stroke-opacity="0.3" stroke-width="4"/>
+      <ellipse cx="0" cy="${y}" rx="${FX * 0.52}" ry="${FRY * 0.52}" fill="none" stroke="#9A5E28" stroke-opacity="0.26" stroke-width="4"/>
+      <path d="M ${-FX * 0.8} ${y - FRY * 0.4} A ${FX * 0.88} ${FRY * 0.88} 0 0 1 ${-FX * 0.12} ${y - FRY * 0.86}" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="9" stroke-linecap="round"/>
+      ${notch ? `<path d="M ${FX * 0.62} ${y + FRY * 0.79} l 14 ${FH * 0.62} l 14 ${-FH * 0.62} Z" fill="#3A1D08" transform="translate(-14 0)"/>` : ''}`;
+
+    // wound thread: fine rings following the barrel curve + soft sheen
+    let rings = '', sheen = '';
+    for (let y = TOPY - 10; y < BOTY + 10; y += 11) rings += `M ${-BX} ${y} A ${BX} ${RY} 0 0 0 ${BX} ${y} `;
+    for (let y = TOPY + 6; y < BOTY; y += 22) sheen += `M ${-BX * 0.55} ${y + RY * 0.83} A ${BX} ${RY} 0 0 0 ${-BX * 0.12} ${y + RY * 0.99} `;
+
+    const cellG = 112, c0 = -36;
+    let holesG = '';
+    for (let i = -1.5; i <= 1.5; i += 1) for (let j = -1.5; j <= 1.5; j += 1) {
+      const [x, y] = wrap(i * cellG, c0 + j * cellG + RY);
+      const k = Math.cos(Math.abs(i * cellG / BX) * U); // narrower near the edges
+      holesG += `<ellipse cx="${x.toFixed(1)}" cy="${(y + 1.5).toFixed(1)}" rx="${(8 * k).toFixed(1)}" ry="8" fill="#FFFFFF" fill-opacity="0.85"/>
+                 <ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(7.5 * k).toFixed(1)}" ry="7.5" fill="#A88B62"/>`;
+    }
+    const Wg = 62, A = (pts) => wrapPath(bend(pts.map(([x, y]) => [x, y + RY])));
+    const arrowsG =
+      ropeArrow(A([[-1.5 * cellG, c0 + 1.45 * cellG], [-1.5 * cellG, c0 - 0.95 * cellG]]), 'teal', Wg) +
+      ropeArrow(A([[1.5 * cellG, c0 + 0.55 * cellG], [1.5 * cellG, c0 - 1.0 * cellG]]), 'blue', Wg) +
+      ropeArrow(A([[1.4 * cellG, c0 + 1.6 * cellG], [-0.05 * cellG, c0 + 1.6 * cellG]]), 'gold', Wg);
+    const redD = A([[-0.55 * cellG, c0 + 0.85 * cellG], [-0.55 * cellG, c0 - 0.05 * cellG], [0.5 * cellG, c0 - 0.05 * cellG], [0.5 * cellG, TOPY - 135]]);
+    const redG = ropeArrow(redD, 'red', Wg + 8) +
+      `<path d="M ${0.5 * cellG - 56} ${TOPY - 252} l -16 -32 M ${0.5 * cellG} ${TOPY - 266} l 0 -36 M ${0.5 * cellG + 56} ${TOPY - 252} l 16 -32" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-opacity="0.9"/>`;
+
+    art = `
+      <ellipse cx="14" cy="${BOTY + FH + 58}" rx="${FX + 30}" ry="60" fill="#0A1240" fill-opacity="0.55" filter="url(#eBlur30)"/>
+      ${flangeG(BOTY, false)}
+      <g clip-path="url(#gBarrelClip)">
+        <rect x="${-BX}" y="${TOPY - 20}" width="${2 * BX}" height="${BOTY - TOPY + RY + 30}" fill="url(#gBarrel)"/>
+        <path d="${rings}" fill="none" stroke="#8C7550" stroke-opacity="0.3" stroke-width="2.4"/>
+        <path d="${sheen}" fill="none" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="3" stroke-linecap="round"/>
+        <rect x="${-BX}" y="${TOPY - 20}" width="${2 * BX}" height="70" fill="#2A1404" fill-opacity="0.45" filter="url(#eBlur10)"/>
+        <path d="M ${-BX} ${BOTY - 6} A ${BX} ${RY} 0 0 0 ${BX} ${BOTY - 6}" fill="none" stroke="#2A1404" stroke-opacity="0.45" stroke-width="22" filter="url(#eBlur10)"/>
+        ${holesG}
+      </g>
+      <path d="M ${-BX} ${TOPY} L ${-BX} ${BOTY} M ${BX} ${TOPY} L ${BX} ${BOTY}" stroke="#5E4A2C" stroke-width="7"/>
+      ${arrowsG}
+      ${flangeG(TOPY - FH, true)}
+      <ellipse cx="0" cy="${TOPY - FH}" rx="46" ry="13" fill="url(#gHole)"/>
+      <path d="M -40 ${TOPY - FH - 3} A 46 13 0 0 1 40 ${TOPY - FH - 3}" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3"/>
+      ${redG}
+      ${sparkle(-318, -440, 36, 0.9)}${sparkle(-276, -392, 15, 0.7)}`;
+  }
+  if (V !== 'g') art = `${spoolArt}<g transform="rotate(-5)">${board}${arrows}</g>
+         ${sparkle(-300, -318, 34, 0.9)}${sparkle(-262, -262, 15, 0.7)}`;
+} else {
+  defs += `<radialGradient id="bgG" cx="50%" cy="42%" r="75%"><stop offset="0" stop-color="#B58CFF"/><stop offset="0.55" stop-color="#7B4DE8"/><stop offset="1" stop-color="#3E1E9A"/></radialGradient>`;
+  bg = `<rect width="1024" height="1024" fill="url(#bgG)"/><rect width="1024" height="1024" fill="url(#dots)"/>`;
+  art = `
+    <ellipse cx="-190" cy="345" rx="170" ry="26" fill="#1E0B55" fill-opacity="0.35"/>
+    ${rope('M -110 200 C 40 200, 40 120, 40 40 L 40 -150 C 40 -230, 120 -250, 200 -250', 'gold', 96)}
+    ${head(200, -250, 0, 'gold', 170)}
+    <g transform="translate(-190 160) scale(0.62)">${spool(400, 600, 'gold', 'c')}</g>
+    ${sparkle(250, 40, 44, 0.95)}${sparkle(320, 140, 22, 0.8)}${sparkle(-280, -200, 30, 0.7)}`;
+}
+
+// optical centring per concept (art units, scaled with the art)
+const OFF = { d: [-62, 6], f: [-34, 26], g: [0, 46] }[V] || [0, 0];
+const tx = 512 + OFF[0] * SCALE, ty = 512 + OFF[1] * SCALE;
+document.getElementById('icon').innerHTML = `<defs>${defs}</defs>
+  ${LAYER !== 'fg' ? `<g id="bg">${bg}</g>` : ''}
+  ${LAYER !== 'bg' ? `<g transform="translate(${tx} ${ty}) scale(${SCALE})">${art}</g>` : ''}
+  ${q.get('guide') ? `<circle cx="512" cy="512" r="313" fill="none" stroke="#00FF66" stroke-width="4"/>` : ''}`;
+</script>
+</body>
+</html>

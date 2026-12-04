@@ -90,7 +90,7 @@
   // ------------------------------------------------------------ built-in mechanics
   register('hidden', {
     title: 'Mystery Thread',
-    text: 'Ropes marked <b>?</b> hide their color. It shows the moment nothing blocks them — plan around the surprise!',
+    text: 'A rope with a <b>?</b> hides its color. You see the color as soon as nothing blocks it.',
     detect: (def) => def.arrows.some((a) => a.hidden),
     demo(ctx, w, h, t) {
       // loop (4 s): blocker leaves -> "?" rope reveals pink -> slides off -> reset
@@ -147,7 +147,7 @@
 
   register('rainbow', {
     title: 'Rainbow Thread',
-    text: 'A <b>rainbow</b> rope fits any holder that is still missing a rope, and takes on its color. A little gift — use it wisely!',
+    text: 'A <b>rainbow</b> rope fits any holder. It takes the color of the holder it goes to. Use it well!',
     detect: (def) => def.arrows.some((a) => a.color === 'rainbow'),
     demo(ctx, w, h, t) {
       // loop (3.6 s): rainbow rope flies into the pink holder (2/3 full) -> pink completes
@@ -179,7 +179,7 @@
 
   register('long', {
     title: 'Long Threads',
-    text: 'Bigger pictures, longer ropes! Threads now bend around corners — follow each one to its <b>arrow head</b> to see where it will fly.',
+    text: 'Ropes are longer now and bend around corners. Follow each rope to its <b>arrow head</b>. That is the way it will fly.',
     detect: (def) => def.arrows.filter((a) => a.cells.length >= 4).length >= def.arrows.length * 0.35,
     demo(ctx, w, h, t) {
       // loop (3.4 s): an L-shaped long rope slides along its own path and off to the right
@@ -229,7 +229,7 @@
 
   register('buttons', {
     title: 'Stuck Buttons',
-    text: 'Buttons block ropes too! Clear <b>every rope touching a button</b> and it pops off — opening the way (and dropping a coin).',
+    text: 'Buttons block ropes too. Clear <b>every rope that touches a button</b>. Then the button pops off, opens the way and gives you a coin.',
     detect: (def) => !!(def.buttons && def.buttons.length),
     demo(ctx, w, h, t) {
       // loop (4 s): rope beside the button leaves -> button pops -> rope behind slides out
@@ -254,7 +254,7 @@
 
   register('locks', {
     title: 'Locked Holders',
-    text: 'A padlocked holder opens after the number of ropes shown on its lock have left the board — every tap counts it down. Park its ropes on the dock until then!',
+    text: 'A holder with a lock opens after some ropes leave the board. The number on the lock shows how many. Until then, put its ropes on the dock.',
     detect: (def) => !!(def.boxLocks && def.boxLocks.some((n) => n > 0)),
     demo(ctx, w, h, t) {
       // loop (4.4 s): three ropes leave one by one, lock counts 3 -> 0 and the holder opens
@@ -289,7 +289,7 @@
 
   register('pairs', {
     title: 'Stitched Pairs',
-    text: 'Two ropes sewn together leave <b>together</b>! Both must be free (they never block each other) and both need a spool.',
+    text: 'Two ropes sewn together leave <b>together</b>. Both must be free, and both need a spool.',
     detect: (def) => !!(def.pairs && def.pairs.length),
     demo(ctx, w, h, t) {
       // loop (3.6 s): pink + blue ropes joined by a stitch slide off together
@@ -317,7 +317,7 @@
 
   register('pulleys', {
     title: 'Pulleys',
-    text: 'A pulley turns a rope’s path a <b>quarter turn</b> — its arrow shows which way. Follow the bend to see what blocks it!',
+    text: 'A pulley turns a rope to the side. Its <b>arrow</b> shows which way. Follow the new path to see what blocks it.',
     detect: (def) => !!(def.pulleys && def.pulleys.length),
     demo(ctx, w, h, t) {
       // loop (3.6 s): rope slides right, wraps round the pulley and leaves upwards
@@ -355,7 +355,7 @@
 
   register('chameleon', {
     title: 'Chameleon Thread',
-    text: 'Its color flips every time a holder is cleared — the badge shows what comes next. Send it while it <b>matches a holder</b>; in disguise it just waits on the dock.',
+    text: 'This rope changes color each time a holder is full. The small badge shows its next color. Pull it when it <b>matches a holder</b>.',
     detect: (def) => def.arrows.some((a) => !!a.cham),
     demo(ctx, w, h, t) {
       // loop (4 s): holder clears -> rope flips mint -> pink -> it flies into the pink holder
@@ -397,7 +397,7 @@
 
   register('caps', {
     title: 'Holder Sizes',
-    text: 'Not every holder has 3 spools any more — some take <b>2</b>, some take <b>4</b>. Count the spools before you park ropes on the dock!',
+    text: 'Some holders now have <b>2</b> or <b>4</b> spools, not 3. Count the spools before you put ropes on the dock.',
     detect: (def) => !!(def.boxCaps && def.boxCaps.some((c) => c && c !== 3)),
     demo(ctx, w, h, t) {
       const p = t % 3;
@@ -411,7 +411,7 @@
 
   register('tightDock', {
     title: 'Smaller Dock',
-    text: 'The sky is crowded — the dock has <b>fewer pins</b> here. Every rope you park counts double, so plan ahead (the +1 Pin booster still helps)!',
+    text: 'The dock has <b>fewer pins</b> here, so plan your moves. The +1 Pin booster can help.',
     detect: (def) => (def.dockSize || 5) < 5,
     demo(ctx, w, h, t) {
       const p = t % 2.4;

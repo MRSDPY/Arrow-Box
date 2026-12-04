@@ -1,4 +1,4 @@
-package com.arrowbox.puzzle;
+package com.hitsquare.tugspool;
 
 import com.getcapacitor.BridgeActivity;
 

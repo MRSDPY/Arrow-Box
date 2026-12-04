@@ -1,5 +1,5 @@
-ARROW BOX — Rope Puzzle
-=======================
+TUG & SPOOL — Rope Arrow Puzzle
+===============================
 
 A cozy sewing-themed puzzle: pull rope arrows free, wind them onto matching spool holders,
 and reveal the picture hidden in every level.

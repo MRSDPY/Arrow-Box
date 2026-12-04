@@ -690,7 +690,8 @@
       if (!landscape) {
         const padX = Math.max(12, W * 0.035);
         const areaW = Math.min(W - padX * 2, 440 * k);
-        const boxY = Math.max(30, H * 0.04);
+        // room above the holders for the NEXT tag (centre 17k above them, 25k tall) + a clear gap below the HUD card
+        const boxY = Math.max(44 * k, H * 0.04);
         boxes = makeBoxes(W / 2, boxY, areaW);
         dock = makeDock(W / 2, boxY + boxes.boxH + 16, W - padX * 2, boxes.boxW);
         const boardTop = dock.shelf.y + dock.shelf.h + 34;
@@ -822,6 +823,8 @@
       ctx.restore();
     }
 
+    // Toast: a stitched fabric pill above the board. big = level name (linen), warn = hearts / errors
+    // (red felt), default = info (navy felt).
     drawToast(ctx, state) {
       const t = state.toast;
       if (!t) return;
@@ -830,16 +833,38 @@
       ctx.save();
       ctx.globalAlpha = a;
       const ks = this.layout.scale || 1;
-      ctx.font = '700 ' + Math.round((t.big ? 26 : 16) * ks) + 'px Fredoka, sans-serif';
+      ctx.font = '700 ' + Math.round((t.big ? 24 : 16) * ks) + 'px Fredoka, sans-serif';
       const tw = ctx.measureText(t.text).width;
-      const px = (t.big ? 22 : 16) * ks;
-      const h = (t.big ? 46 : 34) * ks;
-      const x = this.width / 2 - tw / 2 - px;
+      const px = (t.big ? 24 : 18) * ks;
+      const h = (t.big ? 46 : 36) * ks;
+      const w = tw + px * 2;
+      const x = this.width / 2 - w / 2;
       const y = b.y - h / 2 - 2;
-      roundRectPath(ctx, x, y, tw + px * 2, h, h / 2);
-      ctx.fillStyle = t.big ? 'rgba(27, 59, 111, 0.88)' : 'rgba(184, 30, 55, 0.92)';
+      const warn = t.kind === 'warn' || (!t.big && /not enough|no |max|last heart|blocked|heart/i.test(t.text));
+      const pal = t.big
+        ? { edge: '#5E3410', body: '#FFF7E8', seam: '#D3A86C', ink: '#5E3410' }
+        : warn
+          ? { edge: '#7A0E26', body: '#EE3E5E', seam: 'rgba(255,255,255,0.7)', ink: '#FFFFFF' }
+          : { edge: '#10284F', body: '#24508F', seam: 'rgba(255,255,255,0.55)', ink: '#FFFFFF' };
+      roundRectPath(ctx, x, y + 4 * ks, w, h, h / 2);
+      ctx.fillStyle = 'rgba(10, 20, 50, 0.25)';
       ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
+      roundRectPath(ctx, x, y + 3 * ks, w, h, h / 2);
+      ctx.fillStyle = pal.edge;
+      ctx.fill();
+      roundRectPath(ctx, x, y, w, h, h / 2);
+      ctx.fillStyle = pal.body;
+      ctx.fill();
+      ctx.lineWidth = 2.5 * ks;
+      ctx.strokeStyle = pal.edge;
+      ctx.stroke();
+      roundRectPath(ctx, x + 4.5 * ks, y + 4.5 * ks, w - 9 * ks, h - 9 * ks, (h - 9 * ks) / 2);
+      ctx.setLineDash([4 * ks, 3.5 * ks]);
+      ctx.lineWidth = 1.5 * ks;
+      ctx.strokeStyle = pal.seam;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = pal.ink;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(t.text, this.width / 2, y + h / 2 + 1);
@@ -983,48 +1008,77 @@
 
       // Upcoming holders: a little queue of mini boxes
       if (state.boxQueue.length > 0 && rects.length) {
+        // NEXT strip: a stitched linen tag with the upcoming holders as outlined mini boxes
         const right = rects[rects.length - 1].x + rects[rects.length - 1].w;
         const sc = this.layout.scale || 1;
-        const y = rects[0].y - 16 * sc;
+        const y = rects[0].y - 17 * sc;
         const shown = state.boxQueue.slice(0, 6);
-        const bw0 = 16 * sc, bh = 12 * sc;
+        const bw0 = 20 * sc, bh = 15 * sc, gap = 5 * sc, pad = 8 * sc, ph = 25 * sc;
+        const widths = shown.map((_, i) => bw0 * (((state.boxCaps && state.boxCaps[i]) || 3) / 3));
+        const more = state.boxQueue.length - shown.length;
         ctx.save();
-        let rx = right; // right edge of the next mini box
-        for (let i = shown.length - 1; i >= 0; i--) {
+        ctx.font = '700 ' + Math.round(12.5 * sc) + 'px Fredoka, sans-serif';
+        const label = 'NEXT';
+        const plus = more > 0 ? '+' + more : '';
+        const lw = ctx.measureText(label).width;
+        const mw = plus ? ctx.measureText(plus).width + gap : 0;
+        const boxesW = widths.reduce((a, w) => a + w, 0) + gap * (widths.length - 1);
+        const pw = pad + lw + gap * 1.6 + boxesW + mw + pad;
+        const px = right - pw, py = y - ph / 2;
+        // tag: wood edge, linen body, sewn seam
+        roundRectPath(ctx, px, py + 2.5 * sc, pw, ph, ph / 2);
+        ctx.fillStyle = '#5E3410';
+        ctx.fill();
+        roundRectPath(ctx, px, py, pw, ph, ph / 2);
+        ctx.fillStyle = '#FFF7E8';
+        ctx.fill();
+        ctx.lineWidth = 2.2 * sc;
+        ctx.strokeStyle = '#5E3410';
+        ctx.stroke();
+        roundRectPath(ctx, px + 3.5 * sc, py + 3.5 * sc, pw - 7 * sc, ph - 7 * sc, (ph - 7 * sc) / 2);
+        ctx.setLineDash([3.5 * sc, 3 * sc]);
+        ctx.lineWidth = 1.3 * sc;
+        ctx.strokeStyle = '#D3A86C';
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#7A4A1C';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, px + pad, y + 1);
+        let x = px + pad + lw + gap * 1.6;
+        for (let i = 0; i < shown.length; i++) {
           const c = global.ArrowColors.get(shown[i]);
-          const capN = (state.boxCaps && state.boxCaps[i]) || 3;
-          const bw = bw0 * (capN / 3); // wider = more spools
-          const x = rx - bw;
-          roundRectPath(ctx, x, y - bh / 2 + 2, bw, bh, 4);
+          const bw = widths[i];
+          const by = y - bh / 2;
+          roundRectPath(ctx, x, by + 2 * sc, bw, bh, 4 * sc);
           ctx.fillStyle = c.dark;
           ctx.fill();
-          roundRectPath(ctx, x, y - bh / 2, bw, bh - 2, 4);
+          roundRectPath(ctx, x, by, bw, bh - 1 * sc, 4 * sc);
           ctx.fillStyle = c.fill;
           ctx.fill();
-          roundRectPath(ctx, x + 3, y - bh / 2 + 1.5, bw - 6, 2.5, 1.2);
-          ctx.fillStyle = 'rgba(255,255,255,0.55)';
-          ctx.fill();
+          ctx.lineWidth = 1.4 * sc;
+          ctx.strokeStyle = c.dark;
+          ctx.stroke();
+          // three little spools in the box
+          const n = (state.boxCaps && state.boxCaps[i]) || 3;
+          for (let k = 0; k < n; k++) {
+            const sx = x + (bw / n) * (k + 0.5);
+            ctx.fillStyle = 'rgba(255,255,255,0.65)';
+            ctx.fillRect(sx - 1.6 * sc, by + 3 * sc, 3.2 * sc, bh - 7 * sc);
+          }
           if (state.boxLocks && state.boxLocks[i] > 0) {
-            // tiny padlock on locked upcoming holders
             const lx = x + bw / 2, ly = y + 1;
             ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.4 * sc;
             ctx.beginPath(); ctx.arc(lx, ly - 2.2 * sc, 2.2 * sc, Math.PI, 0); ctx.stroke();
             roundRectPath(ctx, lx - 3.2 * sc, ly - 2 * sc, 6.4 * sc, 4.8 * sc, 1.2 * sc);
             ctx.fillStyle = '#FFFFFF'; ctx.fill();
           }
-          rx = x - 4 * sc;
+          x += bw + gap;
         }
-        const more = state.boxQueue.length - shown.length;
-        ctx.font = '700 ' + Math.round(12 * this.layout.scale) + 'px Fredoka, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        const label = 'NEXT' + (more > 0 ? ' +' + more : '');
-        const tw = ctx.measureText(label).width;
-        roundRectPath(ctx, rx - tw - 10 * sc, y - 9 * sc, tw + 12 * sc, 18 * sc, 9 * sc);
-        ctx.fillStyle = 'rgba(16, 45, 95, 0.35)';
-        ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillText(label, rx - 4 * sc, y + 1);
+        if (plus) {
+          ctx.fillStyle = '#7A4A1C';
+          ctx.fillText(plus, x, y + 1);
+        }
         ctx.restore();
       }
     }

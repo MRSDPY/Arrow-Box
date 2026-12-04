@@ -36,7 +36,14 @@
       this.claimBtn = document.getElementById('btnDailyClaim');
       this.shownThisSession = false;
       this.btn.addEventListener('click', () => { game.sound.play('button'); this.open(); });
-      this.claimBtn.addEventListener('click', () => this.claim());
+      this.claimBtn.addEventListener('click', () => this.claim(1));
+      // x2 for a rewarded video (assets/js/adRewards.js, placement "daily")
+      this.doubleBtn = document.getElementById('btnDailyDouble');
+      this.doubleBtn.addEventListener('click', () => {
+        if (!this.available() || !game.adRewards) return;
+        game.sound.play('button');
+        game.adRewards.watch('daily').then((ok) => { if (ok) this.claim(2); });
+      });
       document.getElementById('btnDailyClose').addEventListener('click', () => { game.sound.play('button'); this.close(); });
     }
 
@@ -83,6 +90,10 @@
       });
       this.claimBtn.disabled = !can;
       this.claimBtn.textContent = can ? 'CLAIM' : 'COME BACK TOMORROW';
+      const ad = this.game.adRewards;
+      const dbl = can && ad && ad.available() && ad.left('daily') > 0;
+      this.doubleBtn.style.display = dbl ? '' : 'none';
+      this.claimBtn.classList.toggle('btn-ghost', !!dbl);
     }
 
     open() {
@@ -97,11 +108,13 @@
       this.onHome();
     }
 
-    claim() {
+    claim(mult) {
       if (!this.available()) return;
+      mult = mult || 1;
       const g = this.game;
       const st = this.state;
-      const r = REWARDS[st.day];
+      const base = REWARDS[st.day];
+      const r = Object.assign({}, base, { coins: (base.coins || 0) * mult, n: (base.n || 0) * mult });
       const tile = this.grid.children[st.day];
       if (r.coins) g.save.coins += r.coins;
       if (r.booster) g.save.boosters[r.booster] = (g.save.boosters[r.booster] || 0) + r.n;
@@ -119,7 +132,8 @@
       }
       if (tile) tile.classList.add('claimed');
       this.claimBtn.disabled = true;
-      setTimeout(() => this.close(), 1500);
+      this.doubleBtn.disabled = true;
+      setTimeout(() => { this.doubleBtn.disabled = false; this.close(); }, 1500);
     }
 
     // debug: make today's reward claimable again

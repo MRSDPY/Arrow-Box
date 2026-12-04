@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!--
+  Google Play phone screenshot frame (1080 x 1920). Rendered by tools/storeArt.mjs:
+    frame.html?shot=01-pull&title=PULL%20THE%20ROPES%20FREE&sub=...
+  The game capture comes from raw/<shot>.png (a real 1080x1920 screenshot of the game).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: 'Fredoka'; src: url('../../assets/Fonts/Fredoka-Bold.ttf') format('truetype'); font-weight: 700; }
+  @font-face { font-family: 'Fredoka'; src: url('../../assets/Fonts/Fredoka-SemiBold.ttf') format('truetype'); font-weight: 600; }
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; }
+  body {
+    position: relative; font-family: 'Fredoka', sans-serif;
+    background:
+      radial-gradient(circle at 34% 18%, rgba(255,255,255,0.32), rgba(255,255,255,0) 44%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0 4px, transparent 4px 14px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 4px, transparent 4px 14px),
+      radial-gradient(ellipse at 50% 30%, #62B0FF 0%, #2F6FE6 48%, #15237A 100%);
+  }
+  .dots { position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,255,255,0.12) 0 7px, transparent 8px) 0 0 / 96px 96px; }
+  /* stitched thread that loops behind everything */
+  .thread { position: absolute; inset: 0; }
+  .caption { position: absolute; left: 0; right: 0; top: 78px; display: flex; flex-direction: column; align-items: center; gap: 26px; }
+  .title {
+    font-size: 104px; font-weight: 700; line-height: 1; color: #FFFFFF; letter-spacing: 2px; text-align: center; padding: 0 40px;
+    -webkit-text-stroke: 16px #10284F; paint-order: stroke fill;
+    text-shadow: 0 10px 0 #10284F, 0 22px 30px rgba(5, 15, 50, 0.45);
+  }
+  .sub {
+    padding: 16px 40px 18px; border-radius: 30px; font-size: 44px; font-weight: 700; color: #6E4520;
+    border: 5px solid #5E3410;
+    background: repeating-linear-gradient(0deg, rgba(201,169,122,0.10) 0 3px, transparent 3px 9px), repeating-linear-gradient(90deg, rgba(255,255,255,0.45) 0 3px, transparent 3px 9px), linear-gradient(180deg, #FFFCF4, #F7EAD2);
+    box-shadow: 0 8px 0 #5E3410, 0 18px 30px rgba(5, 15, 50, 0.35);
+    outline: 3px dashed #D3A86C; outline-offset: -13px;
+  }
+  /* the game, in a wooden frame */
+  .frame {
+    position: absolute; left: 50%; top: 452px; width: 790px; height: 1404px; margin-left: -395px; border-radius: 70px; padding: 18px;
+    background: linear-gradient(160deg, #FBDDA8, #E2A05A 45%, #A9682E);
+    box-shadow: 0 0 0 6px #5E3410, 0 16px 0 6px #5E3410, 0 40px 70px rgba(5, 15, 50, 0.55), inset 0 3px 0 rgba(255,255,255,0.6);
+  }
+  .frame::before { content: ''; position: absolute; inset: 7px; border-radius: 63px; border: 3px dashed rgba(94, 52, 16, 0.4); pointer-events: none; }
+  .frame img { display: block; width: 100%; height: 100%; border-radius: 54px; object-fit: cover; box-shadow: 0 0 0 4px #5E3410; }
+  .spark { position: absolute; width: 60px; height: 60px; }
+  .spark path { fill: #FFFFFF; }
+  .yarn { position: absolute; }
+</style>
+</head>
+<body>
+  <div class="dots"></div>
+  <svg class="thread" viewBox="0 0 1080 1920" preserveAspectRatio="none">
+    <path d="M-40 520 C 180 420, 300 700, 120 880 S -60 1320, 160 1500" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="7" stroke-dasharray="26 18" stroke-linecap="round"/>
+    <path d="M1120 760 C 900 860, 860 1120, 1010 1300 S 1160 1700, 960 1960" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="7" stroke-dasharray="26 18" stroke-linecap="round"/>
+  </svg>
+  <svg class="yarn" style="left: 40px; top: 300px; width: 120px; height: 120px;" viewBox="0 0 64 64"><circle cx="30" cy="34" r="22" fill="#FF6FB5"/><g fill="none" stroke="rgba(0,0,0,0.2)" stroke-width="3" stroke-linecap="round"><path d="M12 28c10 4 26 4 36-6M10 38c14 4 30 2 40-10M16 48c10-2 24-8 32-20M24 13c8 8 14 22 12 42"/></g><path d="M18 22c4-6 10-8 16-8" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="4" stroke-linecap="round"/></svg>
+  <svg class="yarn" style="right: 46px; top: 330px; width: 96px; height: 96px;" viewBox="0 0 64 64"><circle cx="30" cy="34" r="22" fill="#FFC531"/><g fill="none" stroke="rgba(0,0,0,0.2)" stroke-width="3" stroke-linecap="round"><path d="M12 28c10 4 26 4 36-6M10 38c14 4 30 2 40-10M16 48c10-2 24-8 32-20M24 13c8 8 14 22 12 42"/></g><path d="M18 22c4-6 10-8 16-8" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="4" stroke-linecap="round"/></svg>
+  <svg class="spark" style="left: 120px; top: 52px;" viewBox="-10 -10 20 20"><path d="M0 -10 Q1.6 -1.6 10 0 Q1.6 1.6 0 10 Q-1.6 1.6 -10 0 Q-1.6 -1.6 0 -10Z"/></svg>
+  <svg class="spark" style="right: 150px; top: 230px; width: 40px; height: 40px;" viewBox="-10 -10 20 20"><path d="M0 -10 Q1.6 -1.6 10 0 Q1.6 1.6 0 10 Q-1.6 1.6 -10 0 Q-1.6 -1.6 0 -10Z"/></svg>
+
+  <div class="caption">
+    <div id="title" class="title"></div>
+    <div id="sub" class="sub"></div>
+  </div>
+  <div class="frame"><img id="shot" alt=""></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById('title').textContent = q.get('title') || '';
+  document.getElementById('sub').textContent = q.get('sub') || '';
+  document.getElementById('shot').src = 'raw/' + (q.get('shot') || '01-pull') + '.png';
+</script>
+</body>
+</html>

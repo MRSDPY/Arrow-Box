@@ -1,6 +1,6 @@
 {
-  "appId": "com.arrowbox.puzzle",
-  "appName": "Arrow Box Puzzle",
+  "appId": "com.hitsquare.tugspool",
+  "appName": "Tug & Spool",
   "webDir": "dist/android",
   "android": {
     "backgroundColor": "#4A34CC",

@@ -37,7 +37,7 @@
 
     void main() {
       vec2 uv = vUv;
-      float t = uTime * mix(1.0, 0.4, uCalm);
+      float t = uTime * mix(1.0, 0.25, uCalm);
       float asp = uRes.x / uRes.y;
       vec2 p = vec2(uv.x * asp, uv.y);
       vec3 col = sky(uv.y);
@@ -59,7 +59,7 @@
         float band = 1.0 - smoothstep(0.0, w, d);
         float edge = 1.0 - smoothstep(0.0, w * 0.18, abs(d - w * 0.65));
         float shimmer = 0.6 + 0.4 * sin(p.x * 9.0 - t * 1.1 + fi);
-        col += vec3(1.0) * (band * 0.055 + edge * 0.05 * shimmer) * (1.0 - uCalm * 0.55);
+        col += vec3(1.0) * (band * 0.055 + edge * 0.05 * shimmer) * (1.0 - uCalm * 0.8);
       }
 
       // drifting polka-dot fabric print
@@ -67,9 +67,10 @@
       vec2 cell = fract(g) - 0.5;
       vec2 id = floor(g);
       float rnd = hash(id);
-      float r = 0.075 + 0.045 * sin(t * 1.4 + rnd * 6.2831);
+      // gameplay (uCalm -> 1): dots stay as a faint fabric print, no pulsing, so the board keeps the eye
+      float r = 0.075 + 0.045 * sin(t * 1.4 + rnd * 6.2831) * (1.0 - uCalm * 0.85);
       float dotm = 1.0 - smoothstep(r - 0.035, r, length(cell));
-      col += vec3(1.0) * dotm * 0.11 * (0.45 + rnd * 0.55);
+      col += vec3(1.0) * dotm * 0.11 * (0.45 + rnd * 0.55) * (1.0 - uCalm * 0.72);
 
       // soft glow + vignette
       col += vec3(1.0, 0.96, 0.85) * 0.08 * (1.0 - smoothstep(0.0, 0.55, length(uv - vec2(0.5, 0.42))));
@@ -77,6 +78,25 @@
       col *= mix(0.84, 1.0, v);
       gl_FragColor = vec4(col, 1.0);
     }`;
+
+  // Cached CSS size of a canvas. Reading getBoundingClientRect() inside rAF forces a synchronous
+  // layout every frame whenever the DOM changed (screen switches, wipe label...) and stutters.
+  function watchSize(canvas) {
+    const box = { w: 0, h: 0, read() { const r = canvas.getBoundingClientRect(); box.w = r.width; box.h = r.height; } };
+    box.read();
+    if (global.ResizeObserver) {
+      new ResizeObserver((es) => {
+        const c = es[0] && es[0].contentRect;
+        if (c) { box.w = c.width; box.h = c.height; }
+      }).observe(canvas);
+    } else {
+      global.addEventListener('resize', box.read);
+      global.addEventListener('orientationchange', box.read);
+    }
+    return box;
+  }
+  // touch devices (often 90/120 Hz): these decorative layers never need more than 60 fps
+  const FPS_CAP = !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
 
   function compile(gl, type, src) {
     const sh = gl.createShader(type);
@@ -120,9 +140,9 @@
       const t0 = performance.now();
       const scale = 0.5; // render at half resolution; the image is soft anyway
 
+      const size = watchSize(canvas);
       function resize() {
-        const r = canvas.getBoundingClientRect();
-        const w = Math.max(1, Math.round(r.width * scale)), h = Math.max(1, Math.round(r.height * scale));
+        const w = Math.max(1, Math.round(size.w * scale)), h = Math.max(1, Math.round(size.h * scale));
         if (canvas.width !== w || canvas.height !== h) {
           canvas.width = w;
           canvas.height = h;
@@ -137,6 +157,7 @@
         // gameplay: 30 fps is plenty for a slow background
         acc += dt;
         if (calm > 0.5 && acc < 1 / 30) return;
+        if (FPS_CAP && acc < 1 / 60 - 0.002) return;
         acc = 0;
         resize();
         gl.uniform2f(uRes, canvas.width, canvas.height);
@@ -224,11 +245,12 @@
       let W = 0, H = 0, dpr = 1, raf = 0, last = 0, t = 0;
       const items = [];
 
+      const size = watchSize(canvas);
+      let acc = 0;
       function resize() {
-        const r = canvas.getBoundingClientRect();
         dpr = Math.min(2, window.devicePixelRatio || 1);
-        if (Math.round(r.width) !== W || Math.round(r.height) !== H) {
-          W = Math.round(r.width); H = Math.round(r.height);
+        if (Math.round(size.w) !== W || Math.round(size.h) !== H) {
+          W = Math.round(size.w); H = Math.round(size.h);
           canvas.width = W * dpr; canvas.height = H * dpr;
         }
       }
@@ -250,8 +272,11 @@
       }
       function frame(now) {
         raf = requestAnimationFrame(frame);
-        const dt = Math.min(0.05, (now - (last || now)) / 1000);
+        acc += (now - (last || now)) / 1000;
         last = now;
+        if (FPS_CAP && acc < 1 / 60 - 0.002) return;
+        const dt = Math.min(0.05, acc);
+        acc = 0;
         t += dt;
         resize();
         if (!items.length) for (let i = 0; i < 16; i++) items.push(spawn(true));

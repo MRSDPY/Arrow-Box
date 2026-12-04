@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Arrow Box Puzzle</string>
-    <string name="title_activity_main">Arrow Box Puzzle</string>
-    <string name="package_name">com.arrowbox.puzzle</string>
-    <string name="custom_url_scheme">com.arrowbox.puzzle</string>
+    <string name="app_name">Tug &amp; Spool</string>
+    <string name="title_activity_main">Tug &amp; Spool</string>
+    <string name="package_name">com.hitsquare.tugspool</string>
+    <string name="custom_url_scheme">com.hitsquare.tugspool</string>
 </resources>
