@@ -52,7 +52,10 @@ the owner asks.
    transitions, hearts. Portal SDK ad calls (Poki/CrazyGames/Playgama) are untested against real SDKs.
 4. Not written yet: **privacy policy** page (required: AdMob), **Data safety** answers (draft table in
    PLAY_CONSOLE_SETUP §4.6), website + `app-ads.txt`.
-5. Nice to have before launch: rating prompt (in-app review API), cloud save, analytics (Firebase),
+5. **Privacy + Firebase (2026-12-04, not committed yet)**: HSCore.Privacy / Analytics / Crashlytics are wired in
+   (§10 "Privacy, analytics, crash reports"). Still needed from the owner: `android/app/google-services.json`
+   (Firebase), AdMob Privacy & messaging messages, Play Console forms. HSCore submodule is on `develop` (142bc05).
+6. Nice to have before launch: rating prompt (in-app review API), cloud save,
    splash screen + favicon in the new style, tablet screenshots, promo video, USPTO check for the name.
 
 **Owner preferences learned this session:** wants polished, non-flat art that matches the craft theme
@@ -561,6 +564,30 @@ pm-cache'` (owner OK: follow HSCore's own paths; never edit
 - Playgama now gets the v2 bridge URL (HSCore default); `platform.js` still uses the same
   `bridge.initialize()` / `bridge.platform.sendMessage()` calls — verify in Playgama's QA tool.
 - After cloning: `git submodule update --init`. Update HSCore: `git submodule update --remote HSCore`.
+
+### Privacy, analytics, crash reports (HSCore develop / 1.1, added 2026-12-04)
+Guide: `HSCore/docs/analytics-and-privacy.md`. Config: `hscore.config.js` `privacy` (terms + privacy URLs on
+hitsquare.studio, `audience: "general"` = Play target ages 13+, so no year-of-birth popup; Google Play Age Signals
+still applies in US states with an age law), `analytics`, `crashlytics`.
+- Boot (`arrowGame.js` end): `HSCore.Platform.whenReady` -> `HSCore.Privacy.run()` -> `new ArrowBoxGame()`.
+  First launch shows Terms of Use; EEA/UK adds Google's consent form + "Help us improve" question. Ads
+  (HSCore.Ads and `adBanner.js`) wait for run() and get the child / under-16 flags. Skipped on Poki/Playgama;
+  **CrazyGames is not skipped yet** (decide before a CrazyGames release).
+- Settings (home only, app + dev builds): "Privacy" row -> `#modalPrivacy` = `HSCore.Privacy.mountSettings`
+  rows + the game's own **Delete my data** (`deleteMyData()`: HSCore only wipes `tugspool_*` keys, our save
+  key is `arrow_box_puzzle_save_v1`).
+- Events via `window.Platform` helpers (`track`, `levelStart/End`, `earnCoins/spendCoins`, `screen`,
+  `reportError`): level_start/level_end (stars, moves, seconds, boosters_used, continues, reason...),
+  earn/spend_virtual_currency (+source / item), tutorial_begin/complete (level 1), booster_used, level_quit,
+  level_continue, shop_opened, skin_bought, album_opened, daily_reward_claimed, video_chest_opened,
+  lucky_spin_prize, popup_opened, privacy_opened; rewarded_ad / interstitial_ad come from HSCore.
+  **Never send age / birth year / `Privacy.state().store`** (Play policy).
+- Crash reports: JS errors automatically; caught ones for save_load, save_write, levels_load, delete_data.
+- Testing: DBG panel "Reset privacy" / "Privacy state" / "Crashlytics: test error"; in the config (dev builds
+  only) `privacy.ump.debugGeography: "EEA"` or `privacy.storeAge: { debug: { status: "SHARED", ageLower: 13,
+  ageUpper: 15 } }`; clear both before release. Events print to the console in dev builds.
+- `tools/e2e.mjs` accepts the Terms popup on first launch. Its L29 360x640 / 844x390 cell-size checks fail
+  (13 / 12 px < 15), also before this change.
 
 ### Release checklist
 1. Build with `HSCore	oolsuild.js` (drops the debug menu and adds the portal SDK automatically).

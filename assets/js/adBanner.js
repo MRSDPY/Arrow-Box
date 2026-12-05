@@ -12,7 +12,7 @@
   'use strict';
 
   const HS = global.HSCore || null;
-  let created = false, visible = false, want = false, height = 0, initP = null;
+  let created = false, visible = false, want = false, height = 0, initP = null, listening = false;
 
   function plugin() {
     const cap = global.Capacitor;
@@ -29,10 +29,18 @@
     document.documentElement.style.setProperty('--ad-banner-h', Math.max(0, Math.round(px)) + 'px');
     global.dispatchEvent(new Event('resize')); // board + canvases re-measure
   }
+  // Same rules as HSCore.Ads: wait for HSCore.Privacy.run() (age gate + Google consent), show nothing
+  // when consent does not allow ads, and initialize AdMob with this player's child / age-of-consent flags.
   function init(p) {
     if (!initP) {
-      initP = Promise.resolve(p.initialize ? p.initialize({ initializeForTesting: !!cfg().testing }) : null).catch(() => {});
-      if (p.addListener) {
+      const Pv = HS && HS.Privacy;
+      initP = Promise.resolve(Pv ? Pv.whenAdsAllowed() : true).then((allowed) => {
+        if (!allowed) { initP = null; throw new Error('ads not allowed by consent'); }
+        const opts = Object.assign({ initializeForTesting: !!cfg().testing }, Pv ? Pv.adOptions() : {});
+        return Promise.resolve(p.initialize ? p.initialize(opts) : null).catch(() => {});
+      });
+      if (p.addListener && !listening) {
+        listening = true;
         p.addListener('bannerAdSizeChanged', (info) => {
           height = (info && info.height) || 0;
           if (want) setPad(height);

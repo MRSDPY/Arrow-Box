@@ -1,10 +1,11 @@
 /*
  * HSCore project config for Tug & Spool (see HSCore/README.md and HSCore/templates/hscore.config.js).
  *
- * This game uses HSCore's BUILD SYSTEM only:
+ * Builds:
  *     S:\AndroidDev\node\node.exe HSCore\tools\build.js all      (or poki | crazygames | playgama | android)
- * It keeps its own runtime (assets/js/platform.js talks to the portal SDKs), so the HSCore runtime
- * modules are not loaded by index.html — loading HSCore/js/platform.js too would start the SDKs twice.
+ * HSCore runtime modules loaded by index.html: hscore, platform, privacy, analytics, crashlytics, ads
+ * (+ hscore.css). The game talks to them through assets/js/platform.js (window.Platform), which also
+ * adds CrazyGames. Save, i18n, screens etc. stay the game's own.
  *
  * Builds go to dist/<platform>/ (+ zips). Each build gets window.HSCORE_BUILD = { platform, release },
  * the portal's SDK <script> first in <head>, and no debug menu.
@@ -32,7 +33,7 @@
      */
     ads: {
       admob: {
-        testing: true,
+        testing: false,
         rewardedIdAndroid: "ca-app-pub-2355136911810440/7963913517",
         rewardedIdIos: "ca-app-pub-3940256099942544/1712485313",
         interstitialIdAndroid: "ca-app-pub-2355136911810440/9276995181",
@@ -53,6 +54,34 @@
       dailyCaps: { coins: 8, spin: 6, multiplier: 25, continue: 12, booster: 15, daily: 1, startBoost: 10, chest: 3 },
     },
 
+    /**
+     * Compliance flow (HSCore/js/privacy.js): HSCore.Privacy.run() at startup (assets/js/arrowGame.js).
+     * Guide: HSCore/docs/analytics-and-privacy.md. audience "general" = Play Console target age
+     * 13-15, 16-17, 18+ (no children): no year-of-birth popup; Google Play Age Signals still applies
+     * where a US state law makes Play share ages. Teens under 16 in the EEA get no analytics.
+     * TODO before a CrazyGames release: privacy.js only skips Poki / Playgama, so the crazygames
+     * build would show the Terms popup too (decide then).
+     */
+    privacy: {
+      termsUrl: "https://hitsquare.studio/terms-of-use/",
+      privacyUrl: "https://hitsquare.studio/privacy-policy/",
+      /** Raise by 1 when the terms change: everyone is asked to accept again. */
+      termsVersion: 1,
+      audience: "general",
+      childAge: 13,
+      consentAge: 16,
+      askAnalytics: true,
+      /** Testing only (dev builds): debugGeography "EEA" = simulated consent form. Keep empty for release. */
+      ump: { debugGeography: "", testDeviceIds: [] },
+    },
+
+    /** Firebase Analytics (HSCore/js/analytics.js; app only, needs android/app/google-services.json). */
+    analytics: { enabled: true, autoScreens: true, adEvents: true, debug: false },
+
+    /** Firebase Crashlytics (HSCore/js/crashlytics.js; app only): native crashes + JavaScript errors.
+     *  consent "analytics" = same answer as analytics. */
+    crashlytics: { enabled: true, consent: "analytics", jsErrors: true, breadcrumbs: true, maxReports: 20 },
+
     platforms: {
       poki: { sdk: "https://game-cdn.poki.com/scripts/v2/poki-sdk.js", zip: true },
       crazygames: { sdk: "https://sdk.crazygames.com/crazygames-sdk-v3.js", zip: true },
@@ -67,6 +96,9 @@
         "hscore.config.js",
         "HSCore/js/hscore.js",
         "HSCore/js/platform.js",
+        "HSCore/js/privacy.js",
+        "HSCore/js/analytics.js",
+        "HSCore/js/crashlytics.js",
         "HSCore/js/ads.js",
         "HSCore/css/hscore.css",
         "assets/Audio/AB",

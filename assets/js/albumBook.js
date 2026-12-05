@@ -73,6 +73,7 @@
 
     open() {
       if (!this.unlocked()) return;
+      if (global.Platform) global.Platform.track('album_opened', { level: this.game.save.level });
       // start on the current world's page
       this.page = Math.min(this.worlds().length - 1, Math.floor((this.game.save.level - 1) / this.perWorld()));
       this.render();
@@ -167,6 +168,7 @@
       }
       g.save.coins += reward;
       g.persistSave();
+      if (global.Platform) global.Platform.earnCoins(reward, this.page < W.length ? 'album_page' : 'album_gold');
       g.flyCoins(this.claimBtn, reward, 8);
       g.sound.play('star3');
       if (global.UiFx) {

@@ -118,6 +118,10 @@
       const tile = this.grid.children[st.day];
       if (r.coins) g.save.coins += r.coins;
       if (r.booster) g.save.boosters[r.booster] = (g.save.boosters[r.booster] || 0) + r.n;
+      if (global.Platform) {
+        global.Platform.track('daily_reward_claimed', { day: st.day + 1, doubled: mult > 1, booster: r.booster || null, coins: r.coins || 0 });
+        global.Platform.earnCoins(r.coins, 'daily_reward');
+      }
       st.day = (st.day + 1) % REWARDS.length;
       st.last = today();
       g.persistSave();

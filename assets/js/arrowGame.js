@@ -131,14 +131,21 @@
               } : null
           };
         }
-      } catch (_) {}
+      } catch (e) {
+        // unreadable save (storage blocked / corrupt JSON): the game starts fresh, so report it
+        if (global.Platform) global.Platform.reportError(e, 'save_load');
+      }
       return { level: 1, sfx: true, music: true, coins: START_COINS, boosters: { hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0, shuffle: 0 }, seen: {}, stars: {} };
     }
 
     persistSave() {
+      if (this.erasing) return; // "Delete my data" is wiping the device: never write the save back
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(this.save));
-      } catch (_) {}
+      } catch (e) {
+        // storage full / blocked: progress is not saved
+        if (this.platform) this.platform.reportError(e, 'save_write');
+      }
     }
 
     bindUI() {
@@ -163,6 +170,7 @@
 
       $('btnHome').addEventListener('click', (e) => {
         this.sound.play('button');
+        this.trackQuit('home');
         $('modalSettings').classList.remove('open');
         this.paused = false;
         this.transition(() => this.showScreen('home'), e);
@@ -170,6 +178,7 @@
 
       $('btnRestart').addEventListener('click', (e) => {
         this.sound.play('button');
+        this.trackQuit('restart');
         $('modalSettings').classList.remove('open');
         this.paused = false;
         this.transition(() => this.startLevel(this.state.level), e, 'LEVEL ' + this.state.level);
@@ -243,6 +252,16 @@
       };
       $('btnCloseSettings').addEventListener('click', closeSettings);
       $('btnResume').addEventListener('click', closeSettings);
+
+      $('btnPrivacy').addEventListener('click', () => {
+        this.sound.play('button');
+        this.openPrivacy();
+      });
+      $('btnClosePrivacy').addEventListener('click', () => {
+        this.sound.play('button');
+        $('modalPrivacy').classList.remove('open');
+        $('modalSettings').classList.add('open'); // back to Settings
+      });
 
       $('toggleSfx').addEventListener('change', (e) => {
         this.save.sfx = e.target.checked;
@@ -405,10 +424,67 @@
       if (document.getElementById('screenHome').classList.contains('active')) this.refreshHomeCard();
     }
 
+    // ------------------------------------------------------------ privacy (HSCore.Privacy)
+    // Shown where HSCore's privacy flow runs: the Android app, and dev builds for testing.
+    // Portals (Poki, CrazyGames, Playgama) handle consent themselves.
+    privacyAvailable() {
+      const HS = global.HSCore;
+      if (!HS || !HS.Privacy || !HS.Platform) return false;
+      return HS.Platform.name === 'android' || !HS.Platform.release;
+    }
+
+    openPrivacy() {
+      const HS = global.HSCore;
+      const box = document.getElementById('privacyRows');
+      if (!this.privacyMounted && HS && HS.Privacy) {
+        this.privacyMounted = true;
+        // HSCore's rows (they refresh themselves when consent changes), but our own "Delete my
+        // data": HSCore only wipes keys that start with savePrefix, and this game's save key
+        // (arrow_box_puzzle_save_v1) is older than that and must keep its name.
+        HS.Privacy.mountSettings(box, { deleteData: false });
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'hs-pv-row is-danger';
+        del.textContent = 'Delete my data';
+        del.addEventListener('click', () => { this.sound.play('button'); this.deleteMyData(); });
+        (box.querySelector('.hs-pv-settings') || box).appendChild(del);
+      }
+      document.getElementById('modalSettings').classList.remove('open'); // one popup at a time
+      document.getElementById('modalPrivacy').classList.add('open');
+      this.sound.play('popup');
+      if (this.platform) this.platform.track('privacy_opened', {});
+    }
+
+    deleteMyData() {
+      const HS = global.HSCore;
+      if (!HS || !HS.Privacy) return;
+      HS.Privacy.dialog({
+        title: 'Delete your data?',
+        text: 'This deletes your progress, coins, settings and privacy choices on this device and resets its analytics ID. You cannot undo this.',
+        buttons: [{ label: 'Cancel', kind: 'secondary', value: false }, { label: 'Delete', kind: 'danger', value: true }]
+      }).then((yes) => {
+        if (!yes) return;
+        this.erasing = true;
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) { if (this.platform) this.platform.reportError(e, 'delete_data'); }
+        // HSCore: its own keys (privacy answers, ad caps), Google consent, analytics id,
+        // unsent crash reports; then reload = a fresh first launch (age gate, terms...)
+        return HS.Privacy.deleteData({ confirm: false, reload: true });
+      });
+    }
+
+    // Analytics: the player left a level from the pause menu (Home / Restart) before it ended
+    trackQuit(action) {
+      const s = this.state;
+      if (!this.platform || !s || s.status !== 'playing') return;
+      this.platform.track('level_quit', { level: s.level, action, moves: s.moves, seconds: Math.round(s.time) });
+    }
+
     openSettings(inGame) {
       const $ = (id) => document.getElementById(id);
       $('settingsTitle').textContent = inGame ? 'PAUSED' : 'SETTINGS';
       $('pauseActions').style.display = inGame ? 'flex' : 'none';
+      // Privacy (consent, terms, delete my data): home Settings only, in the app and dev builds
+      $('btnPrivacy').style.display = !inGame && this.privacyAvailable() ? '' : 'none';
       $('btnResume').style.display = inGame ? 'block' : 'none';
       $('modalSettings').classList.add('open');
       this.sound.setMuffled(true);
@@ -479,17 +555,21 @@
     // Spend a charge, or coins when out of charges. Returns true if paid.
     payBooster(key) {
       const cfg = BOOSTERS[key];
+      let paid = 'charge';
       if ((this.save.boosters[key] || 0) > 0) {
         this.save.boosters[key]--;
       } else if (this.save.coins >= cfg.price) {
         this.save.coins -= cfg.price;
+        paid = 'coins';
         this.updateCoinsUI(true);
+        if (this.platform) this.platform.spendCoins(cfg.price, 'booster_' + key);
       } else {
         this.state.toast = { text: 'Not enough coins', t: 1.4 };
         return false;
       }
       this.state.boostersUsed++;
       this.persistSave();
+      if (this.platform) this.platform.track('booster_used', { type: key, level: this.state.level, paid });
       this.updateBoosterUI();
       return true;
     }
@@ -668,6 +748,10 @@
       this.save.coins -= price;
       s.continues++;
       this.persistSave();
+      if (this.platform) {
+        this.platform.spendCoins(price, 'continue');
+        this.platform.track('level_continue', { level: s.level, reason: s.failReason || 'pins', paid: free ? 'ad' : 'coins', count: s.continues });
+      }
       this.updateCoinsUI(true);
       document.getElementById('overlayFail').classList.remove('open');
       s.status = 'playing';
@@ -774,6 +858,7 @@
     }
 
     showScreen(name) {
+      if (name !== this.screen && this.platform) this.platform.screen(name);
       this.screen = name;
       document.getElementById('screenHome').classList.toggle('active', name === 'home');
       document.getElementById('screenGame').classList.toggle('active', name === 'game');
@@ -895,6 +980,7 @@
         hintArrowId: null,
         blockerArrowId: null,
         blockerFlash: 0,
+        moves: 0, // ropes the player sent off the board (not blocked taps)
         status: 'playing' // 'playing' | 'won' | 'lost'
       };
 
@@ -927,7 +1013,13 @@
       this.renderer.computeLayout(this.state);
       this._hudPct = -1;
       this.paused = false;
-      if (this.platform) { this.platform.gameplayStart(); this.platform.levelStarted(def.level); }
+      if (this.platform) {
+        this.platform.gameplayStart();
+        this.platform.levelStarted(def.level);
+        this.platform.levelStart(def.level, { difficulty: this.difficulty ? this.difficulty.cls : 'normal', replay: def.level < this.save.level });
+        // level 1 teaches the game (there is no separate tutorial)
+        if (def.level === 1 && this.save.level === 1) this.platform.tutorialBegin();
+      }
       this.updateHeartsUI();
       this.updateBoosterUI();
       this.queueUnlocks(def.level);
@@ -1013,6 +1105,7 @@
         if (a !== arrow) { this.startBonk(arrow, cell * 0.12, null); this.stitchTug(arrow); }
         return;
       }
+      s.moves++;
       if (mate) return this.launchPair(arrow, mate);
       this.launchArrow(arrow);
     }
@@ -1210,6 +1303,7 @@
       if (popped && s.status === 'playing' && s.time > 0.05) {
         this.save.coins += popped;
         this.persistSave();
+        if (this.platform) this.platform.earnCoins(popped, 'button');
         // a coin flies from each popped button to the HUD wallet
         const cr = this.canvas.getBoundingClientRect();
         for (const b of s.buttons) {
@@ -1468,6 +1562,14 @@
         this.save.level = Math.max(this.save.level, s.level + 1);
         this.save.coins += reward + bonus;
         this.persistSave();
+        if (this.platform) {
+          this.platform.levelEnd(s.level, true, {
+            stars, moves: s.moves, seconds: Math.round(s.time), boosters_used: s.boostersUsed,
+            continues: s.continues, hearts_left: s.heartsOn ? s.hearts : null, first_clear: firstClear
+          });
+          this.platform.earnCoins(reward + bonus, 'level_win');
+          if (s.level === 1 && firstClear) this.platform.tutorialComplete();
+        }
         this.sound.play('win');
         // Picture reveal: the cleared silhouette lights up as the object it depicts
         s.reveal = { t: 0 };
@@ -1565,7 +1667,15 @@
       const s = this.state;
       s.status = 'lost';
       s.mode = null;
-      if (this.platform) { this.platform.gameplayStop(); this.platform.levelFailed(s.level); }
+      if (this.platform) {
+        this.platform.gameplayStop();
+        this.platform.levelFailed(s.level);
+        const left = s.boxQueue.length + s.activeBoxes.filter((b) => b && !b.leaving).length;
+        this.platform.levelEnd(s.level, false, {
+          reason: s.failReason || 'pins', moves: s.moves, seconds: Math.round(s.time), boosters_used: s.boostersUsed,
+          continues: s.continues, holders_done: Math.max(0, s.queueTotal - left), holders_total: s.queueTotal
+        });
+      }
       this.sound.play('fail');
       const token = this.levelToken;
       setTimeout(() => {
@@ -1688,6 +1798,7 @@
         const extra = this.winBase * (m - 1);
         this.save.coins += extra;
         this.persistSave();
+        if (this.platform) this.platform.earnCoins(extra, 'win_multiplier');
         const panel = document.getElementById('winMult');
         panel.classList.add('claimed');
         document.getElementById('multDone').textContent = '×' + m + '!  +' + extra;
@@ -2166,7 +2277,22 @@
     }
   }
 
+  // Boot: HSCore.Privacy.run() first (age gate, Terms of Use, Google consent; popups only when
+  // needed, a no-op on Poki / Playgama), then the game. Ads and analytics wait for run() too.
   window.addEventListener('DOMContentLoaded', () => {
-    global.arrowBoxGame = new ArrowBoxGame();
+    const HS = global.HSCore;
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      global.arrowBoxGame = new ArrowBoxGame();
+    };
+    if (!HS || !HS.Platform || !HS.Privacy) { start(); return; }
+    HS.Platform.whenReady(() => {
+      HS.Privacy.run().then(start, (e) => {
+        if (HS.Crashlytics) HS.Crashlytics.recordError(e, { where: 'privacy_run' });
+        start();
+      });
+    });
   });
 })(window);

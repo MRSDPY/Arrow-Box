@@ -107,6 +107,7 @@
 
     open() {
       if (!this.unlocked()) return;
+      if (global.Platform) global.Platform.track('shop_opened', { shop: 'skins', level: this.game.save.level });
       this.game.save.seen.skins = true;
       if (this.holdersUnlocked()) this.game.save.seen.holderSkins = true;
       this.game.persistSave();
@@ -149,6 +150,10 @@
         }
         g.save.coins -= sk.price;
         owned.push(key);
+        if (global.Platform) {
+          global.Platform.spendCoins(sk.price, kind + '_' + key);
+          global.Platform.track('skin_bought', { kind, skin: key, price: sk.price });
+        }
         g.updateCoinsUI(true);
         g.sound.play('star3');
         if (global.UiFx) {

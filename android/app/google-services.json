@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "423192140172",
+    "project_id": "tug-and-spool---arrow",
+    "storage_bucket": "tug-and-spool---arrow.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:423192140172:android:93d0443f3386d18bfadea9",
+        "android_client_info": {
+          "package_name": "com.hitsquare.tugspool"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAVc967zpCJgmTJG4ut20skAsLcFpCpvww"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

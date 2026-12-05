@@ -9,11 +9,20 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
-        <!-- AdMob App ID. This is Google's official TEST id; replace it with your own
-             (AdMob > Apps > App settings) before the Play release. -->
+        <!-- AdMob App ID: Tug & Spool's real id (AdMob > Apps > App settings). -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-2355136911810440~2596036762" />
+
+        <!-- Firebase Analytics starts OFF; HSCore/js/analytics.js turns it on once HSCore.Privacy.run()
+             has checked age + consent (so nothing is collected from a child before the age gate). -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
+        <!-- Same for Crashlytics: reports wait on the phone until HSCore/js/crashlytics.js sends or deletes them. -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"

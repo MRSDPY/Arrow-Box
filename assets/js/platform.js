@@ -13,6 +13,8 @@
 //   commercialBreak(level) -> Promise           interstitial when HSCore's pacing allows it
 //   rewarded(placement)   -> Promise<boolean>   true = the player earned the reward
 //   rewardedLeft(placement), hasRewarded(), onMute(fn)
+//   track(name, params), levelStart/levelEnd, earnCoins/spendCoins, screen(name),
+//   tutorialBegin/Complete, reportError(err, where)   analytics + crash reports (HSCore)
 (function (global) {
   'use strict';
 
@@ -144,7 +146,44 @@
 
     adBusy() { return !!(HS && HS.Ads && HS.Ads.busy()); },
 
-    onMute(fn) { listeners.mute.push(fn); }
+    onMute(fn) { listeners.mute.push(fn); },
+
+    // ---- Analytics + crash reports (HSCore.Analytics / HSCore.Crashlytics) ----
+    // Firebase in the Android app only, after HSCore.Privacy.run() allowed it; no-ops on the web,
+    // printed to the console in dev builds. snake_case names, game data only: never personal data,
+    // and never the player's age or birth year (Google Play policy).
+    track(name, params) {
+      try { if (HS && HS.Analytics) HS.Analytics.log(name, params); } catch (_) {}
+    },
+    levelStart(level, extra) {
+      try { if (HS && HS.Analytics) HS.Analytics.levelStart(level, extra); } catch (_) {}
+    },
+    levelEnd(level, success, extra) {
+      try { if (HS && HS.Analytics) HS.Analytics.levelEnd(level, success, extra); } catch (_) {}
+    },
+    // Coins in / out: Firebase's recommended events (earn_virtual_currency / spend_virtual_currency),
+    // plus where the coins came from.
+    earnCoins(value, source) {
+      if (!(value > 0)) return;
+      this.track('earn_virtual_currency', { virtual_currency_name: 'coins', value, source });
+    },
+    spendCoins(value, item) {
+      if (!(value > 0)) return;
+      try { if (HS && HS.Analytics) HS.Analytics.spendCurrency('coins', value, item); } catch (_) {}
+    },
+    // Screen change (home / map / game): screen_view + the Crashlytics "screen" key.
+    screen(name) {
+      try {
+        if (HS && HS.Analytics) HS.Analytics.screen(name);
+        if (HS && HS.Crashlytics) HS.Crashlytics.setKey('screen', name);
+      } catch (_) {}
+    },
+    tutorialBegin() { try { if (HS && HS.Analytics) HS.Analytics.tutorialBegin(); } catch (_) {} },
+    tutorialComplete() { try { if (HS && HS.Analytics) HS.Analytics.tutorialComplete(); } catch (_) {} },
+    // An error the game caught and recovered from: a non-fatal Crashlytics report.
+    reportError(err, where) {
+      try { if (HS && HS.Crashlytics) HS.Crashlytics.recordError(err, { where }); } catch (_) {}
+    }
   };
 
   global.Platform = Platform;

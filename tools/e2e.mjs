@@ -76,6 +76,11 @@ async function main() {
   await size(390, 844, true);
   await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/index.html` });
   await sleep(2500);
+  // first launch: HSCore.Privacy shows the Terms of Use popup and the game starts after Accept
+  if (await ev('!!document.querySelector(".hs-pv.is-terms")')) {
+    await ev('document.querySelector(".hs-pv.is-terms .hs-pv-btn").click(), 1');
+    await sleep(1500);
+  }
 
   console.log('1. load');
   ok(await ev('typeof arrowBoxGame === "object"'), 'game boots');

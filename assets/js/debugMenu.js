@@ -66,6 +66,11 @@
         <button data-a="coins">+500 coins</button><button data-a="boosters">+5 boosters</button>
         <button data-a="unlock">Unlock all</button><button data-a="daily">Daily ready</button><button data-a="reset" class="warn">Reset save</button>
       </div>
+      <h4>Privacy / Firebase (HSCore)</h4>
+      <div class="row">
+        <button data-a="pvreset" class="warn">Reset privacy</button><button data-a="pvstate">Privacy state</button>
+        <button data-a="crasherr">Crashlytics: test error</button>
+      </div>
       <h4>Level info</h4>
       <div id="dbgInfo">–</div>`;
     shell.appendChild(btn);
@@ -222,6 +227,10 @@
           game.checkWinOrLose();
           break;
         case 'lose': if (s && s.status === 'playing') { stopAuto(); game.triggerLose(); } break;
+        // forget the age / terms / consent answers (not the game save) and reload: first launch again
+        case 'pvreset': if (global.HSCore && global.HSCore.Privacy) global.HSCore.Privacy.reset().then(() => location.reload()); break;
+        case 'pvstate': if (global.HSCore && global.HSCore.Privacy) console.log('[privacy]', global.HSCore.Privacy.state()); break;
+        case 'crasherr': if (global.HSCore && global.HSCore.Crashlytics) global.HSCore.Crashlytics.testError(); break;
         case 'reveal': if (s) for (const a of s.arrows) if (a.hidden) { a.hidden = false; a.revealAnim = 1; } break;
         case 'coins': game.save.coins += 500; game.persistSave(); game.updateCoinsUI(true); refreshInfo(); break;
         case 'boosters':

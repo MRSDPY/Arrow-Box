@@ -194,6 +194,8 @@
     }
 
     open(id) {
+      const POPUP = { modalCoins: 'free_coins', modalSpin: 'lucky_spin' };
+      if (POPUP[id] && global.Platform) global.Platform.track('popup_opened', { popup: POPUP[id], level: this.game.save.level });
       document.getElementById(id).classList.add('open');
       this.game.sound.play('popup');
       if (this.game.state && this.game.state.status === 'playing' && document.getElementById('screenGame').classList.contains('active')) {
@@ -244,6 +246,7 @@
         const g = this.game;
         g.save.coins += n;
         g.persistSave();
+        if (global.Platform) global.Platform.earnCoins(n, 'ad_coins');
         g.flyCoins(document.getElementById('btnCoinsAd'), n, 8);
         g.sound.play('coin');
         this.renderCoins();
@@ -263,6 +266,10 @@
       g.save.coins += CHEST_PRIZE.coins;
       for (const [k, n] of Object.entries(CHEST_PRIZE.boosters)) g.save.boosters[k] = (g.save.boosters[k] || 0) + n;
       g.persistSave();
+      if (global.Platform) {
+        global.Platform.track('video_chest_opened', { level: g.save.level });
+        global.Platform.earnCoins(CHEST_PRIZE.coins, 'video_chest');
+      }
       const art = document.getElementById('chestArt');
       art.classList.add('opening');
       setTimeout(() => art.classList.remove('opening'), 900);
@@ -365,9 +372,11 @@
 
     grant(p, fromEl) {
       const g = this.game;
+      if (global.Platform) global.Platform.track('lucky_spin_prize', { coins: p.coins || 0, booster: p.booster || null, jackpot: !!p.jackpot });
       if (p.coins) {
         g.save.coins += p.coins;
         g.persistSave();
+        if (global.Platform) global.Platform.earnCoins(p.coins, 'lucky_spin');
         g.flyCoins(fromEl, p.coins, p.jackpot ? 10 : 7);
       }
       if (p.booster) {

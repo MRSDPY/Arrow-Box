@@ -783,6 +783,41 @@
 
     /* settings rows: sewn patches */
     .setting-row { background: #FFFDF7; border: 2px dashed #E0BE8A; box-shadow: 0 3px 0 #E2C99C; color: #5E3410; }
+    .setting-row .lbl i.green { background: #1DC07B; box-shadow: 0 3px 0 #138F5B; }
+    .setting-link { width: 100%; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; text-align: left; }
+    .setting-link .chev { width: 22px; height: 22px; stroke-width: 3; color: #B98A52; }
+
+    /* privacy popup: HSCore.Privacy.mountSettings rows as sewn patches */
+    .privacy-rows .hs-pv-settings { gap: 10px; }
+    .privacy-rows .hs-pv-row {
+      min-height: 50px; padding: 0 14px; border-radius: 16px; font-size: 17px; font-weight: 600;
+      background: #FFFDF7; border: 2px dashed #E0BE8A; box-shadow: 0 3px 0 #E2C99C; color: #5E3410;
+    }
+    .privacy-rows .hs-pv-row:active { transform: translateY(2px); box-shadow: 0 1px 0 #E2C99C; }
+    .privacy-rows .hs-pv-row.is-danger { color: #C2253F; border-color: #F0B2BE; box-shadow: 0 3px 0 #EBB3BE; }
+    .privacy-rows .hs-pv-row-value { padding: 4px 12px; background: #C9D3E0; color: #FFFFFF; font-size: 14px; }
+    .privacy-rows .hs-pv-row-value.is-on { background: linear-gradient(180deg, #5AF0AE, #1DC07B); color: #FFFFFF; }
+
+    /* HSCore.Privacy popups (age gate, terms, consent, delete): stitched linen in a wooden frame */
+    .hs-pv { background: rgba(12, 30, 62, 0.72); font-family: 'Fredoka', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .hs-pv-card {
+      position: relative; width: min(100%, 340px); border: 9px solid transparent; border-radius: 32px; padding: 26px 20px 22px; color: #5E3410;
+      background: var(--linen-weave), linear-gradient(180deg, var(--linen-hi), var(--linen)) padding-box,
+                  linear-gradient(160deg, var(--wood-hi), var(--wood) 45%, var(--wood-lo)) border-box;
+      box-shadow: 0 0 0 3px var(--wood-edge), 0 9px 0 3px var(--wood-edge), 0 24px 46px rgba(5, 20, 50, 0.5), inset 0 0 0 2px rgba(255,255,255,0.6);
+      outline: 2.5px dashed var(--stitch); outline-offset: -15px;
+    }
+    .hs-pv-title { color: #5E3410; font-size: 26px; }
+    .hs-pv-text { color: #7A5A3A; font-weight: 500; }
+    .hs-pv-inline-link { color: #2E6FD8; }
+    .hs-pv-select { border: 3px solid #E0BE8A; background: #FFFDF7; color: #5E3410; border-radius: 16px; }
+    .hs-pv-btn {
+      position: relative; border: 3px solid rgba(0,0,0,0.16); border-radius: 20px; outline: 2px dashed rgba(255,255,255,0.6); outline-offset: -7px;
+      font-size: 20px; color: #FFFFFF; text-shadow: 0 2px 0 rgba(0,90,50,0.4);
+    }
+    .hs-pv-btn.is-primary { background: linear-gradient(180deg, #5AF0AE, #1DC07B); color: #FFFFFF; box-shadow: 0 5px 0 #138F5B; }
+    .hs-pv-btn.is-secondary { background: linear-gradient(180deg, #FFF7E6, #EAD7B4); color: #7A4A1C; text-shadow: none; box-shadow: 0 5px 0 #B98A52; outline-color: rgba(150,100,50,0.45); }
+    .hs-pv-btn.is-danger { background: linear-gradient(180deg, #FF8A9E, #EE3E5E); box-shadow: 0 5px 0 #A8183A; text-shadow: 0 2px 0 rgba(110,0,30,0.45); }
     .reward-line { background: linear-gradient(180deg, #FFF4D6, #FFDF94); border: 2px solid #D69A3C; box-shadow: 0 3px 0 #B9740C; }
 
     /* map header: back button is a wooden block; the title is a fabric banner */
@@ -986,6 +1021,8 @@
       <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="14" height="13" rx="3"/><path d="M16.5 10.5l5-3v9l-5-3z"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></symbol>
       <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
@@ -1326,11 +1363,24 @@
           <span class="lbl"><i class="orange"><svg class="ico"><use href="#i-music"/></svg></i>Music</span>
           <label class="switch"><input id="toggleMusic" type="checkbox" checked /><span></span></label>
         </div>
+        <button id="btnPrivacy" class="setting-row setting-link press" type="button">
+          <span class="lbl"><i class="green"><svg class="ico"><use href="#i-shield"/></svg></i>Privacy</span>
+          <svg class="ico chev"><use href="#i-chev"/></svg>
+        </button>
         <div id="pauseActions" class="pause-actions">
           <button id="btnHome" class="btn-primary btn-orange"><svg class="ico"><use href="#i-home"/></svg>Home</button>
           <button id="btnRestart" class="btn-primary btn-blue"><svg class="ico"><use href="#i-restart"/></svg>Restart</button>
         </div>
         <button id="btnResume" class="btn-primary" style="margin-top:14px">RESUME</button>
+      </div>
+    </div>
+    <!-- Privacy (HSCore.Privacy): Privacy settings (only where Google requires it), Share usage data,
+         Terms of Use, Privacy Policy, Delete my data. Opened from Settings on the home screen. -->
+    <div id="modalPrivacy" class="overlay">
+      <div class="modal-card">
+        <div class="ribbon green">PRIVACY</div>
+        <button id="btnClosePrivacy" class="modal-close press" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+        <div id="privacyRows" class="privacy-rows"></div>
       </div>
     </div>
     <canvas id="fxTop" class="fx-layer"></canvas>
@@ -1351,6 +1401,9 @@
   <script src="hscore.config.js"></script>
   <script src="HSCore/js/hscore.js"></script>
   <script src="HSCore/js/platform.js"></script>
+  <script src="HSCore/js/privacy.js"></script>
+  <script src="HSCore/js/analytics.js"></script>
+  <script src="HSCore/js/crashlytics.js"></script>
   <script src="HSCore/js/ads.js"></script>
   <script src="assets/js/platform.js"></script>
   <script src="assets/js/adBanner.js"></script>

@@ -309,7 +309,10 @@
           fetch('assets/Data/levelOrder.json'),
           fetch('assets/Data/levels.json')
         ]);
-        if (!orderRes.ok || !levelsRes.ok) return false;
+        if (!orderRes.ok || !levelsRes.ok) {
+          if (global.Platform) global.Platform.reportError(new Error('levels fetch HTTP ' + orderRes.status + '/' + levelsRes.status), 'levels_load');
+          return false;
+        }
         const orderData = JSON.parse(stripLineComments(await orderRes.text()));
         const levelsData = JSON.parse(stripLineComments(await levelsRes.text()));
 
@@ -324,8 +327,9 @@
           loadedLoopAfterX = Math.max(0, Math.min(orderData.order.length - 1, orderData.loopAfterX | 0));
           return true;
         }
-      } catch (_) {
+      } catch (e) {
         // Fallback to procedural generator when running without HTTP server
+        if (global.Platform) global.Platform.reportError(e, 'levels_load');
       }
       return false;
     })();
