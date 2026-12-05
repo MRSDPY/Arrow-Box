@@ -31,6 +31,23 @@ A 20 s video takes about 2 minutes at 30 fps and about 4 minutes at 60 fps. Outp
 | `mystery-rope` | "What color is the ? rope?" + countdown, the rope reveals its color | Shorts (comments) |
 | `one-more-level` | "POV: it's 2 AM and you said just one more level", ends "5 AM" | Shorts, Reels, TikTok (meme) |
 
+### 16:9 Google Ads videos (1920x1080)
+
+Videos with `landscape: true` render on `promo/stage.html`: the real game runs unchanged in a portrait
+iframe in the middle at full height, top captions move to the left panel, and the app icon, logo and a
+changing feature line (`D.brandLines`) stay on the right from the first frame (YouTube ads can be skipped
+after 5 s, so the brand shows at once). The end card is full width: logo on the left, PLAY FREE and the
+official badge on the right. `--landscape` puts any portrait video on the stage as `<id>-16x9.mp4`.
+
+| id | Script | Length |
+|---|---|---|
+| `ad-fail-then-win` | L2: three careless taps, real OUT OF HEARTS, TRY AGAIN, clean solve, picture, end card | 22 s |
+
+```powershell
+S:\AndroidDev\node\node.exe tools\makePromo.mjs ad-fail-then-win   # one 16:9 ad
+S:\AndroidDev\node\node.exe tools\makePromo.mjs all16x9            # every 16:9 ad
+```
+
 Every video ends on the same end card: app icon, logo, a tagline, a pulsing **PLAY FREE** button that
 the hand taps, and a store line under it.
 

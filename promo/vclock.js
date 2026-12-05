@@ -11,6 +11,23 @@
   'use strict';
   if (!/[?&]promo=/.test(location.search)) return;
 
+  // the game inside the 16:9 stage (promo/stage.html): share the stage page's clock, so one step
+  // moves both pages together
+  let P = null;
+  try { if (window.parent !== window && window.parent.__vclock) P = window.parent.__vclock; } catch (_) {}
+  if (P) {
+    window.setTimeout = function (fn, ms) { return P._add(fn, ms, Array.prototype.slice.call(arguments, 2), false); };
+    window.setInterval = function (fn, ms) { return P._add(fn, ms, Array.prototype.slice.call(arguments, 2), true); };
+    window.clearTimeout = window.clearInterval = (id) => P._clear(id);
+    window.requestAnimationFrame = (fn) => P._raf(fn);
+    window.cancelAnimationFrame = (id) => P._cancelRaf(id);
+    performance.now = () => P.now;
+    Date.now = () => P.dateBase + P.now;
+    P._docs.push(document);
+    window.__vclock = P;
+    return;
+  }
+
   const realSetTimeout = window.setTimeout.bind(window);
   const mc = new MessageChannel();
   const tickQ = [];
@@ -25,29 +42,35 @@
   let rafs = new Map();
   let rafSeq = 0;
 
-  window.setTimeout = function (fn, ms) {
-    const args = Array.prototype.slice.call(arguments, 2);
+  function addTimer(fn, ms, args, repeat) {
     const id = ++seq;
-    timers.set(id, { at: now + Math.max(0, +ms || 0), fn, args, seq: id });
+    if (repeat) { const every = Math.max(4, +ms || 0); timers.set(id, { at: now + every, fn, args, every, seq: id }); }
+    else timers.set(id, { at: now + Math.max(0, +ms || 0), fn, args, seq: id });
     return id;
-  };
-  window.setInterval = function (fn, ms) {
-    const args = Array.prototype.slice.call(arguments, 2);
-    const id = ++seq;
-    const every = Math.max(4, +ms || 0);
-    timers.set(id, { at: now + every, fn, args, every, seq: id });
-    return id;
-  };
+  }
+  const addRaf = (fn) => { const id = ++rafSeq; rafs.set(id, fn); return id; };
+  window.setTimeout = function (fn, ms) { return addTimer(fn, ms, Array.prototype.slice.call(arguments, 2), false); };
+  window.setInterval = function (fn, ms) { return addTimer(fn, ms, Array.prototype.slice.call(arguments, 2), true); };
   window.clearTimeout = window.clearInterval = (id) => { timers.delete(id); };
-  window.requestAnimationFrame = (fn) => { const id = ++rafSeq; rafs.set(id, fn); return id; };
+  window.requestAnimationFrame = addRaf;
   window.cancelAnimationFrame = (id) => { rafs.delete(id); };
   performance.now = () => now;
   Date.now = () => dateBase + now;
 
   // ---- animations: CSS animations / transitions / element.animate() follow the virtual clock
   const starts = new WeakMap();
+  const docs = [document]; // + the game frame's document on the 16:9 stage
+  function allAnimations() {
+    const out = [];
+    for (let i = docs.length - 1; i >= 0; i--) {
+      const d = docs[i];
+      if (i && !d.defaultView) { docs.splice(i, 1); continue; } // that frame navigated away
+      try { out.push(...d.getAnimations()); } catch (_) {}
+    }
+    return out;
+  }
   function seekAnimations() {
-    for (const a of document.getAnimations()) {
+    for (const a of allAnimations()) {
       let st = starts.get(a);
       if (st === undefined) {
         // first seen this frame: count it as started now (at most one frame early/late);
@@ -101,6 +124,13 @@
       for (let t = 0; t < ms; t += chunk) await this.step(Math.min(chunk, ms - t));
       return now;
     },
-    realSetTimeout
+    realSetTimeout,
+    dateBase,
+    // used by a child frame (vclock.js in the stage's game iframe)
+    _add: addTimer,
+    _clear: (id) => { timers.delete(id); },
+    _raf: addRaf,
+    _cancelRaf: (id) => { rafs.delete(id); },
+    _docs: docs
   };
 })();

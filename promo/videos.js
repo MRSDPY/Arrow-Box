@@ -352,6 +352,59 @@
     }
   };
 
+  // ================================================================ 16:9 Google Ads (promo/stage.html)
+  // The game runs in the middle at full height; top captions go to the left panel, the logo and a
+  // feature line sit on the right from the first frame (brand inside the 5 s skip window).
+
+  // ---------------------------------------------------------------- L2  fail, then win (20 s)
+  V['ad-fail-then-win'] = {
+    title: 'Fail then win (16:9 ad)',
+    landscape: true,
+    async run(D) {
+      const G = D.game();
+      D.brandLines = ['*100* hand-made levels', 'A picture in *every* level', '*Free* to play'];
+      await D.level(28, { banner: false, reveal: true });
+      D.meta.level = 28;
+      await D.rec();
+      // 0-3 s: three careless taps, every one blocked
+      const t = D.text('Me tapping\nwithout\nlooking 🙈', { size: 50 });
+      D.handStart();
+      for (let i = 0; i < 3 && G.state.status === 'playing'; i++) {
+        const bad = D.blockedRopes()[i] || D.blockedRopes()[0];
+        if (!bad) break;
+        await D.tap(bad, { move: i ? 0.28 : 0.4 });
+        await D.wait(0.22);
+        D.shake(6, 0.3);
+        await D.wait(0.3);
+      }
+      // 3-6 s: the real OUT OF HEARTS popup
+      for (let i = 0; i < 60 && G.state.status === 'playing'; i++) await D.wait(0.05);
+      t.out(0.15);
+      await D.wait(0.5);
+      const t2 = D.text('_GAME OVER_\n💔', { size: 62, anim: 'slam', sound: false });
+      await D.wait(1.3);
+      t2.out(0.15);
+      const t3 = D.text('Okay...\nlet me *actually*\nthink 🧠', { size: 44 });
+      await D.tapEl('#btnRetry', { move: 0.45, hold: 0.15 });
+      for (let i = 0; i < 80 && !(G.state && G.state.status === 'playing' && !G.transitioning); i++) await D.wait(0.05);
+      await D.wait(0.8);
+      D.hideBanner();
+      // 6-15 s: a clean solve
+      await D.playPlan(Infinity, { speed: 1.4, move: 0.22, maxTime: 2.4 });
+      t3.out();
+      const t4 = D.text('~Look~ before\nyou *pull* 👀', { size: 50 });
+      await D.playPlan(Infinity, { speed: 1.5, move: 0.2, maxTime: 2.2 });
+      t4.out();
+      await D.jumpCut(8);
+      const t5 = D.text('Every rope\n*free* ✨', { size: 50 });
+      await D.finish({ speed: 1.6, move: 0.18 });
+      t5.out(0.15);
+      D.showHand(false);
+      // 15-20 s: picture reveal, end card
+      await reveal(D, 'Easy when\nyou *see* it 😎', { size: 52, hold: 2.0, sub: 'Look before you *tug*.' });
+    }
+  };
+
   // ---------------------------------------------------------------- H8  scissors rescue
   V['scissors-save'] = {
     title: 'Stuck rope? Cut it',

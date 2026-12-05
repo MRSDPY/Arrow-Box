@@ -44,9 +44,11 @@ const PORT = 8800 + Math.floor(Math.random() * 90);
 const DBG = 9400 + Math.floor(Math.random() * 90);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const LANDSCAPE = flag('--landscape');
-// 1080 x 1920 portrait, or 1920 x 1080 with --landscape (Google Ads / Play listing video)
-const VIEW = LANDSCAPE ? { width: 768, height: 432, deviceScaleFactor: 2.5, mobile: true } : { width: 432, height: 768, deviceScaleFactor: 2.5, mobile: true };
-const SUFFIX = LANDSCAPE ? '-16x9' : '';
+// 1080 x 1920 portrait, or 1920 x 1080 for videos with `landscape: true` (Google Ads) or with
+// --landscape (any video on the 16:9 stage, saved as <id>-16x9.mp4)
+const PORTRAIT_VIEW = { width: 432, height: 768, deviceScaleFactor: 2.5, mobile: true };
+const LANDSCAPE_VIEW = { width: 768, height: 432, deviceScaleFactor: 2.5, mobile: false };
+let VIEW = PORTRAIT_VIEW;
 
 // a believable save: everything seen (no tutorial popups), boosters stocked, worlds 1-10 open
 function seedSave() {
@@ -66,7 +68,7 @@ function seedSave() {
 
 // Detect a "tiled" capture: the top-left block repeated down the image. Rows y and y + p match for
 // some period p (real frames never do over a whole tile height). Runs in the page, off the clock.
-const TILE_CHECK = `window.__tiled = async (b64) => {
+const TILE_CHECK = `window.__tiled = async (b64, fx0, fx1) => {
   const bin = atob(b64), u = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   const bmp = await createImageBitmap(new Blob([u], { type: 'image/jpeg' }));
@@ -74,7 +76,9 @@ const TILE_CHECK = `window.__tiled = async (b64) => {
   const c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true });
   x.drawImage(bmp, 0, 0); bmp.close();
   const d = x.getImageData(0, 0, W, H).data;
-  const cols = []; for (let cx = 3; cx < W; cx += 9) cols.push(cx);
+  // 16:9 stage: only look at the game column (the side background is a repeating dot pattern)
+  const x0 = Math.floor(W * (fx0 || 0)), x1 = Math.floor(W * (fx1 || 1));
+  const cols = []; for (let cx = x0 + 3; cx < x1; cx += 9) cols.push(cx);
   const row = (y) => cols.map((cx) => { const i = (y * W + cx) * 4; return d[i] + d[i + 1] + d[i + 2]; });
   const rows = []; for (let y = 0; y < H; y++) rows.push(row(y));
   const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
@@ -133,22 +137,30 @@ async function navigate(url) {
 async function listVideos() {
   await navigate(BASE + '/promo/encoder.html');
   await evaluate(fs.readFileSync(path.join(ROOT, 'promo', 'videos.js'), 'utf8'));
-  return evaluate('Object.entries(PromoVideos).map(([k, v]) => [k, v.title])');
+  return evaluate('Object.entries(PromoVideos).map(([k, v]) => [k, v.title, !!v.landscape])');
 }
 
-async function render(id) {
-  console.log(`\n▶ ${id} (${FPS} fps${DRAFT ? ', draft' : ''})`);
-  const name = id + SUFFIX;
+async function render(id, landscape) {
+  const land = LANDSCAPE || landscape;
+  VIEW = land ? LANDSCAPE_VIEW : PORTRAIT_VIEW;
+  await cdp('Emulation.setDeviceMetricsOverride', VIEW);
+  console.log(`\n▶ ${id} (${FPS} fps${DRAFT ? ', draft' : ''}${land ? ', 16:9' : ''})`);
+  const name = id + (LANDSCAPE && !landscape ? '-16x9' : '');
   const dir = path.join(OUT, name + '-frames');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   await navigate(BASE + '/index.html?seed=1');
   await evaluate(`localStorage.clear(); localStorage.setItem('arrow_box_puzzle_save_v1', ${JSON.stringify(JSON.stringify(seedSave()))}); true`);
-  await navigate(BASE + '/index.html?promo=' + encodeURIComponent(id));
-  await evaluate(fs.readFileSync(path.join(ROOT, 'promo', 'director.js'), 'utf8'));
-  await evaluate(fs.readFileSync(path.join(ROOT, 'promo', 'videos.js'), 'utf8'));
+  // portrait: the game page itself; 16:9: promo/stage.html with the game in an iframe (scripts go
+  // into the game frame, the stage page shares its clock and shows the captions / end card)
+  await navigate(BASE + (land ? '/promo/stage.html' : '/index.html') + '?promo=' + encodeURIComponent(id));
+  const inGame = (src) => land ? `document.getElementById('game').contentWindow.eval(${JSON.stringify(src)}); true` : src;
+  await evaluate(inGame(fs.readFileSync(path.join(ROOT, 'promo', 'director.js'), 'utf8')));
+  await evaluate(inGame(fs.readFileSync(path.join(ROOT, 'promo', 'videos.js'), 'utf8')));
   // no Terms / consent popups in videos (time is frozen, so the boot has not asked yet)
-  await evaluate(`if (window.HSCore && HSCore.Privacy) HSCore.Privacy.run = () => Promise.resolve({ done: true }); true`);
+  await evaluate(inGame(`if (window.HSCore && HSCore.Privacy) HSCore.Privacy.run = () => Promise.resolve({ done: true }); true`));
+  if (land) await evaluate(`{ const F = document.getElementById('game').contentWindow; window.PromoDirector = F.PromoDirector; window.PromoVideos = F.PromoVideos; } true`);
+  const tileArgs = land ? `, ${(VIEW.width / 2 - 121.5) / VIEW.width}, ${(VIEW.width / 2 + 121.5) / VIEW.width}` : '';
   await evaluate(`window.__done = false; window.__err = null;
     (async () => { await PromoDirector.ready(); await PromoVideos[${JSON.stringify(id)}].run(PromoDirector); })()
       .then(() => { window.__done = true; }, (e) => { window.__err = String((e && e.stack) || e); }); true`);
@@ -170,7 +182,7 @@ async function render(id) {
       for (let attempt = 0; attempt < 4; attempt++) {
         if (attempt) await sleep(40 * attempt);
         shot = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: QUALITY, fromSurface: true, clip: { x: 0, y: 0, width: VIEW.width, height: VIEW.height, scale: 1 } });
-        if (!(await evaluate(`__tiled(${JSON.stringify(shot.data)})`))) break;
+        if (!(await evaluate(`__tiled(${JSON.stringify(shot.data)}${tileArgs})`))) break;
         retakes++;
       }
       fs.writeFileSync(path.join(dir, String(frames).padStart(5, '0') + '.jpg'), Buffer.from(shot.data, 'base64'));
@@ -254,13 +266,15 @@ async function main() {
 
     const all = await listVideos();
     if (!ids.length) {
-      console.log('Videos:\n' + all.map(([k, t]) => `  ${k.padEnd(16)} ${t}`).join('\n') + '\n\nnode tools/makePromo.mjs <id>|all [--fps 30] [--draft] [--keep]');
+      console.log('Videos:\n' + all.map(([k, t, l]) => `  ${k.padEnd(22)} ${l ? '[16:9] ' : ''}${t}`).join('\n') + '\n\nnode tools/makePromo.mjs <id>|all|all16x9 [--fps 30] [--draft] [--keep] [--landscape]');
       return;
     }
-    const list = ids.includes('all') ? all.map(([k]) => k) : ids;
+    const list = ids.includes('all') ? all.filter((v) => !v[2]).map(([k]) => k)
+      : ids.includes('all16x9') ? all.filter((v) => v[2]).map(([k]) => k) : ids;
     for (const id of list) {
-      if (!all.find(([k]) => k === id)) throw new Error('unknown video ' + id);
-      await render(id);
+      const v = all.find(([k]) => k === id);
+      if (!v) throw new Error('unknown video ' + id);
+      await render(id, v[2]);
     }
   } finally {
     try { ws && ws.close(); } catch (_) {}

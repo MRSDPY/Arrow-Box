@@ -16,6 +16,10 @@
   const GOLD = '#FFD23F';
   const W = () => window.innerWidth;
   const H = () => window.innerHeight;
+  // 16:9 ads: the game runs in an iframe on promo/stage.html; captions, brand and end card go there
+  const STAGE = (() => { try { return window.parent !== window && window.parent.document.getElementById('pdStage') ? window.parent : null; } catch (_) { return null; } })();
+  const SW = () => STAGE.innerWidth, SH = () => STAGE.innerHeight;
+  const GAME_W = 243; // width of the game column on the stage (CSS px)
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
   const ease = {
@@ -90,6 +94,21 @@
   .pd-end .spools { display: flex; gap: 4px; margin-bottom: -10px; }
   .pd-end .spools svg { width: 54px; height: 70px; filter: drop-shadow(0 8px 6px rgba(5, 15, 45, 0.35)); }
   `;
+  // 16:9 stage only (added to promo/stage.html)
+  const STAGE_CSS = `
+  #pdStage * { box-sizing: border-box; }
+  #pdStage .pd-hand { width: 40px; height: 48px; }
+  .pd-brand { display: flex; flex-direction: column; align-items: center; width: 230px; }
+  .pd-brand .icon { width: 64px; height: 64px; border-radius: 15px; box-shadow: 0 8px 18px rgba(5, 15, 45, 0.45), 0 0 0 3px rgba(255,255,255,0.9); }
+  .pd-brand .logo { width: 214px; margin-top: 8px; }
+  .pd-brand .logo .logo-svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 6px 8px rgba(10, 30, 70, 0.35)); }
+  .pd-brand .line { margin-top: 14px; height: 40px; display: grid; place-items: center; }
+  .pd-brand .line .pd-pill { font-size: 17px; padding: 7px 15px 8px; }
+  .pd-end .inner.land { flex-direction: row; align-items: center; gap: 90px; }
+  .pd-end .land .colA, .pd-end .land .colB { display: flex; flex-direction: column; align-items: center; }
+  .pd-end .land .cta { margin-top: 0; font-size: 40px; padding: 18px 44px 20px; }
+  .pd-end .land .store { margin-top: 26px; }
+  `;
 
   // white cartoon pointing hand: index finger up on the left, the other three folded into knuckles,
   // thumb on the side. Fingertip at (31, 3) of the 100 x 120 box.
@@ -107,7 +126,7 @@
     <path d="M27 12 C 27 8, 31 6, 34 8" stroke="#D9E6F7" stroke-width="4" fill="none" stroke-linecap="round"/>
     <rect x="22" y="98" width="62" height="20" rx="7" fill="#FF6B8B" stroke="${INK}" stroke-width="5"/>
   </svg>`;
-  const BADGE = { src: 'promo/assets/google-play-badge.png', ok: false };
+  const BADGE = { src: '/promo/assets/google-play-badge.png', ok: false };
   const HAND_TIP = { x: 0.31, y: 0.03 };
 
   // ------------------------------------------------------------------ core
@@ -225,6 +244,7 @@
    */
   D.text = (str, o) => {
     o = o || {};
+    if (STAGE && o.side !== false && (o.y == null || o.y < 0.3)) return sideText(str, o);
     const size = Math.round((o.size || 46) * (W() > H() ? 0.8 : 1)); // landscape: a bit smaller
     const node = el('div', 'pd-txt');
     node.style.fontSize = size + 'px';
@@ -253,6 +273,60 @@
       node.style.transform = `translate(${x}px, ${y + dy}px) rotate(${r}deg) scale(${s})`;
     });
   };
+  // 16:9: top captions become big captions in the left panel of the stage
+  function sideText(str, o) {
+    const size = Math.round((o.size || 46) * 0.7);
+    const panel = (SW() - GAME_W) / 2;
+    const node = el('div', 'pd-txt');
+    node.style.fontSize = size + 'px';
+    node.style.setProperty('--sw', Math.round(size * 0.24) + 'px');
+    node.style.setProperty('--sd', Math.round(size * 0.13) + 'px');
+    node.style.width = Math.round(panel - 22) + 'px';
+    const html = markup(str);
+    node.innerHTML = `<span class="b">${html}</span><span class="f">${html}</span>`;
+    const anim = o.anim || 'pop';
+    const rot0 = o.rot == null ? -2 : o.rot;
+    if (o.sound !== false) D.sfx(o.sound || (anim === 'slam' ? 'bonk' : 'whoosh'), o.sound ? null : 0.4);
+    let bh = 0;
+    return actor(node, (a, age, vis) => {
+      if (!bh) bh = node.offsetHeight || size;
+      const x = panel / 2 - node.offsetWidth / 2;
+      const y = SH() * (o.sideY || 0.44) - bh / 2;
+      let s = 1, op = 1, dy = 0, r = rot0;
+      const k = clamp(age / 0.42, 0, 1);
+      if (anim === 'pop') { s = lerp(0.2, 1, ease.back(k)); op = clamp(age / 0.12, 0, 1); }
+      else if (anim === 'slam') { const k2 = clamp(age / 0.22, 0, 1); s = lerp(2.6, 1, ease.out(k2)); op = clamp(age / 0.08, 0, 1); }
+      else if (anim === 'drop') { dy = lerp(-SH() * 0.25, 0, ease.back(k)); op = clamp(age / 0.15, 0, 1); }
+      if (o.wobble !== false) { r += Math.sin(age * 2.6) * 1.2; s *= 1 + Math.sin(age * 3.4) * 0.012; }
+      if (vis < 1) { s *= lerp(0.7, 1, vis); op *= vis; }
+      node.style.opacity = op;
+      node.style.transform = `translate(${x}px, ${y + dy}px) rotate(${r}deg) scale(${s})`;
+    }, { parent: D.stageLayer });
+  }
+  // 16:9: brand panel on the right of the stage (icon, logo, a feature line that changes), on screen
+  // from the first frame (ads must show the brand inside the first 5 seconds)
+  function brandPanel() {
+    const node = el('div', 'pd-brand');
+    node.innerHTML = `<img class="icon" src="/store/icon/play-store-512.png" alt=""><div class="logo">${cloneLogo('_pb')}</div><div class="line"></div>`;
+    const line = node.querySelector('.line');
+    let shown = -1, lineT = 0;
+    return actor(node, (a, age, vis) => {
+      const lines = D.brandLines || [];
+      const every = 2.6;
+      const i = lines.length ? Math.floor(age / every) % lines.length : -1;
+      if (i !== shown) { shown = i; lineT = age; line.innerHTML = i < 0 ? '' : `<div class="pd-pill">${markup(lines[i])}</div>`; }
+      const pill = line.firstChild;
+      if (pill) {
+        const k = clamp((age - lineT) / 0.35, 0, 1);
+        const outK = clamp((age - lineT - (every - 0.2)) / 0.2, 0, 1);
+        pill.style.transform = `scale(${lerp(0.4, 1, ease.back(k)) * lerp(1, 0.6, outK)}) rotate(-2deg)`;
+        pill.style.opacity = clamp(k * 3, 0, 1) * (1 - outK);
+      }
+      const panel = (SW() - GAME_W) / 2;
+      node.style.opacity = vis;
+      node.style.transform = `translate(${SW() - panel / 2 - node.offsetWidth / 2}px, ${SH() * 0.47 - node.offsetHeight / 2 + Math.sin(age * 1.6) * 3}px)`;
+    }, { parent: D.stageLayer });
+  }
   // small white caption pill
   D.pill = (str, o) => {
     o = o || {};
@@ -303,17 +377,19 @@
     a.node.style.opacity = clamp(age / 0.3, 0, 1) * vis * (amount == null ? 1 : amount);
     a.node.style.transform = 'none';
   });
-  D.ripple = (p, color) => {
+  D.ripple = (p, color, o) => {
+    o = o || {};
     const node = el('div', 'pd-ring');
     if (color) node.style.borderColor = color;
+    const sc = o.scale || 1;
     return actor(node, (a, age) => {
       const k = clamp(age / 0.5, 0, 1);
-      const r = lerp(10, 46, ease.out(k));
+      const r = lerp(10, 46, ease.out(k)) * sc;
       node.style.width = node.style.height = r * 2 + 'px';
       node.style.opacity = 1 - k;
       node.style.transform = `translate(${p.x - r}px, ${p.y - r}px)`;
       if (k >= 1) a.kill();
-    });
+    }, { parent: o.parent });
   };
   // ring + badge around a rope ('ask' | 'good' | 'bad'); follows the camera
   D.mark = (rope, kind, o) => {
@@ -384,7 +460,7 @@
         const pk = (t - st.press) / 0.22;
         if (pk < 1) { const d = Math.sin(pk * Math.PI); sc = 1 - 0.14 * d; dy = 6 * d; }
       }
-      const w = 66, h = 80;
+      const w = node.offsetWidth || 66, h = node.offsetHeight || 80;
       node.style.opacity = vis;
       node.style.transform = `translate(${st.x - w * HAND_TIP.x}px, ${st.y - h * HAND_TIP.y + dy}px) rotate(-14deg) scale(${sc})`;
       node.style.transformOrigin = `${HAND_TIP.x * 100}% ${HAND_TIP.y * 100}%`;
@@ -412,7 +488,8 @@
   D.handPress = (p) => {
     const st = D.hand.st;
     st.press = now();
-    D.ripple(p || { x: st.x, y: st.y });
+    const onStage = STAGE && D.hand.node.parentNode === D.stageLayer;
+    D.ripple(p || { x: st.x, y: st.y }, null, onStage ? { parent: D.stageLayer, scale: 0.6 } : null);
   };
 
   // ------------------------------------------------------------------ game helpers
@@ -590,14 +667,15 @@
   D.hideBanner = () => document.getElementById('levelBanner').classList.remove('show');
 
   // ------------------------------------------------------------------ end card
-  function cloneLogo() {
+  function cloneLogo(suffix) {
+    suffix = suffix || '_pd';
     const src = document.querySelector('.logo-wrap .logo-svg');
     if (!src) return '';
     let html = src.outerHTML;
     const ids = Array.from(src.querySelectorAll('[id]')).map((e) => e.id);
     for (const id of ids) {
       const re = new RegExp('(id="|url\\(#|href="#)' + id.replace(/[-]/g, '\\-') + '(?=["\\)])', 'g');
-      html = html.replace(re, '$1' + id + '_pd');
+      html = html.replace(re, '$1' + id + suffix);
     }
     return html;
   }
@@ -605,7 +683,21 @@
     o = o || {};
     D.showHand(false);
     const node = el('div', 'pd-end');
-    node.innerHTML = `
+    const spools = `<div class="spools">
+        <svg viewBox="0 0 80 104" style="color:#FF4D6D"><use href="#i-spool3d"/></svg>
+        <svg viewBox="0 0 80 104" style="color:#2ED8A3"><use href="#i-spool3d"/></svg>
+        <svg viewBox="0 0 80 104" style="color:#FFC531"><use href="#i-spool3d"/></svg>
+      </div>`;
+    const store = `<div class="store">${BADGE.ok ? '<div class="badge-panel"><img src="' + BADGE.src + '" alt="Get it on Google Play"></div>' : ''}<div class="search">Search &ldquo;Tug &amp; Spool&rdquo;</div></div>`;
+    // 16:9: icon + logo on the left, button + store line on the right
+    if (STAGE) node.innerHTML = `
+      <div class="rays"></div>
+      <div class="inner land">
+        <div class="colA">${spools}<img class="icon" src="/store/icon/play-store-512.png" alt=""><div class="logo">${cloneLogo('_pe')}</div>
+          <div class="sub">${markup(o.sub || 'Pull the rope. Reveal the picture.')}</div></div>
+        <div class="colB"><div class="cta">${o.cta || 'PLAY FREE'}</div>${store}</div>
+      </div>`;
+    else node.innerHTML = `
       <div class="rays"></div>
       <div class="inner">
       <div class="spools">
@@ -613,13 +705,14 @@
         <svg viewBox="0 0 80 104" style="color:#2ED8A3"><use href="#i-spool3d"/></svg>
         <svg viewBox="0 0 80 104" style="color:#FFC531"><use href="#i-spool3d"/></svg>
       </div>
-      <img class="icon" src="store/icon/play-store-512.png" alt="">
+      <img class="icon" src="/store/icon/play-store-512.png" alt="">
       <div class="logo">${cloneLogo()}</div>
       <div class="sub">${markup(o.sub || 'Pull the rope. Reveal the picture.')}</div>
       <div class="cta">${o.cta || 'PLAY FREE'}</div>
       <div class="store">${BADGE.ok ? '<div class="badge-panel"><img src="' + BADGE.src + '" alt="Get it on Google Play"></div>' : ''}<div class="search">Search &ldquo;Tug &amp; Spool&rdquo;</div></div>
       </div>`;
     node.style.inset = '0';
+    if (STAGE) node.style.width = SW() + 'px', node.style.height = SH() + 'px';
     const parts = ['.spools', '.icon', '.logo', '.sub', '.cta', '.store'].map((q) => node.querySelector(q));
     const rays = node.querySelector('.rays');
     D.sfx('popup', 0.6);
@@ -636,7 +729,7 @@
         // the store badge may not be altered: it only fades in
         p.style.transform = i === 5 ? 'none' : `translateY(${(1 - ease.out(k)) * 30}px) scale(${s})`;
       });
-    });
+    }, { parent: STAGE ? D.stageLayer : null });
     setTimeout(() => D.sfx('sparkle', 0.5), 700);
     if (global.UiFx && global.UiFx.confettiCannons && o.confetti !== false) setTimeout(() => {}, 0);
     if (o.tapCta !== false) {
@@ -646,13 +739,14 @@
       D.showHand(true);
       // the hand comes in from the side at button height and leaves again: it must never cover the
       // Google Play badge below the button (badge rules: nothing may obscure it)
-      D.hand.st.x = W() * 1.15; D.hand.st.y = p.y - 10;
-      D.layer.appendChild(D.hand.node); // above the card
+      const AW = STAGE ? SW() : W();
+      D.hand.st.x = AW * 1.15; D.hand.st.y = p.y - 10;
+      (STAGE ? D.stageLayer : D.layer).appendChild(D.hand.node); // above the card
       await D.handTo(p, 0.45);
       D.handPress(p);
       D.sfx('button', 0.6);
       await wait(0.35);
-      await D.handTo({ x: W() * 1.2, y: p.y - 30 }, 0.4);
+      await D.handTo({ x: AW * 1.2, y: p.y - 30 }, 0.4);
     }
     return card;
   };
@@ -697,12 +791,24 @@
     document.head.appendChild(st);
     document.documentElement.appendChild(D.layer);
     document.body.classList.add('no-rewarded');
+    if (STAGE) {
+      const sd = STAGE.document;
+      sd.head.appendChild(el('style', null, CSS + STAGE_CSS));
+      D.stageLayer = sd.getElementById('pdStage');
+      // the game's SVG symbols (spools in the end card use <use href="#i-spool3d">)
+      const sprites = sd.getElementById('sprites');
+      document.querySelectorAll('svg').forEach((svg) => { if (svg.querySelector('symbol')) sprites.insertAdjacentHTML('beforeend', svg.outerHTML); });
+      await sd.fonts.load('700 30px Fredoka');
+      if (!D.brandLines) D.brandLines = ['*100* hand-made levels', 'A picture in *every* level', '*Free* to play'];
+      D.brand = brandPanel();
+    }
     requestAnimationFrame(tick);
     return G;
   };
   D.recording = false;
   D.startRecording = (track) => {
     D.t0 = now(); D.audio.length = 0; D.music.length = 0; D.recording = true;
+    if (D.brand) D.brand.born = now(); // feature lines start from the first frame
     D.setMusic(track === undefined ? 'game' : track);
   };
   // let the set-up board settle (screen fade-in, banner) before the first recorded frame
@@ -734,5 +840,6 @@
     return G.state.status === 'won';
   };
 
+  D.stage = !!STAGE;
   global.PromoDirector = D;
 })(window);
