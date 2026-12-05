@@ -19,7 +19,7 @@
      *  change after the first Play Store upload. */
     appId: "com.hitsquare.tugspool",
     version: "1.0.0",
-    versionCode: 6,
+    versionCode: 7,
     orientation: "any",
     corePath: "HSCore",
 

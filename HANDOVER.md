@@ -574,9 +574,11 @@ out). **Add any new runtime file to `build.copy`**, or the build will miss it.
   `$env:npm_config_cache='S:\AndroidDev
 pm-cache'` (owner OK: follow HSCore's own paths; never edit
   files inside `HSCore/`). HSCore's tools use `S:\AndroidDev\{node,Gradle,AndroidUser,npm-cache}`.
-- **App icon** (2026-12-04): source art `store/icon/icon.html` (SVG built by a small script, `?v=g`
-  default): **the board is a spool** - wooden flanges top and bottom, the wound barrel is the puzzle
-  board with twisted-rope arrows on it, the red one escaping up over the top flange; no text. Owner
+- **App icon** (2026-12-05, replaced the 2026-12-04 one): `store/icon/icon.html?v=k` (default): one wooden
+  spool on a bright blue sunburst, one fat twisted pink rope wound round it, its top end coming off as the
+  arrow. The owner chose this bright casual style from a reference board (one spool, one rope arrow);
+  comparison: `store/icon/concepts-new.png`. Previous icon `?v=g`: the board drawn as a spool (wooden flanges top and bottom, the wound barrel is the puzzle
+  board with twisted-rope arrows on it). Owner
   rules: the icon must say "arrow puzzle" at a glance AND show the spool clearly (as part of the same
   object, not hidden or tacked on); flat / busy art reads as cheap. Rejected concepts: `?v=a..f`.
   `python tools/makeIcons.py` renders it with headless Edge and writes every Android mipmap (adaptive

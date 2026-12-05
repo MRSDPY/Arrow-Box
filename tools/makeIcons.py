@@ -13,7 +13,9 @@ Needs Microsoft Edge (headless, ships with Windows) and Pillow. Writes:
 The adaptive XML (mipmap-anydpi-v26) must point its background at @mipmap/ic_launcher_background.
 """
 import os
+import shutil
 import subprocess
+import time
 import sys
 import tempfile
 from pathlib import Path
@@ -59,7 +61,16 @@ def render(layer, scale, out_dir):
         "--window-size=1024,1024", "--user-data-dir=%s" % profile,
         "--virtual-time-budget=2000", "--screenshot=%s" % out, url,
     ]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+    # Edge's temp files go next to the output (the system drive may be nearly full), and the
+    # one-shot screenshot now and then writes nothing: try again
+    env = dict(os.environ, TEMP=str(out_dir), TMP=str(out_dir))
+    for attempt in range(4):
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, env=env)
+        if out.exists():
+            break
+        time.sleep(2)
+    else:
+        sys.exit("makeIcons: Edge wrote no screenshot for " + url)
     img = Image.open(out).convert("RGBA")
     if img.size != (1024, 1024):
         img = img.crop((0, 0, 1024, 1024))
@@ -89,12 +100,16 @@ def save(img, path, size):
 
 
 def main():
-    with tempfile.TemporaryDirectory() as tmp:
+    tmp = tempfile.mkdtemp(dir=str(ROOT / "store" / "icon"))
+    try:
         print("rendering masters with Edge...")
         fg = render("fg", SCALE_ADAPTIVE, tmp)
         bg = render("bg", 1, tmp)
         square = render("full", SCALE_SQUARE, tmp)
         roundsrc = render("full", SCALE_ROUND, tmp)
+    finally:
+        time.sleep(2)  # Edge may still be closing its profile
+        shutil.rmtree(tmp, ignore_errors=True)
 
     if fg.getchannel("A").getextrema()[1] == 0:
         sys.exit("makeIcons: foreground render is empty (did the page load?)")
