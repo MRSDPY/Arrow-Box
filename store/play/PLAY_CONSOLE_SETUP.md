@@ -153,9 +153,26 @@ phone added as a test device. Consent messages and `app-ads.txt`: still to do.
 ---
 
 ## 8. Release
+**Making a release build (what is done for every upload):**
+1. Raise `versionCode` by 1 in `hscore.config.js` (Play refuses a version code it already has; keep
+   `version` "1.0.0" until a real feature release).
+2. `HSCore\tools\android.cmd bundleRelease` (setup + web build + `cap sync` + Gradle; signs with the
+   upload key through `android/keystore.properties`) ->
+   `android/app/build/outputs/bundle/release/app-release.aab`.
+3. Check it: `"S:\Android Studio\jbr\bin\jarsigner.exe" -verify <aab>` says "jar verified", and
+   `android/app/build.gradle` shows the new `versionCode`.
+4. Optional, clears Play's "native code without debug symbols" warning: zip
+   `android/app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib/<abi>/*.so`
+   as `<abi>/<file>.so` (arm64-v8a, armeabi-v7a, x86, x86_64) into
+   `android/app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip` and upload it on the
+   release (App bundle explorer > Downloads). They are Google's own stripped libraries, so it only removes
+   the warning.
+5. Upload to Internal testing, install from the testing link (not sideloaded: Play Age Signals and the
+   consent form need a Play install).
+
 - [x] **Signing key**: create an upload keystore once and back it up in two safe places. If you lose it, you
   cannot update the app without asking Google to reset it. Enrol in **Play App Signing** (default).
-  Done 2026-12-05: `S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore	ugspool-upload.jks`
+  Done 2026-12-05: `S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore\tugspool-upload.jks`
   (alias `upload`). The build reads it through `android/keystore.properties` (git-ignored; holds the passwords).
 - [x] **Before production**: take the DBG panel out of the build (done in version code 6) (`hscore.config.js`: put
   `assets/js/debugMenu.js` back in `build.dropScripts`, remove it from `build.copy`) and raise `versionCode`.

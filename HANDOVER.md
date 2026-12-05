@@ -13,42 +13,45 @@ renaming the save key would wipe players' progress. Naming and store metadata: `
 
 ---
 
-## 0. Current status (2026-12-05) — read this first
+## 0. Current status (2026-12-06) — read this first
 
-**Git:** everything is committed on `main` (latest: `f6f5104`, not pushed). HSCore submodule is on its
-`develop` branch at `142bc05` (privacy / analytics / crashlytics); `release` 1.1.0 once HSCore tags it.
+**Git:** everything is committed on `main` (latest: the commit that added this status; not pushed). HSCore
+submodule is on its `develop` branch at `142bc05` (privacy / analytics / crashlytics); `release` 1.1.0 once
+HSCore tags it.
 
-**Play Console:** internal testing, **version code 10** (1.0.0, no DBG panel; 2-5 had it), signed with the owner's upload key
-(`S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore	ugspool-upload.jks`, alias `upload`;
-passwords only in the git-ignored `android/keystore.properties`). Real AdMob App ID in the manifest, real
-ad units, `ads.admob.testing: false`; the owner's phone is an AdMob test device. Firebase project
-`tug-and-spool---arrow` (`android/app/google-services.json`).
+**Play Console:** internal testing, **version code 10** (1.0.0, no DBG panel; 2-5 had it), signed with the
+owner's upload key (`S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore\tugspool-upload.jks`,
+alias `upload`; passwords only in the git-ignored `android/keystore.properties`). Real AdMob App ID in the
+manifest, real ad units, `ads.admob.testing: false`; the owner's phone is an AdMob test device. Firebase
+project `tug-and-spool---arrow` (`android/app/google-services.json`). Owner confirmed version 10 on the
+phone (S25 Ultra): smooth, transitions good. How to make a release build: `store/play/PLAY_CONSOLE_SETUP.md` §8.
 
-**Done on 2026-12-05** (details in the sections named):
+**Done on 2026-12-05 / 06** (details in the sections named):
 - Privacy (Terms popup, Google consent / GDPR, Play Age Signals, Settings > Privacy, Delete my data),
   Firebase Analytics events and Crashlytics — §10 "Privacy, analytics, crash reports".
-- Phone performance: board drawn only when it changes, capped / lower-density effect layers, pause during
-  ads, audio `latencyHint` — §6 and `PERFORMANCE_PLAN.md`.
 - Boot: Hit Square splash on black with a stitching-thread animation, loading screen, **first launch goes
   straight to level 1**, sound + music start without a tap in the app — §6 "Boot".
 - **Haptics** (rope tap, wrong tap, lost heart, holder cleared, win, fail) + Settings **Vibration** switch — §7.
+- Home: Album / Daily Gift / Spool Shop always shown, locked with a padlock + "Lv n" tag and a teaser bubble — §8.
+- New app icon (one wooden spool, one twisted rope ending in the arrow) — §10.
+- Android app **portrait only** (`MainActivity` `screenOrientation`); web builds still rotate.
+- **Phone performance** (heat, lag, GPU up to 100% on home): board drawn only when it changes; sleeping
+  effect layers hidden; home glints drawn inside the props canvas; off-screen map decor paused; no CSS
+  filter on moving elements; board's fixed art cached; **60 Hz game mode** (`appCategory="game"` +
+  `preferSixtyHz`); **scene wipe drawn in one canvas** — §6 and `PERFORMANCE_PLAN.md` (research + numbers).
 - Fixes: free Lucky Spin no longer returns after a restart (`save.ads` is restored by `loadSave`); new
   levels show "What will it be?" instead of the picture name (named on the win screen); fail-popup timer
   has its own "Continue?" row; missing `Platform` methods become no-ops (a stale cached file once made
   tapped ropes vanish).
 
 **Open items, in order:**
-1. ~~Remove the DBG panel~~: done in version code 6 (back in `build.dropScripts`; release builds have no
-   DBG panel again, dev / preview still has it).
-2. Owner testing version code 5 / 6 on the phone: heat / lag / sound, splash, haptics, ads (new ad units may
-   take hours; AdMob limits ads until the app is reviewed / linked to the Play listing).
-3. AdMob > Privacy & messaging: publish the **European regulations** (GDPR) message (+ US states).
+1. AdMob > Privacy & messaging: publish the **European regulations** (GDPR) message (+ US states).
    Test with a VPN to an EU country (see §10).
-4. Play Console forms: privacy policy URL, content rating, target audience 13+, **Data safety** (AdMob +
+2. Play Console forms: privacy policy URL, content rating, target audience 13+, **Data safety** (AdMob +
    Firebase Analytics + Crashlytics), then closed testing (12 testers, 14 days) — `store/play/PLAY_CONSOLE_SETUP.md`.
-5. Not decided: CrazyGames build (privacy flow currently runs there too; owner: keep it on for now).
-6. Nice to have: rating prompt (in-app review API), cloud save, favicon, tablet screenshots, promo video,
-   USPTO check for the name; `PERFORMANCE_PLAN.md` Step 3 (cache the board's fixed layer) if phones still run warm.
+3. Not decided: CrazyGames build (privacy flow currently runs there too; owner: keep it on for now).
+4. Nice to have: rating prompt (in-app review API), cloud save, favicon, tablet screenshots, promo video,
+   USPTO check for the name. Performance ideas left: `PERFORMANCE_PLAN.md` Step 4 (adaptive quality).
 
 **Earlier (2026-12-04)** (details in the sections named):
 - Android perf + smooth scene transition (compositor-only wipe, 60 fps cap on touch, no overlay blur on
@@ -77,9 +80,7 @@ rebuild the APK until asked; the owner often plays in the preview pane, so back 
 
 **Dev tips:** the preview server is `python -m http.server 8080` (`.claude/launch.json`); it lets the
 browser cache JS/CSS, so after edits fetch the changed files with `{cache:'reload'}` and reload.
-Portable Node: `S:\AndroidDev
-ode
-ode.exe`. Store art: `node tools/storeArt.mjs`; icons:
+Portable Node: `S:\AndroidDev\node\node.exe`. Store art: `node tools/storeArt.mjs`; icons:
 `python tools/makeIcons.py`.
 
 ---
@@ -139,8 +140,7 @@ layouts fit at 6 screen sizes, the world map renders. `--shots` saves screenshot
 new-mechanic intro popup, that the map shows 10 worlds / 100 nodes, and layouts for L8 and the
 largest board (L29) with a ≥15px cell minimum. Last run 2026-12-03: all pass.
 
-**Windows dev box:** Node is not on PATH. Use the portable Node at `S:\AndroidDev
-ode`
+**Windows dev box:** Node is not on PATH. Use the portable Node at `S:\AndroidDev\node`
 (v26) by full path or prepend it in the shell — **don't change anything inside `S:\AndroidDev`
 without asking the owner first**. Git Bash: `export PATH="/s/AndroidDev/node:$PATH"`.
 No ffmpeg/afconvert: encode audio with `tools/encodeAac.ps1` (see §9).
@@ -413,6 +413,10 @@ Key members of `ArrowBoxGame`:
   (halves home / map GPU work on 120 Hz phones); the board's fixed art is cached (`drawBoardCached`).
   A CSS `filter` must never sit on an element that animates (wrap it: the wrapper moves, the inner
   element keeps the shadow), or it is repainted every frame. Details: `PERFORMANCE_PLAN.md`.
+- GPU rules (2026-12-05/06, see `PERFORMANCE_PLAN.md`): a sleeping effect layer (`UiFx` `Layer`: `fxTop`,
+  `fxBack`) is `visibility: hidden` so the compositor skips it; the home glints are drawn inside the home
+  props canvas (`UiFx.ambientInto`, `#homeAmbient` is hidden); map props / clouds only animate near the view
+  (`LevelMap.pauseOffscreenDecor`, IntersectionObserver; the stitch path always animates, owner's choice).
 - Mobile perf rules: on touch devices (`pointer: coarse`) the board loop and the home sky/props layers
   are capped at 60 fps (90/120 Hz phones), the board is only drawn while `screen === 'game'`, overlays
   have no `backdrop-filter`, and map world bands use `content-visibility: auto`. Don't read
@@ -550,9 +554,7 @@ locked, low-opacity props + clouds (seeded placement), own momentum scroller.
 `HSCore/` is a git submodule (https://github.com/MRSDPY/HSCoreJS, tracking its `release` branch, now
 1.0.0). This game uses **only its build system**, configured in `hscore.config.js`:
 ```powershell
-S:\AndroidDev
-ode
-ode.exe HSCore	oolsuild.js all
+S:\AndroidDev\node\node.exe HSCore\tools\build.js all
 ```
 (or `poki` | `crazygames` | `playgama` | `android`). Output in `dist/` (git-ignored):
 `dist/<platform>/` + `dist/tugspool-<platform>.zip` for the portals, `dist/android/` = Capacitor webDir.
@@ -569,12 +571,11 @@ out). **Add any new runtime file to `build.copy`**, or the build will miss it.
   copies them into package.json, capacitor.config.json, build.gradle, strings.xml and MainActivity.
   Build (sets JAVA/Gradle/SDK paths for the run only):
   ```powershell
-  HSCore	oolsndroid.cmd assembleDebug
+  HSCore\tools\android.cmd assembleDebug
   ```
   → `android/app/build/outputs/apk/debug/app-debug.apk` (`installDebug` = build + install on a phone,
   `bundleRelease` = Play .aab, needs a signing key first). First `npm install` after cloning, with
-  `$env:npm_config_cache='S:\AndroidDev
-pm-cache'` (owner OK: follow HSCore's own paths; never edit
+  `$env:npm_config_cache='S:\AndroidDev\npm-cache'` (owner OK: follow HSCore's own paths; never edit
   files inside `HSCore/`). HSCore's tools use `S:\AndroidDev\{node,Gradle,AndroidUser,npm-cache}`.
 - **App icon** (2026-12-05, replaced the 2026-12-04 one): `store/icon/icon.html?v=k` (default): one wooden
   spool on a bright blue sunburst, one fat twisted pink rope wound round it, its top end coming off as the
@@ -639,7 +640,7 @@ still applies in US states with an age law), `analytics`, `crashlytics`.
   (13 / 12 px < 15), also before this change.
 
 ### Release checklist
-1. Build with `HSCore	oolsuild.js` (drops the debug menu and adds the portal SDK automatically).
+1. Build with `HSCore\tools\build.js` (drops the debug menu and adds the portal SDK automatically).
 2. Test ads/mute flow in each portal's QA tool with the built zip.
 3. Delete legacy files (§3) to shrink the build; keep `assets/Audio/AB/`.
 4. Run `node tools/arrowLevelGen.js --check` and `node tools/e2e.mjs`.
