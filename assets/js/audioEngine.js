@@ -58,7 +58,10 @@
       this.musicNodes = {};
       const AC = global.AudioContext || global.webkitAudioContext;
       if (AC) {
-        try { this.ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { this.ctx = null; }
+        // Phones: 'interactive' asks for the smallest audio buffer, which crackles whenever the CPU is
+        // busy or throttled (Android WebView). 'balanced' adds a few ms of latency and plays clean.
+        const touch = !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
+        try { this.ctx = new AC({ latencyHint: touch ? 'balanced' : 'interactive' }); } catch (_) { this.ctx = null; }
       }
       if (this.ctx) this.initGraph();
       else this.initFallback();
@@ -101,9 +104,12 @@
       } catch (e) {
         console.warn('audio load failed', file, e);
       }
+      this.loadDone = (this.loadDone || 0) + 1; // loading screen progress
     }
 
     loadAll() {
+      this.loadTotal = Object.keys(SFX).length + Object.keys(MUSIC).length;
+      this.loadDone = 0;
       const jobs = Object.entries(SFX).map(([k, v]) => this.loadOne(k, v[0]));
       for (const [k, m] of Object.entries(MUSIC)) jobs.push(this.loadOne('music_' + k, m.file).then(() => this.refreshMusic()));
       this.ready = Promise.all(jobs);
@@ -120,6 +126,15 @@
 
     now() {
       return this.ctx ? this.ctx.currentTime : 0;
+    }
+
+    // Start music + sound effects right away, without waiting for the first tap. Only where the
+    // platform allows audio without a gesture (the Android app: Capacitor turns that rule off). In a
+    // browser the context simply stays suspended and the first tap starts it, as before.
+    autoStart() {
+      this.unlocked = true;
+      if (this.ctx && this.ctx.state === 'suspended' && !this.muted) this.ctx.resume().catch(() => {});
+      this.refreshMusic();
     }
 
     play(name, volume) {

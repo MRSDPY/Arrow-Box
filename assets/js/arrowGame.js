@@ -51,6 +51,16 @@
       this.splitTitle();
       this.boosterInfo = BOOSTERS;
       this.platform = global.Platform || null;
+      // Optional adapter calls (haptics, analytics, crash reports) must never break gameplay: if a
+      // platform.js without them is loaded (an old cached copy in a dev browser), they become no-ops.
+      // Without this, a tap marked the rope as removed and then threw before its flight started.
+      if (this.platform) {
+        ['haptic', 'setHaptics', 'track', 'levelStart', 'levelEnd', 'earnCoins', 'spendCoins', 'screen',
+          'tutorialBegin', 'tutorialComplete', 'reportError'].forEach((k) => {
+          if (typeof this.platform[k] !== 'function') this.platform[k] = () => {};
+        });
+        this.platform.setHaptics(this.save.haptics !== false);
+      }
       this.adRewards = global.AdRewards ? new global.AdRewards(this) : null;
       this.bindUI();
       this.bindInput();
@@ -85,6 +95,7 @@
         this.platform.onMute((m) => {
           this.adMuted = m;
           this.sound.setMuted(m || this.hidden);
+          this.setBackdropsRunning(!m);
         });
         this.platform.init()
           .then(() => {
@@ -118,12 +129,16 @@
             level: Math.max(1, parsed.level | 0),
             sfx: parsed.sfx !== false,
             music: parsed.music !== false,
+            haptics: parsed.haptics !== false,
             coins: typeof parsed.coins === 'number' ? parsed.coins : START_COINS,
             boosters: Object.assign({ hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0, shuffle: 0 }, parsed.boosters || {}),
             seen: Object.assign({}, parsed.seen || {}),
             stars: Object.assign({}, parsed.stars || {}),
             album: parsed.album && typeof parsed.album === 'object' ? { pages: Object.assign({}, parsed.album.pages || {}), gold: parsed.album.gold | 0 } : null,
             daily: parsed.daily && typeof parsed.daily === 'object' ? { day: (parsed.daily.day | 0) % 7, last: parsed.daily.last || null } : null,
+            // today's free Lucky Spin + Video Chest progress (adRewards.js); without this a restart gave a new free spin
+            ads: parsed.ads && typeof parsed.ads === 'object' && typeof parsed.ads.day === 'string'
+              ? { day: parsed.ads.day, watched: parsed.ads.watched | 0, chest: !!parsed.ads.chest, spin: !!parsed.ads.spin } : null,
             skins: parsed.skins && Array.isArray(parsed.skins.owned)
               ? {
                 owned: Array.from(new Set(['classic'].concat(parsed.skins.owned))), equip: parsed.skins.equip || 'classic',
@@ -133,9 +148,9 @@
         }
       } catch (e) {
         // unreadable save (storage blocked / corrupt JSON): the game starts fresh, so report it
-        if (global.Platform) global.Platform.reportError(e, 'save_load');
+        if (global.Platform && typeof global.Platform.reportError === 'function') global.Platform.reportError(e, 'save_load');
       }
-      return { level: 1, sfx: true, music: true, coins: START_COINS, boosters: { hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0, shuffle: 0 }, seen: {}, stars: {} };
+      return { level: 1, sfx: true, music: true, haptics: true, coins: START_COINS, boosters: { hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0, shuffle: 0 }, seen: {}, stars: {} };
     }
 
     persistSave() {
@@ -275,6 +290,15 @@
         this.persistSave();
       });
 
+      $('toggleHaptics').addEventListener('change', (e) => {
+        this.save.haptics = e.target.checked;
+        if (this.platform) {
+          this.platform.setHaptics(this.save.haptics);
+          this.platform.haptic('bump'); // feel it right away when switched on
+        }
+        this.persistSave();
+      });
+
       $('btnNextLevel').addEventListener('click', (e) => {
         this.sound.play('button');
         const next = this.state ? this.state.level + 1 : this.save.level;
@@ -295,7 +319,7 @@
         }, e, 'WORLD MAP');
       });
 
-      ['toggleSfx', 'toggleMusic'].forEach((id) => $(id).addEventListener('change', () => this.sound.play('toggle')));
+      ['toggleSfx', 'toggleMusic', 'toggleHaptics'].forEach((id) => $(id).addEventListener('change', () => this.sound.play('toggle')));
 
       $('btnRetry').addEventListener('click', (e) => {
         this.sound.play('button');
@@ -419,6 +443,7 @@
     updateSettingsUI() {
       document.getElementById('toggleSfx').checked = this.save.sfx;
       document.getElementById('toggleMusic').checked = this.save.music;
+      document.getElementById('toggleHaptics').checked = this.save.haptics !== false;
       document.getElementById('homeLevelBadge').textContent = 'Level ' + this.save.level;
       this.updateCoinsUI();
       if (document.getElementById('screenHome').classList.contains('active')) this.refreshHomeCard();
@@ -1206,6 +1231,7 @@
 
       arrow.removing = true;
       this.sound.play('tap');
+      if (this.platform) this.platform.haptic('tap');
       // spin the pulleys this rope runs through
       if (s.pulleys && s.pulleys.length) {
         const ray = global.ArrowSolver.trace(s.rows, s.cols, arrow.cells[arrow.cells.length - 1], arrow.dir, s.pulleyMap);
@@ -1416,6 +1442,7 @@
         box.popAnim = 1;
         box.completeTimer = 0.32;
         this.sound.play('boxClear');
+        if (this.platform) this.platform.haptic('bump');
         const rect = this.renderer.layout.boxRects[boxIdx];
         this.fxHolderClear(rect, box.color);
       } else {
@@ -1571,6 +1598,7 @@
           if (s.level === 1 && firstClear) this.platform.tutorialComplete();
         }
         this.sound.play('win');
+        if (this.platform) this.platform.haptic('success');
         // Picture reveal: the cleared silhouette lights up as the object it depicts
         s.reveal = { t: 0 };
         s.toast = s.name ? { text: s.name + '!', t: 2.4, big: true } : null;
@@ -1648,7 +1676,7 @@
       s.hearts--;
       this.updateHeartsUI(s.hearts);
       this.sound.play('fail', 0.35);
-      if (navigator.vibrate) { try { navigator.vibrate([30, 40, 30]); } catch (_) {} }
+      if (this.platform) this.platform.haptic('error');
       if (s.hearts === 0) {
         s.failReason = 'hearts';
         const token = this.levelToken;
@@ -1677,6 +1705,8 @@
         });
       }
       this.sound.play('fail');
+      // out of hearts already buzzed in loseHeart(); out of pins buzzes here
+      if (this.platform && s.failReason !== 'hearts') this.platform.haptic('error');
       const token = this.levelToken;
       setTimeout(() => {
         if (this.levelToken !== token) return;
@@ -1927,11 +1957,12 @@
       const cd = $('countdown');
       cd.classList.remove('run');
       void cd.offsetWidth;
+      // the timer has its own row above the buttons: remove it entirely when there is nothing to continue
       if (!canContinue) {
-        cd.style.visibility = 'hidden';
+        cd.style.display = 'none';
         return;
       }
-      cd.style.visibility = 'visible';
+      cd.style.display = '';
       cd.classList.add('run');
       let n = 10;
       $('countdownNum').textContent = n;
@@ -1973,7 +2004,9 @@
       s.bannerShown = true;
       const el = document.getElementById('levelBanner');
       document.getElementById('lbLevel').textContent = 'LEVEL ' + s.level;
-      document.getElementById('lbName').textContent = s.name || '';
+      // keep the picture a surprise until it is finished (win screen: "You made a ..."); a replay may show it
+      const solved = (this.save.stars[s.level] || 0) > 0 || s.level < this.save.level;
+      document.getElementById('lbName').textContent = !s.name ? '' : solved ? s.name : 'What will it be?';
       const tag = document.getElementById('lbTag');
       tag.className = 'lb-tag' + (this.difficulty ? ' ' + this.difficulty.cls : '');
       tag.textContent = this.difficulty ? '🔥 ' + this.difficulty.text : '';
@@ -2162,9 +2195,7 @@
           this.fx.burst('spark', hx, hy, 9, 300, ['#FFFFFF', '#FFE58A', '#FF8FA3'], 0.3, 5, 0, 0);
           this.fx.spawn('ring', hx, hy, 0, 0, 0.3, w * 1.1, '#FFFFFF', 0, 0);
         }
-        if (navigator.vibrate) {
-          try { navigator.vibrate(25); } catch (_) {}
-        }
+        if (this.platform) this.platform.haptic('bump');
       }
     }
 
@@ -2272,27 +2303,167 @@
         // nothing to draw while the board is not on screen (home / map) or hidden by the wipe
         if (this.screen !== 'game' || this.wipeCovered) return;
         this.updateHud();
+        if (this.adMuted) return; // an ad covers the game: nothing to draw
+        if (!this.boardNeedsDraw(this.state, now)) return;
         this.renderer.render(this.state, now);
       }
     }
+
+    // Animated backgrounds (sky shader, home glints and props) pause while an ad covers the screen
+    setBackdropsRunning(on) {
+      if (!on) {
+        if (this.sky) this.sky.stop();
+        if (this.homeAmbient) this.homeAmbient.stop();
+        if (this.homeProps) this.homeProps.stop();
+        return;
+      }
+      if (this.sky && !this.wipeCovered) this.sky.start();
+      if (this.screen === 'home') {
+        if (this.homeAmbient) this.homeAmbient.start();
+        if (this.homeProps) this.homeProps.start();
+      }
+    }
+
+    // ------------------------------------------------------------ idle frames
+    // The board is a full-screen canvas; repainting it 60x a second while the player is only
+    // thinking kept the phone's GPU busy (heat, lag, audio glitches). Draw only when something on
+    // it moves or changed, plus a safety redraw twice a second.
+    boardNeedsDraw(s, now) {
+      const r = this.renderer;
+      const key = this.boardKey(s);
+      const live = !r.layout || this.boardAnimating(s);
+      if (!live && key === this.lastBoardKey && now - (this.lastBoardDraw || 0) < 500) return false;
+      this.lastBoardKey = key;
+      this.lastBoardDraw = now;
+      return true;
+    }
+
+    // true while anything on the board animates by itself (time-based effects)
+    boardAnimating(s) {
+      if (s.flyingRopes.length || s.particles.length || (this.fx && (this.fx.count > 0 || this.fx.textCount > 0))) return true;
+      // picture reveal animates for ~2.5 s after the win, then stays still behind the win popup
+      if ((s.reveal && s.reveal.t < 3) || s.hintArrowId != null || s.mode === 'cut' || s.blockerFlash > 0 || s.chamFlip > 0) return true;
+      // dock danger glow pulses while one pin or none is free
+      if (s.status === 'playing') {
+        let free = 0;
+        for (let i = 0; i < s.dock.length; i++) if (s.dock[i] === null && !s.dockIncoming[i]) free++;
+        if (free <= 1) return true;
+      }
+      // glitter thread twinkles; rainbow ropes glow
+      if (this.save.skins && this.save.skins.equip === 'glitter') return true;
+      for (const a of s.arrows) if (!a.removing && (a.bonk || a.tug > 0 || a.revealAnim > 0 || a.color === RAINBOW)) return true;
+      for (const b of s.activeBoxes) {
+        if (!b) continue;
+        if (b.leaving || b.completeTimer >= 0 || b.popAnim > 0 || b.lockPop > 0 || b.enterAnim > 0) return true;
+        for (let k = 0; k < b.slotPop.length; k++) if (b.slotPop[k] > 0) return true;
+      }
+      for (let i = 0; i < s.dockPop.length; i++) if (s.dockPop[i] > 0) return true;
+      for (const b of s.buttons) if (b.pop > 0 || b.shake > 0) return true;
+      for (const p of s.pulleys) if (p.spin > 0) return true;
+      return false;
+    }
+
+    // cheap fingerprint of everything the board shows, so a change (a tap, a booster, a holder
+    // swap, a screen resize) always gets drawn even when no animation runs
+    boardKey(s) {
+      let h = this.levelToken | 0;
+      const n = (v) => { h = (Math.imul(h, 31) + (typeof v === 'number' ? Math.round(v * 1000) : v ? 1 : 0)) | 0; };
+      const str = (v) => { if (v == null) { n(0); return; } v = String(v); for (let i = 0; i < v.length; i++) n(v.charCodeAt(i)); };
+      str(s.status); str(s.mode); n(s.hearts); n(s.cleared); n(s.boxQueue.length); n(s.dock.length);
+      n(this.renderer.width); n(this.renderer.height); n(this.renderer.dpr);
+      if (s.toast) { str(s.toast.text); n(Math.min(1, s.toast.t * 3)); } else n(-1);
+      for (const a of s.arrows) { n(a.removing); n(a.hidden); str(a.color); }
+      for (let i = 0; i < s.dock.length; i++) { str(s.dock[i]); n(s.dockLen[i]); n(s.dockWind[i]); n(!!s.dockIncoming[i]); n(!!s.dockOutgoing[i]); }
+      for (const b of s.activeBoxes) {
+        if (!b) { n(-2); continue; }
+        str(b.color); n(b.filled); n(b.pending); n(b.lock); n(b.cap);
+        for (let k = 0; k < b.wind.length; k++) n(b.wind[k]);
+      }
+      for (const b of s.buttons) n(b.popped);
+      for (const p of s.pulleys) n(p.spinAngle || 0);
+      return h;
+    }
   }
 
-  // Boot: HSCore.Privacy.run() first (age gate, Terms of Use, Google consent; popups only when
-  // needed, a no-op on Poki / Playgama), then the game. Ads and analytics wait for run() too.
+  // Boot, in order:
+  //   1. Hit Square studio splash (#boot, plain HTML so it is on screen at once): Android app and dev
+  //      builds only (web portals do not allow studio intros), at least SPLASH_MS.
+  //   2. Loading screen with a real progress bar (levels + sounds).
+  //   3. HSCore.Privacy.run(): Terms of Use / Google consent popups (only when needed) over the loader.
+  //      Ads and analytics wait for it.
+  //   4. The game is built under the loader; when levels and sounds are in (or LOAD_MAX_MS passed) the
+  //      loader fades out: home screen, or level 1 straight away on the very first launch.
+  const SPLASH_MS = 2200;    // thread stitches the logo square (~1.1 s), then the logo holds
+  const LOAD_MIN_MS = 500;   // no loader flash when everything is cached
+  const LOAD_MAX_MS = 8000;  // never wait longer than this for slow sounds
   window.addEventListener('DOMContentLoaded', () => {
     const HS = global.HSCore;
-    let started = false;
-    const start = () => {
-      if (started) return;
-      started = true;
-      global.arrowBoxGame = new ArrowBoxGame();
+    const boot = document.getElementById('boot');
+    const bar = document.getElementById('bootBar');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const ready = new Promise((r) => (HS && HS.Platform ? HS.Platform.whenReady(r) : r()));
+    const splash = !!(boot && HS && HS.Platform && (HS.Platform.name === 'android' || !HS.Platform.release));
+    if (boot && !splash) boot.classList.add('is-load');
+
+    const privacy = () => (HS && HS.Privacy ? HS.Privacy.run().catch((e) => {
+      if (HS.Crashlytics) HS.Crashlytics.recordError(e, { where: 'privacy_run' });
+    }) : Promise.resolve());
+
+    // loading progress: levels file + every sound file
+    const progress = (g) => {
+      const snd = g.sound;
+      const total = 1 + (snd.loadTotal || 0);
+      const done = (g.levelsLoaded ? 1 : 0) + Math.min(snd.loadDone || 0, snd.loadTotal || 0);
+      return done / total;
     };
-    if (!HS || !HS.Platform || !HS.Privacy) { start(); return; }
-    HS.Platform.whenReady(() => {
-      HS.Privacy.run().then(start, (e) => {
-        if (HS.Crashlytics) HS.Crashlytics.recordError(e, { where: 'privacy_run' });
-        start();
-      });
+    const loaded = (g) => new Promise((resolve) => {
+      const t0 = performance.now();
+      if (g.levelsReady) g.levelsReady.then(() => { g.levelsLoaded = true; });
+      const tick = () => {
+        const p = progress(g);
+        if (bar) bar.style.width = Math.max(4, Math.round(p * 100)) + '%';
+        const elapsed = performance.now() - t0;
+        if ((p >= 1 && elapsed >= LOAD_MIN_MS) || elapsed >= LOAD_MAX_MS) resolve();
+        else setTimeout(tick, 100);
+      };
+      tick();
+    });
+
+    (async () => {
+      if (splash) {
+        await Promise.all([ready, wait(SPLASH_MS)]);
+        boot.classList.add('is-load');
+        await wait(350); // splash fades into the loader
+      } else {
+        await ready;
+      }
+      await privacy();
+      const g = new ArrowBoxGame();
+      global.arrowBoxGame = g;
+      await loaded(g);
+      // sound and music start with the game (if on in Settings), not on the first tap: the Android app
+      // allows audio without a gesture; browsers/portals keep the first-tap rule
+      if (HS && HS.Platform && (HS.Platform.name === 'android' || !HS.Platform.release) && g.sound.autoStart) g.sound.autoStart();
+      // very first launch: straight into level 1 (it teaches the game), not the home screen
+      if (g.save.level === 1 && !(g.save.stars[1] > 0)) {
+        try {
+          await g.startLevel(1);
+          g.sound.startMusic(); // plays from the first tap (browsers need a touch before audio)
+        } catch (e) {
+          if (g.platform) g.platform.reportError(e, 'first_level');
+          g.showScreen('home');
+        }
+      }
+      if (boot) {
+        if (bar) bar.style.width = '100%';
+        boot.classList.add('gone');
+        setTimeout(() => boot.remove(), 600);
+      }
+    })().catch((e) => {
+      // never leave the player on the loader
+      if (HS && HS.Crashlytics) HS.Crashlytics.recordError(e, { where: 'boot' });
+      if (!global.arrowBoxGame) global.arrowBoxGame = new ArrowBoxGame();
+      if (boot) boot.remove();
     });
   });
 })(window);

@@ -290,13 +290,15 @@
     this.w = 0; this.h = 0; this.dpr = 1;
     this.onIdle = null;
     this.keepAlive = null;
+    this.maxDpr = 2;     // pixel density cap
+    this.minFrameMs = 0; // > 0: frame cap (e.g. 1000 / 30)
     var self = this;
     this._frame = function (now) { self.frame(now); };
   }
 
   Layer.prototype.resize = function () {
     var r = this.canvas.getBoundingClientRect();
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var dpr = Math.min(this.maxDpr, window.devicePixelRatio || 1);
     var w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
     if (w !== this.w || h !== this.h || dpr !== this.dpr) {
       this.w = w; this.h = h; this.dpr = dpr;
@@ -313,6 +315,10 @@
   };
 
   Layer.prototype.frame = function (now) {
+    if (this.minFrameMs && now - this.last < this.minFrameMs - 2) {
+      this.raf = requestAnimationFrame(this._frame);
+      return;
+    }
     var dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     if (this.keepAlive) this.keepAlive(dt);
@@ -357,6 +363,12 @@
     init: function (canvas, backCanvas) {
       main = new Layer(canvas, 700);
       back = backCanvas ? new Layer(backCanvas, 500) : main;
+      // Phones (often 120 Hz): confetti / fireworks / star bursts are full-screen layers; at most
+      // 60 fps and pixel density 1.5 keeps the win screen smooth (fast particles look the same).
+      if (root.matchMedia && root.matchMedia("(pointer: coarse)").matches) {
+        main.maxDpr = back.maxDpr = 1.5;
+        main.minFrameMs = back.minFrameMs = 1000 / 60;
+      }
       window.addEventListener("resize", function () {
         if (main.raf) main.resize();
         if (back.raf) back.resize();
@@ -468,6 +480,12 @@
     ambient: function (canvas) {
       var layer = new Layer(canvas, 120);
       var acc = 0;
+      // Phones (often 120 Hz): slow soft glints look the same at 30 fps and pixel density 1.5,
+      // for a fraction of the GPU work (this layer runs the whole time the home screen is open).
+      if (root.matchMedia && root.matchMedia("(pointer: coarse)").matches) {
+        layer.maxDpr = 1.5;
+        layer.minFrameMs = 1000 / 30;
+      }
       return {
         start: function () {
           layer.resize();

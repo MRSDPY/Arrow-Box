@@ -273,7 +273,8 @@
       background: linear-gradient(100deg, transparent, rgba(255,255,255,0.55), transparent);
       transform: skewX(-20deg); animation: sheen 2.8s ease-in-out infinite; pointer-events: none;
     }
-    @keyframes sheen { 0%, 55% { left: -60%; } 85%, 100% { left: 130%; } }
+    /* moved with transform (GPU compositor) rather than left (repaint every frame): 190% of the parent = 475% of the 40%-wide streak */
+    @keyframes sheen { 0%, 55% { transform: translateX(0) skewX(-20deg); } 85%, 100% { transform: translateX(475%) skewX(-20deg); } }
 
     /* light rays behind popups */
     .sunburst {
@@ -342,14 +343,17 @@
     .near-miss .bar i { display: block; height: 100%; width: 0; border-radius: 9px; background: linear-gradient(180deg, #FFD166, #FF9F1C); transition: width 1s var(--spring) 0.4s; }
     .continue-wrap { position: relative; margin-bottom: 14px; }
     .continue-wrap .btn-continue { margin: 0; padding-left: 64px; }
-    .countdown { position: absolute; left: 10px; top: 50%; width: 46px; height: 46px; margin-top: -26px; z-index: 2; pointer-events: none; }
-    .countdown svg { width: 46px; height: 46px; transform: rotate(-90deg); }
-    .countdown circle { fill: none; stroke-width: 5; }
-    .countdown .bg { stroke: rgba(255,255,255,0.3); }
-    .countdown .fg { stroke: #FFFFFF; stroke-linecap: round; stroke-dasharray: 125.6; stroke-dashoffset: 0; }
+    /* fail popup timer: its own row above the continue buttons ("Continue?" + a draining ring) */
+    .countdown { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 2px 0 10px; pointer-events: none; }
+    .countdown .cd-label { font-size: 19px; font-weight: 700; color: #5E3410; }
+    .countdown .cd-ring { position: relative; width: 40px; height: 40px; flex: none; }
+    .countdown svg { width: 40px; height: 40px; transform: rotate(-90deg); }
+    .countdown circle { fill: #FFFDF7; stroke-width: 4.5; }
+    .countdown .bg { stroke: #E7CFA6; }
+    .countdown .fg { fill: none; stroke: #EE3E5E; stroke-linecap: round; stroke-dasharray: 125.6; stroke-dashoffset: 0; }
     .countdown.run .fg { animation: countdown 10s linear forwards; }
     @keyframes countdown { to { stroke-dashoffset: 125.6; } }
-    .countdown span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-weight: 700; font-size: 18px; }
+    .countdown #countdownNum { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #5E3410; font-weight: 700; font-size: 17px; }
     .continue-wrap.expired { animation: collapse 0.4s ease forwards; }
     @keyframes collapse { to { opacity: 0; transform: scale(0.6); height: 0; margin: 0; } }
     .btn-continue.pulse { animation: playPulse 1.2s ease-in-out infinite; }
@@ -784,6 +788,7 @@
     /* settings rows: sewn patches */
     .setting-row { background: #FFFDF7; border: 2px dashed #E0BE8A; box-shadow: 0 3px 0 #E2C99C; color: #5E3410; }
     .setting-row .lbl i.green { background: #1DC07B; box-shadow: 0 3px 0 #138F5B; }
+    .setting-row .lbl i.purple { background: #8B5CF6; box-shadow: 0 3px 0 #5B33B5; }
     .setting-link { width: 100%; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; text-align: left; }
     .setting-link .chev { width: 22px; height: 22px; stroke-width: 3; color: #B98A52; }
 
@@ -932,9 +937,7 @@
     /* fail: free pin first, coins second (the countdown sits on the first button) */
     .continue-btns { display: flex; flex-direction: column; gap: 0; }
     .continue-btns .btn-ad { margin-bottom: 12px; }
-    .continue-wrap .btn-continue-ad { padding-left: 64px; }
-    .continue-wrap .countdown { top: 29px; }
-    .continue-wrap .btn-continue { padding-left: 64px; }
+    /* (the countdown used to sit on the first button; it has its own row now) */
     .continue-btns .btn-continue-ad:not([style*="none"]) + .btn-continue { padding-left: 20px; font-size: 19px; }
 
     /* win: lucky multiplier */
@@ -1009,9 +1012,77 @@
 
     /* Android banner (assets/js/adBanner.js): home + map lift their bottom edge above it */
     #screenHome, #screenMap { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ad-banner-h, 0px)); }
+    /* =================== BOOT: studio splash + loading screen ===================
+       Plain HTML, first element of <body>, so it paints before any script runs. arrowGame.js (boot at the
+       end) shows the Hit Square splash (Android app + dev builds; web portals go straight to loading),
+       then the loading screen with a real progress bar, then fades out. Sits under the privacy popups. */
+    #boot { position: fixed; inset: 0; z-index: 480; display: flex; align-items: center; justify-content: center; transition: opacity 0.45s ease; }
+    #boot.gone { opacity: 0; pointer-events: none; }
+    #boot .boot-splash, #boot .boot-load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity 0.4s ease; }
+    #boot .boot-splash { background: #000000; }
+    /* Hit Square mark: a thread with a needle stitches the square's outline, then the real logo fades in on
+       top of it and the thread fades away. The logo itself is never altered. Path = centre line of the
+       logo's orange band (logo image is 287 x 335). */
+    #boot .boot-mark { position: relative; width: min(46vw, 210px); aspect-ratio: 287 / 335; }
+    #boot .boot-mark img, #boot .boot-mark svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #boot .boot-mark img { opacity: 0; animation: bootFade 0.4s ease 0.95s forwards; }
+    #boot .bm-thread { animation: bootFadeOut 0.35s ease 1.2s forwards; }
+    #boot .bm-reveal { stroke-dasharray: 1; stroke-dashoffset: 1; animation: bootDraw 0.9s cubic-bezier(0.45, 0, 0.55, 1) 0.15s forwards; }
+    #boot .bm-needle { opacity: 0; animation: bootNeedle 1.15s linear 0.05s forwards; }
+    @keyframes bootDraw { to { stroke-dashoffset: 0; } }
+    @keyframes bootFade { to { opacity: 1; } }
+    @keyframes bootFadeOut { to { opacity: 0; } }
+    @keyframes bootNeedle { 0% { opacity: 0; } 9% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+    #boot .boot-load { opacity: 0; background: linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 50%, var(--sky-3) 100%); gap: 18px; }
+    /* the loader (above) fades in over a still-solid splash, then the splash hides: nothing behind shows through */
+    #boot.is-load .boot-splash { opacity: 0; pointer-events: none; transition: opacity 0s linear 0.4s; }
+    #boot.is-load .boot-load { opacity: 1; }
+    #boot:not(.is-splash) .boot-splash { display: none; }
+    #boot .boot-spool { width: 84px; height: 112px; color: #FF5FA2; filter: drop-shadow(0 10px 12px rgba(10,30,70,0.3)); animation: wipeSpool 0.9s ease-in-out infinite; }
+    #boot .boot-name { font-size: 34px; font-weight: 700; color: #FFFFFF; letter-spacing: 1px; text-shadow: 0 3px 0 rgba(16,40,79,0.55); }
+    #boot .boot-bar { width: min(64vw, 260px); height: 16px; border-radius: 10px; background: #5E3410; border: 3px solid #3F2008;
+      box-shadow: 0 4px 0 rgba(16,40,79,0.35), inset 0 2px 3px rgba(0,0,0,0.35); overflow: hidden; }
+    #boot .boot-bar i { display: block; height: 100%; width: 4%; border-radius: 6px; transition: width 0.25s ease;
+      background: repeating-linear-gradient(-55deg, rgba(255,255,255,0.28) 0 4px, transparent 4px 8px), linear-gradient(180deg, #8CF5C6, #1DC07B); }
+    #boot .boot-text { font-size: 16px; font-weight: 600; color: rgba(255,255,255,0.92); text-shadow: 0 2px 0 rgba(16,40,79,0.4); }
   </style>
 </head>
 <body>
+  <!-- Boot: Hit Square splash, then loading screen (see #boot styles and the boot code in arrowGame.js) -->
+  <div id="boot" class="is-splash">
+    <div class="boot-splash">
+      <div class="boot-mark">
+        <svg viewBox="0 0 287 335" aria-hidden="true">
+          <defs>
+            <path id="bmPath" d="M25.5 13.5H261.5A5 5 0 0 1 266.5 18.5V254.5A5 5 0 0 1 261.5 259.5H25.5A5 5 0 0 1 20.5 254.5V18.5A5 5 0 0 1 25.5 13.5Z" />
+            <mask id="bmMask" maskUnits="userSpaceOnUse" x="0" y="0" width="287" height="335">
+              <path class="bm-reveal" d="M25.5 13.5H261.5A5 5 0 0 1 266.5 18.5V254.5A5 5 0 0 1 261.5 259.5H25.5A5 5 0 0 1 20.5 254.5V18.5A5 5 0 0 1 25.5 13.5Z" pathLength="1" fill="none" stroke="#FFFFFF" stroke-width="14" />
+            </mask>
+          </defs>
+          <g class="bm-thread" mask="url(#bmMask)" fill="none">
+            <use href="#bmPath" stroke="#FFAF00" stroke-width="6" stroke-linecap="round" stroke-dasharray="11 6" />
+            <use href="#bmPath" stroke="#FFE7A8" stroke-width="2" stroke-linecap="round" stroke-dasharray="11 6" opacity="0.7" />
+          </g>
+          <g class="bm-needle">
+            <g>
+              <path d="M12 0L-12 -1.7Q-16 0 -12 1.7Z" fill="#E8EEF5" stroke="#8C98A8" stroke-width="0.8" />
+              <ellipse cx="-9" cy="0" rx="3" ry="0.9" fill="#3A4452" />
+              <animateMotion dur="0.9s" begin="0.15s" fill="freeze" rotate="auto" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1">
+                <mpath href="#bmPath" />
+              </animateMotion>
+            </g>
+          </g>
+        </svg>
+        <img src="assets/UI/hitsquare-logo.png" alt="Hit Square" />
+      </div>
+    </div>
+    <div class="boot-load">
+      <svg class="boot-spool"><use href="#i-spoolart"/></svg>
+      <div class="boot-name">Tug &amp; Spool</div>
+      <div class="boot-bar"><i id="bootBar"></i></div>
+      <div class="boot-text">Loading...</div>
+    </div>
+  </div>
   <!-- Inline SVG icon set -->
   <svg width="0" height="0" style="position:absolute">
     <defs>
@@ -1023,6 +1094,7 @@
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
       <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+      <symbol id="i-vibrate" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 9v6M20 9v6"/></symbol>
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></symbol>
       <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
@@ -1270,7 +1342,7 @@
           <div class="bar"><i id="failProgress"></i></div>
         </div>
         <div id="continueWrap" class="continue-wrap">
-          <div id="countdown" class="countdown"><svg viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="20"/><circle class="fg" cx="23" cy="23" r="20"/></svg><span id="countdownNum">10</span></div>
+          <div id="countdown" class="countdown"><span class="cd-label">Continue?</span><span class="cd-ring"><svg viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="20"/><circle class="fg" cx="23" cy="23" r="20"/></svg><span id="countdownNum">10</span></span></div>
           <div class="continue-btns">
             <button id="btnContinueAd" class="btn-ad btn-continue-ad hs-btn-ad"><svg class="ico ad-ico"><use href="#i-video"/></svg><span id="continueAdText">+1 PIN FREE</span></button>
             <button id="btnContinue" class="btn-primary btn-blue btn-continue"><span id="continueText">+1 PIN</span> <span class="cost"><img src="assets/UI/Icon-Coin-Button.svg" alt="" /><span id="continuePrice">60</span></span></button>
@@ -1362,6 +1434,10 @@
         <div class="setting-row">
           <span class="lbl"><i class="orange"><svg class="ico"><use href="#i-music"/></svg></i>Music</span>
           <label class="switch"><input id="toggleMusic" type="checkbox" checked /><span></span></label>
+        </div>
+        <div class="setting-row">
+          <span class="lbl"><i class="purple"><svg class="ico"><use href="#i-vibrate"/></svg></i>Vibration</span>
+          <label class="switch"><input id="toggleHaptics" type="checkbox" checked /><span></span></label>
         </div>
         <button id="btnPrivacy" class="setting-row setting-link press" type="button">
           <span class="lbl"><i class="green"><svg class="ico"><use href="#i-shield"/></svg></i>Privacy</span>

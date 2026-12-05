@@ -154,9 +154,9 @@
         const dt = Math.min(0.1, (now - (last || now)) / 1000);
         last = now;
         calm += (calmTarget - calm) * Math.min(1, dt * 3);
-        // gameplay: 30 fps is plenty for a slow background
+        // gameplay: 30 fps is plenty for a slow background (phones: 15; the calm sky moves at quarter speed)
         acc += dt;
-        if (calm > 0.5 && acc < 1 / 30) return;
+        if (calm > 0.5 && acc < (FPS_CAP ? 1 / 15 : 1 / 30)) return;
         if (FPS_CAP && acc < 1 / 60 - 0.002) return;
         acc = 0;
         resize();
@@ -248,10 +248,11 @@
       const size = watchSize(canvas);
       let acc = 0;
       function resize() {
-        dpr = Math.min(2, window.devicePixelRatio || 1);
-        if (Math.round(size.w) !== W || Math.round(size.h) !== H) {
+        // phones: soft background props at pixel density 1.5 (see frame() for the 30 fps cap)
+        dpr = Math.min(FPS_CAP ? 1.5 : 2, window.devicePixelRatio || 1);
+        if (Math.round(size.w) !== W || Math.round(size.h) !== H || canvas.width !== Math.round(W * dpr)) {
           W = Math.round(size.w); H = Math.round(size.h);
-          canvas.width = W * dpr; canvas.height = H * dpr;
+          canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
         }
       }
       function spawn(initial) {
@@ -274,7 +275,8 @@
         raf = requestAnimationFrame(frame);
         acc += (now - (last || now)) / 1000;
         last = now;
-        if (FPS_CAP && acc < 1 / 60 - 0.002) return;
+        // phones: the props drift slowly, 30 fps looks the same as 60 and halves the work
+        if (FPS_CAP && acc < 1 / 30 - 0.002) return;
         const dt = Math.min(0.05, acc);
         acc = 0;
         t += dt;

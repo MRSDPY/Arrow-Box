@@ -3,7 +3,7 @@
   "appName": "Tug & Spool",
   "webDir": "dist/android",
   "android": {
-    "backgroundColor": "#4A34CC",
+    "backgroundColor": "#000000",
     "allowMixedContent": false
   }
 }

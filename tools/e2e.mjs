@@ -76,11 +76,16 @@ async function main() {
   await size(390, 844, true);
   await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/index.html` });
   await sleep(2500);
-  // first launch: HSCore.Privacy shows the Terms of Use popup and the game starts after Accept
+  // first launch: after the studio splash, HSCore.Privacy shows the Terms of Use popup and the game
+  // starts after Accept (wait for either, the splash takes ~2.5 s)
+  for (let i = 0; i < 60 && !(await ev('!!document.querySelector(".hs-pv.is-terms") || typeof arrowBoxGame === "object"')); i++) await sleep(100);
   if (await ev('!!document.querySelector(".hs-pv.is-terms")')) {
     await ev('document.querySelector(".hs-pv.is-terms .hs-pv-btn").click(), 1');
     await sleep(1500);
   }
+  // the loading screen (#boot) is gone once levels + sounds are in; on a fresh save the game then
+  // opens level 1 by itself, so wait for that before driving the game
+  for (let i = 0; i < 100 && (await ev('!!document.getElementById("boot")')); i++) await sleep(100);
 
   console.log('1. load');
   ok(await ev('typeof arrowBoxGame === "object"'), 'game boots');

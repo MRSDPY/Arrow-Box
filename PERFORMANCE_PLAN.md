@@ -1,0 +1,115 @@
+# Tug & Spool: phone performance plan (heat, lag, sound)
+
+Started 2026-12-05 after the first Play internal-testing build: the game felt laggy, the sound had small
+glitches, and an S25 Ultra got warm after 3-4 minutes. Merges the owner's research (Claude chat
+"JavaScript game engines", below) with Claude Code's own research and measurements.
+
+## The owner's research, mapped to this game
+
+That chat assumed a Phaser game; this game has no engine, so each point is translated:
+
+| Advice from the chat | In Tug & Spool |
+|---|---|
+| Optimize first, don't port; 2D in Capacitor can run smoothly | Agreed: same conclusion as our measurements. |
+| **Cap FPS at 60** (120 Hz screen) | Board loop and sky: already 60 on phones. **Home glints layer has no cap** (up to 120 fps): Step 2.1. |
+| **Don't render at full native resolution** (pixel ratio ~3) | Every canvas already caps pixel density at 2 (not 3). Decorative full-screen layers (home glints / spools) can go lower: Step 2.2. A fixed game size + scale-to-fit does not suit this layout (portrait + landscape, safe areas, HTML UI). |
+| WebGL instead of Canvas; texture atlases; BitmapText | Phaser-specific. The board is procedural 2D canvas drawing; HUD text is HTML. See Step 4 (engine). |
+| **Don't redraw Graphics every frame: draw once, keep as a texture** | Done for idle frames (version code 2); Step 3 caches the board's fixed parts as an image. |
+| **Pool objects, no allocation in update()** (garbage collection stutter) | Particles are pooled. The renderer creates gradients and small arrays each frame: check in a trace (Step 1), fix the hot ones in Step 3. |
+| Pause when the app goes to the background | Done: the game pauses + mutes on `visibilitychange`; rAF loops stop in the background. |
+| Minified production bundle, release build | The AAB is a release build. JS is not minified: that only affects download/parse time, not frame rate. Optional later. |
+| **Profile on the phone with `chrome://inspect`** | Needs a **debug APK** (Capacitor turns WebView debugging off in release builds): Step 1. |
+| Port to Unity only for 3D / heavy physics / native ad mediation | Not needed for this game. |
+
+## What the game is today
+
+Plain JavaScript, no engine: the board, ropes, holders and effects are drawn with the 2D canvas
+(`arrowRenderer.js`, `fxParticles.js`, `uiFx.js`); the sky is one small WebGL shader (`homeScene.js`);
+menus are HTML/CSS. It runs inside Android's WebView (Capacitor). three.js is only in the unused
+`assets/KPF` kit.
+
+## Measured (headless Edge, phone-sized screen; draws per second)
+
+| Screen | Before 2026-12-05 | Now (version code 2) |
+|---|---|---|
+| Game, player thinking | board ~60 + sky 30 | **board 2** + sky ~24-30 |
+| Game, ropes moving | board 60 + sky 30 | board 60 + sky 30 (smooth, as wanted) |
+| Home | glints ~70 (uncapped: **up to 120 on a 120 Hz phone**) + spools 60 + sky 60, three full-screen layers | unchanged |
+| Map | sky 60 + CSS animations | unchanged |
+
+One board frame costs only about 4 ms of script on a PC. The cost on a phone is the GPU repainting
+full-screen layers (the board canvas is about 824×1376 px) every frame, which is what heats the phone and
+makes it slow down (thermal throttling), and a busy, hot phone then glitches audio.
+
+## Already done (version code 2, not tested on a phone yet)
+
+1. **Board idle frames** (`arrowGame.js` `boardNeedsDraw`): the board is only redrawn when something on it
+   moves or changes, plus a safety redraw twice a second.
+2. **Audio buffer** (`audioEngine.js`): phones create the AudioContext with `latencyHint: 'balanced'`
+   instead of `'interactive'` (smallest buffer = crackles when the phone is busy).
+
+## Plan
+
+### Step 1: measure on the phone (before changing more)
+- Install version code 2 from internal testing, play 5 minutes: warm or not, sound clean or not.
+- Add a **DBG "Perf" readout**: real frames per second, draws per second per layer, and the audio
+  context's `baseLatency` / `outputLatency` (and `playbackStats` underruns where Chrome has it). This
+  tells us whether audio glitches are underruns (buffer too small) or something else.
+- **Performance trace on the phone** (from the owner's research): build a debug APK
+  (`HSCore\tools\android.cmd assembleDebug`; uninstall the Play version first, the signing key differs),
+  connect the phone by USB, open `chrome://inspect` in Chrome on the PC, record a Performance trace while
+  playing. It shows whether time goes to scripts, garbage collection or the GPU.
+- Optional: `adb shell dumpsys gfxinfo com.hitsquare.tugspool` for GPU frame times.
+
+### Step 2: quick wins (small, low risk). **Done 2026-12-05, touch screens only (desktop unchanged)**
+Done: home glints (`uiFx.js` ambient) and home spools (`homeScene.js` HomeProps) at 30 fps and
+pixel density 1.5; gameplay sky at 15 fps; ribbon shine moves with `transform`; sky + home layers + board
+pause while an ad covers the game (`setBackdropsRunning`). **Owner decision: the map's moving stitches
+stay exactly as they are** (item 5 below is not done for the map). Measured with phone emulation: home
+layers ~25/s each (was ~70 + 41), gameplay sky ~13/s (was ~24-30), nothing draws during an ad.
+
+1. **Home glints layer**: cap it at 30 fps on phones (it has no cap now; 120 fps on a 120 Hz phone).
+2. **Home spools layer**: 30 fps on phones; the drift is slow, 30 fps looks the same. Both home layers
+   are soft decoration: draw them at pixel density 1.5 instead of 2 on phones (about 44% fewer pixels).
+3. **Sky shader**: during gameplay draw at ~15 fps (it is "calm" there and barely moves), or stop it
+   and keep the last frame; on home / map 30 fps on phones.
+4. **Pause everything when not visible**: home/map loops already stop by screen; check every loop also
+   stops while an ad plays or the app is in the background (`visibilitychange`).
+5. **CSS animations that repaint**: `.ribbon-sheen` animates `left` and the map path's `stitchRun`
+   animates `stroke-dashoffset`; both repaint every frame. Switch the sheen to `transform`, run the map
+   stitch only for the current path segment, or slower.
+6. **Audio**: if Step 1 shows underruns, try `latencyHint: 'playback'` or a number such as `0.06`
+   (Chrome treats the hint as a request; `baseLatency` shows what it really used).
+
+**Win screen jitter (2026-12-05, touch screens only):** the confetti layer (`fxBack`) and fireworks /
+star layer (`fxTop`) had no frame cap (up to 120 fps each on a 120 Hz phone, full screen, additive
+blending). Now at most 60 fps and pixel density 1.5. The board behind the win popup stops redrawing
+once the picture reveal is done (~2.5 s). Particle counts and the look are unchanged.
+
+### Step 3: board drawing (medium)
+- Draw the **static part of the board once** (wood frame, linen, silhouette, pin holes, outline) into
+  an offscreen canvas per level and copy it each frame; only ropes, holders and dock are drawn live.
+  Cuts the cost of every moving frame (taps, flying ropes).
+- Draw idle ropes to a cached layer too, and only redraw ropes that move (bonk, flying, hint).
+- Lower the board canvas resolution while ropes fly (dpr 2 → 1.5) if Step 1 shows the GPU is still busy.
+
+### Step 4: only if Steps 1-3 are not enough
+- **Adaptive quality**: watch the real frame time; if the phone struggles for a few seconds, drop to
+  30 fps / lower dpr / static sky automatically.
+- **Engine (PixiJS / Phaser)**: a WebGL renderer batches many sprites into few draw calls and wins with
+  thousands of sprites. This game draws a few dozen procedural rope paths, which PixiJS would have to
+  turn into triangles again whenever they change, so it would be a large rewrite (renderer, effects,
+  map, skins) with uncertain gain. Not recommended unless measurements after Step 3 still show the
+  canvas itself is the bottleneck.
+
+## Sources
+- Capacitor game guide: https://www.capacitorjs.com/docs/guides/games
+- Capacitor animation performance (continuous animations drain battery; WebView varies by device):
+  https://capgo.app/blog/ultimate-guide-to-animation-performance-in-capacitor-apps/
+- Android power / thermal (hot device lowers CPU/GPU clocks): https://developer.android.com/games/optimize/power?hl=en
+- Canvas 2D vs WebGL survey (canvas 2D cost grows with drawing complexity):
+  https://courses.isds.tugraz.at/iaweb/surveys/ws2025/iaweb-ws2025-g4-survey-fast-web-graphics.pdf
+- PixiJS performance tips: https://pixijs.com/8.x/guides/concepts/performance-tips
+- Chrome Web Audio latency and `playbackStats` (underrun counts):
+  https://groups.google.com/a/chromium.org/g/blink-dev/c/p-IHBp8Nw2Q ,
+  https://www.construct.net/en/forum/construct-3/general-discussion-7/big-sound-lag-android-148079/page-4

@@ -364,6 +364,21 @@ Per mechanic: rule in `arrowSolver.js` (+ casual sim) → renderer → game logi
 
 ## 6. Architecture of `arrowGame.js`
 
+**Boot (2026-12-05):** `#boot` (first element of `<body>`, plain HTML) shows the **Hit Square** studio splash on black
+(`assets/UI/hitsquare-logo.png`; Android app + dev builds only, web portals skip it) for 1.7 s, then a
+loading screen whose bar follows `ArrowLevels` + `AudioEngine.loadDone / loadTotal`. Privacy popups appear
+over the loader; the game is built under it and the loader fades out after loading (min 0.5 s, max 8 s).
+**First launch** (level 1 never finished) opens level 1 directly instead of the home screen. Native Android
+splash (`res/drawable*/splash.png`) is the same logo on black; the WebView background is black
+(`capacitor.config.json`) so there is no colour flash between them.
+
+**Idle frames (2026-12-05, phone heat / lag / audio crackle):** `loop()` redraws the board canvas only when
+`boardNeedsDraw()` says so: `boardAnimating()` (anything time-based: flying ropes, fx, hint glow, cut mode,
+dock danger pulse, glitter / rainbow, box and button anims...) or a change in `boardKey()` (a fingerprint
+of what the board shows), plus a safety redraw every 500 ms. **A new board animation must be added to
+`boardAnimating()`**, or it only updates twice a second. On phones the AudioContext uses
+`latencyHint: 'balanced'` (with `'interactive'` the audio crackled whenever the phone was busy).
+
 Key members of `ArrowBoxGame`:
 - `state` (per level): `arrows[]` (`removing`, `bonk`, `hidden`, `revealAnim`), `activeBoxes[]`
   (`color, filled, pending, wind[3], slotPop[3], completeTimer, leaving`), `boxQueue`,

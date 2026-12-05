@@ -13,6 +13,7 @@
 //   commercialBreak(level) -> Promise           interstitial when HSCore's pacing allows it
 //   rewarded(placement)   -> Promise<boolean>   true = the player earned the reward
 //   rewardedLeft(placement), hasRewarded(), onMute(fn)
+//   haptic(kind), setHaptics(on)                    vibration (tap | bump | heavy | success | warning | error)
 //   track(name, params), levelStart/levelEnd, earnCoins/spendCoins, screen(name),
 //   tutorialBegin/Complete, reportError(err, where)   analytics + crash reports (HSCore)
 (function (global) {
@@ -147,6 +148,27 @@
     adBusy() { return !!(HS && HS.Ads && HS.Ads.busy()); },
 
     onMute(fn) { listeners.mute.push(fn); },
+
+    // ---- Haptics: Capacitor Haptics plugin in the app, navigator.vibrate in phone browsers ----
+    //   tap (light) | bump (medium) | heavy | success | warning | error. Off with setHaptics(false).
+    hapticsOn: true,
+    setHaptics(on) { this.hapticsOn = !!on; },
+    haptic(kind) {
+      if (!this.hapticsOn) return;
+      try {
+        const cap = global.Capacitor;
+        const H = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins ? cap.Plugins.Haptics : null;
+        if (H) {
+          const IMPACT = { tap: 'LIGHT', bump: 'MEDIUM', heavy: 'HEAVY' };
+          const NOTE = { success: 'SUCCESS', warning: 'WARNING', error: 'ERROR' };
+          const p = NOTE[kind] ? H.notification({ type: NOTE[kind] }) : H.impact({ style: IMPACT[kind] || 'LIGHT' });
+          Promise.resolve(p).catch(() => {});
+          return;
+        }
+        const PATTERN = { tap: 8, bump: 25, heavy: 40, success: [30, 50, 60], warning: [40, 60, 40], error: [30, 40, 30] };
+        if (navigator.vibrate) navigator.vibrate(PATTERN[kind] || 10);
+      } catch (_) {}
+    },
 
     // ---- Analytics + crash reports (HSCore.Analytics / HSCore.Crashlytics) ----
     // Firebase in the Android app only, after HSCore.Privacy.run() allowed it; no-ops on the web,
