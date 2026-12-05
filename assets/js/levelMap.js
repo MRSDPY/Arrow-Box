@@ -232,6 +232,7 @@
 
       this.viewH = this.view.clientHeight;
       this.minY = Math.min(0, this.viewH - H);
+      this.pauseOffscreenDecor();
       // total stars in the top bar
       let totalStars = 0;
       for (let l = 1; l <= n; l++) totalStars += save.stars[l] || 0;
@@ -256,6 +257,21 @@
           this.game.sound.play('star', 0.5);
         }, 700);
       }
+    }
+
+    // The map has ~70 swaying props and drifting clouds over 18 screens of height. Their endless CSS
+    // animations made the GPU redraw for decorations nobody could see: only the ones near the view
+    // animate (the stitch path and level markers are not touched).
+    pauseOffscreenDecor() {
+      if (this.decorIO) this.decorIO.disconnect();
+      if (!global.IntersectionObserver) return;
+      this.decorIO = new IntersectionObserver((entries) => {
+        for (const e of entries) e.target.style.animationPlayState = e.isIntersecting ? '' : 'paused';
+      }, { root: this.view, rootMargin: '120px 0px' });
+      this.content.querySelectorAll('.map-prop, .map-cloud').forEach((d) => {
+        d.style.animationPlayState = 'paused';
+        this.decorIO.observe(d);
+      });
     }
 
     // ------------------------------------------------------------------ scrolling

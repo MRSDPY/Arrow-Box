@@ -86,6 +86,14 @@ star layer (`fxTop`) had no frame cap (up to 120 fps each on a 120 Hz phone, ful
 blending). Now at most 60 fps and pixel density 1.5. The board behind the win popup stops redrawing
 once the picture reveal is done (~2.5 s). Particle counts and the look are unchanged.
 
+**GPU compositing (2026-12-05):** every full-screen canvas is blended on each screen update even when
+empty, and endless CSS animations force updates at the display rate (120 Hz phones). Measured with the
+layer inspector: home 8.6x screen area of layers -> 5.6x, game 6.8x -> 4.9x, map 76 endless animations -> 9.
+Changes: sleeping effect layers (`fxTop`, `fxBack`) are `visibility: hidden` (uiFx `Layer`); the home glints
+are drawn inside the home props canvas (`UiFx.ambientInto`, no own canvas); map props / clouds animate only
+near the view (`LevelMap.pauseOffscreenDecor`, IntersectionObserver). The map stitches still animate.
+Still open: home keeps 11 small CSS animations (logo, spools, Play pulse, dots) at the display rate.
+
 ### Step 3: board drawing (medium)
 - Draw the **static part of the board once** (wood frame, linen, silhouette, pin holes, outline) into
   an offscreen canvas per level and copy it each frame; only ropes, holders and dock are drawn live.

@@ -42,11 +42,17 @@
       this.fx = global.FxParticles ? global.FxParticles.create(700, 24) : null;
       if (global.UiFx) {
         global.UiFx.init(document.getElementById('fxTop'), document.getElementById('fxBack'));
-        this.homeAmbient = global.UiFx.ambient(document.getElementById('homeAmbient'));
+        // glints are drawn inside the home props canvas (one full-screen layer less); own canvas only
+        // when the props scene is missing
+        this.homeAmbient = global.HomeProps && global.UiFx.ambientInto
+          ? global.UiFx.ambientInto()
+          : global.UiFx.ambient(document.getElementById('homeAmbient'));
       }
       this.sky = global.SkyShader ? global.SkyShader.create(document.getElementById('skyBg')) : null;
       if (this.sky) this.sky.start();
-      this.homeProps = global.HomeProps ? global.HomeProps.create(document.getElementById('homeProps')) : null;
+      const glints = this.homeAmbient && this.homeAmbient.draw ? this.homeAmbient : null;
+      this.homeProps = global.HomeProps ? global.HomeProps.create(document.getElementById('homeProps'), glints ? (ctx, dt, w, h) => glints.draw(ctx, dt, w, h) : null) : null;
+      if (glints) document.getElementById('homeAmbient').style.display = 'none';
       this.levelMap = global.LevelMap ? new global.LevelMap(this) : null;
       this.splitTitle();
       this.boosterInfo = BOOSTERS;

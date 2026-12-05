@@ -240,7 +240,8 @@
   }
 
   const HomeProps = {
-    create(canvas) {
+    // overlay(ctx, dt, W, H): optional, drawn on top each frame (the ambient glints, see UiFx.ambientInto)
+    create(canvas, overlay) {
       const ctx = canvas.getContext('2d');
       let W = 0, H = 0, dpr = 1, raf = 0, last = 0, t = 0;
       const items = [];
@@ -334,6 +335,7 @@
           else drawSpool(ctx, it.s * 0.9, it.c);
           ctx.restore();
         }
+        if (overlay) overlay(ctx, dt, W, H);
       }
       return {
         start() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } },

@@ -292,6 +292,9 @@
     this.keepAlive = null;
     this.maxDpr = 2;     // pixel density cap
     this.minFrameMs = 0; // > 0: frame cap (e.g. 1000 / 30)
+    // A full-screen canvas costs GPU blending on every screen update even when it is empty, so a
+    // sleeping layer is hidden (visibility keeps its size, which UiFx.at() and resize() read).
+    canvas.style.visibility = "hidden";
     var self = this;
     this._frame = function (now) { self.frame(now); };
   }
@@ -308,6 +311,7 @@
   };
 
   Layer.prototype.wake = function () {
+    this.canvas.style.visibility = "";
     if (this.raf) return;
     this.resize();
     this.last = performance.now();
@@ -332,6 +336,7 @@
     } else {
       this.raf = 0;
       ctx.clearRect(0, 0, this.w, this.h);
+      this.canvas.style.visibility = "hidden";
     }
   };
 
@@ -342,6 +347,7 @@
     this.raf = 0;
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.canvas.style.visibility = "hidden";
   };
 
   /* ---------------- Public API ---------------- */
@@ -477,6 +483,28 @@
     },
 
     /* Slow ambient glints + soft bokeh on its own canvas (sits behind UI). */
+    /* Embedded ambient glints: no canvas of their own. The owner calls draw(ctx, dt, w, h) at the end of
+       its own frame (home props canvas), which saves a whole full-screen layer on the home screen. */
+    ambientInto: function () {
+      var sys = new System(120), acc = 0, on = false;
+      return {
+        start: function () { on = true; },
+        stop: function () { on = false; sys.n = 0; acc = 0; },
+        draw: function (ctx, dt, w, h) {
+          if (!on) return;
+          if (!sys.n) for (var i = 0; i < 6; i++) sys.add("glint", rand(0, w), rand(0, h * 0.8), rand(-6, 6), rand(-14, -4), rand(1.2, 2.2), rand(6, 13), "#fff", 0, 0);
+          acc += dt;
+          while (acc > 0.16) {
+            acc -= 0.16;
+            if (Math.random() < 0.55) sys.add("glint", rand(0, w), rand(0, h * 0.8), rand(-6, 6), rand(-14, -4), rand(1.2, 2.2), rand(6, 13), "#fff", 0, 0);
+            else sys.add("bokeh", rand(0, w), rand(h * 0.2, h), rand(-8, 8), rand(-26, -12), rand(4, 7), rand(14, 34), "#fff", 0, 0);
+          }
+          sys.update(dt);
+          sys.draw(ctx);
+        }
+      };
+    },
+
     ambient: function (canvas) {
       var layer = new Layer(canvas, 120);
       var acc = 0;
