@@ -26,3 +26,6 @@ android/capacitor-cordova-android-plugins/
 
 # reff videos/images for bug
 /Bug Refference/
+
+# promo video renders (tools/makePromo.mjs)
+promo/out/

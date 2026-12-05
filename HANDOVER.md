@@ -37,6 +37,10 @@ ad units, `ads.admob.testing: false`; the owner's phone is an AdMob test device.
   has its own "Continue?" row; missing `Platform` methods become no-ops (a stale cached file once made
   tapped ropes vanish).
 
+**Marketing (2026-12-05):** `MARKETING_PLAN.md` (hooks, free channels, ads). Hook / ad videos are rendered from
+the real game by `tools/makePromo.mjs` (`promo/README.md`): 6 vertical 1080x1920 60 fps MP4s with game audio in
+`promo/out/` (git-ignored). `promo/` is dev-only, never copied into builds.
+
 **Open items, in order:**
 1. ~~Remove the DBG panel~~: done in version code 6 (back in `build.dropScripts`; release builds have no
    DBG panel again, dev / preview still has it).

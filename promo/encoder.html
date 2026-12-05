@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Promo encoder</title></head>
+<body>
+<script>
+/*
+ * Turns captured frames + the logged game sounds into an MP4 (H.264 + AAC) with WebCodecs.
+ * Driven by tools/makePromo.mjs: window.encodePromo(cfg) -> posts the file to /__save.
+ * No ffmpeg: the MP4 container is written by the small muxer below.
+ */
+'use strict';
+const AUDIO_DIR = '/assets/Audio/AB/';
+// same table as assets/js/audioEngine.js: name -> [file, gain, pitch variation, duck seconds]
+const SFX = {
+  tap: ['sfx_tap.wav', 0.5, 0.04], bonk: ['sfx_bonk.wav', 0.5, 0.05], place1: ['sfx_place1.wav', 0.5, 0],
+  place2: ['sfx_place2.wav', 0.5, 0], place3: ['sfx_place3.wav', 0.52, 0], dock: ['sfx_dock.wav', 0.45, 0.03],
+  boxClear: ['sfx_boxClear.wav', 0.55, 0], combo: ['sfx_combo.wav', 0.55, 0], star1: ['sfx_star1.wav', 0.55, 0],
+  star2: ['sfx_star2.wav', 0.55, 0], star3: ['sfx_star3.wav', 0.6, 0], coin: ['sfx_coin.wav', 0.35, 0.04],
+  button: ['sfx_button.wav', 0.45, 0.03], toggle: ['sfx_toggle.wav', 0.4, 0], tick: ['sfx_tick.wav', 0.35, 0.02],
+  popup: ['sfx_popup.wav', 0.42, 0], whoosh: ['sfx_whoosh.wav', 0.45, 0.03], snip: ['sfx_snip.wav', 0.45, 0.03],
+  sparkle: ['sfx_sparkle.wav', 0.45, 0], win: ['jingle_win.m4a', 0.75, 0, 3.0], fail: ['jingle_fail.m4a', 0.65, 0, 2.2]
+};
+const ALIAS = { place: 'place1', star: 'star2', welldone: 'sparkle' };
+const MUSIC = {
+  menu: { file: 'bgm_menu.m4a', loop: (24 * 4 * 60) / 72, gain: 0.55 },
+  game: { file: 'bgm_game.m4a', loop: (32 * 4 * 60) / 88, gain: 0.5 }
+};
+const AAC_PRIMING = 2112 / 44100;
+const SR = 48000;
+
+let log = [];
+const say = (m) => { log.push(m); };
+
+// ------------------------------------------------------------------ audio mix
+async function mixAudio(cfg) {
+  const len = Math.ceil((cfg.duration + 0.05) * SR);
+  const ctx = new OfflineAudioContext(2, len, SR);
+  const cache = {};
+  const load = async (file) => {
+    if (!cache[file]) cache[file] = fetch(AUDIO_DIR + file).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
+    return cache[file];
+  };
+  // graph like the game: sfx + (music -> duck) -> master -> glue compressor -> limiter
+  const master = ctx.createGain(); master.gain.value = 1.25;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.knee.value = 18; comp.ratio.value = 2.5; comp.attack.value = 0.01; comp.release.value = 0.25;
+  const lim = ctx.createDynamicsCompressor();
+  lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1;
+  const sfxBus = ctx.createGain(); sfxBus.gain.value = 0.9;
+  const duck = ctx.createGain();
+  const musicBus = ctx.createGain(); musicBus.gain.value = cfg.musicGain == null ? 1 : cfg.musicGain;
+  musicBus.connect(duck).connect(master);
+  sfxBus.connect(master);
+  master.connect(comp).connect(lim).connect(ctx.destination);
+
+  // music: one loop per track change, gentle fade in, fade out over the last second
+  const changes = (cfg.music || []).slice().sort((a, b) => a.t - b.t);
+  for (let i = 0; i < changes.length; i++) {
+    const c = changes[i];
+    if (!c.track || !MUSIC[c.track]) continue;
+    const m = MUSIC[c.track];
+    const buf = await load(m.file);
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const extra = buf.duration - m.loop;
+    const start = extra > 0.03 ? AAC_PRIMING : 0;
+    src.loopStart = start; src.loopEnd = Math.min(buf.duration, start + m.loop);
+    const g = ctx.createGain();
+    const t0 = c.t, t1 = i + 1 < changes.length ? changes[i + 1].t : cfg.duration;
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(m.gain, t0 + 0.25);
+    g.gain.setValueAtTime(m.gain, Math.max(t0 + 0.25, t1 - 1.0));
+    g.gain.linearRampToValueAtTime(0, t1);
+    src.connect(g).connect(musicBus);
+    src.start(t0, start);
+    src.stop(t1 + 0.05);
+  }
+  // sound effects (seeded pitch wobble, like the game's random pitch)
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  duck.gain.setValueAtTime(1, 0);
+  for (const e of cfg.audio || []) {
+    const name = ALIAS[e.name] || e.name;
+    const def = SFX[name];
+    if (!def || e.t < -0.01 || e.t > cfg.duration) continue;
+    const buf = await load(def[0]);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = (def[2] ? 1 + (rnd() * 2 - 1) * def[2] : 1) * (e.rate || 1);
+    const g = ctx.createGain();
+    const rel = e.vol == null ? 1 : Math.min(1.5, e.vol / 0.55);
+    g.gain.value = def[1] * rel;
+    src.connect(g).connect(sfxBus);
+    src.start(Math.max(0, e.t));
+    if (def[3]) {
+      duck.gain.setTargetAtTime(0.25, e.t, 0.08);
+      duck.gain.setTargetAtTime(1, e.t + def[3], 0.6);
+    }
+  }
+  return ctx.startRendering();
+}
+
+async function encodeAudio(buffer) {
+  const chunks = [];
+  let asc = null;
+  const enc = new AudioEncoder({
+    output: (chunk, md) => {
+      if (md && md.decoderConfig && md.decoderConfig.description) asc = new Uint8Array(md.decoderConfig.description);
+      const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b);
+      chunks.push({ data: b, dur: chunk.duration });
+    },
+    error: (e) => say('audio error ' + e)
+  });
+  enc.configure({ codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate: 192000 });
+  const L = buffer.getChannelData(0), R = buffer.getChannelData(1);
+  const N = 4800;
+  for (let off = 0; off < buffer.length; off += N) {
+    const n = Math.min(N, buffer.length - off);
+    const data = new Float32Array(n * 2);
+    data.set(L.subarray(off, off + n), 0);
+    data.set(R.subarray(off, off + n), n);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((off * 1e6) / SR), data });
+    enc.encode(ad); ad.close();
+  }
+  await enc.flush();
+  // AAC-LC, 48 kHz, stereo
+  if (!asc) asc = new Uint8Array([0x11, 0x90]);
+  return { chunks, asc };
+}
+
+// ------------------------------------------------------------------ video
+async function encodeVideo(cfg) {
+  const chunks = [];
+  let avcC = null;
+  let err = null;
+  const enc = new VideoEncoder({
+    output: (chunk, md) => {
+      if (md && md.decoderConfig && md.decoderConfig.description) avcC = new Uint8Array(md.decoderConfig.description);
+      const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b);
+      chunks.push({ data: b, key: chunk.type === 'key' });
+    },
+    error: (e) => { err = e; }
+  });
+  const conf = { codec: 'avc1.64002A', width: cfg.width, height: cfg.height, bitrate: cfg.bitrate || (cfg.fps >= 50 ? 22e6 : 14e6),
+    framerate: cfg.fps, avc: { format: 'avc' }, latencyMode: 'quality', bitrateMode: 'variable' };
+  const sup = await VideoEncoder.isConfigSupported(conf);
+  if (!sup.supported) throw new Error('H.264 config not supported');
+  enc.configure(conf);
+  const url = (i) => cfg.frameUrl + String(i).padStart(5, '0') + '.jpg';
+  const ahead = [];
+  const get = (i) => fetch(url(i)).then((r) => r.blob()).then((b) => createImageBitmap(b));
+  for (let i = 0; i < Math.min(6, cfg.frames); i++) ahead.push(get(i));
+  for (let i = 0; i < cfg.frames; i++) {
+    if (err) throw err;
+    const bmp = await ahead.shift();
+    if (i + 6 < cfg.frames) ahead.push(get(i + 6));
+    const frame = new VideoFrame(bmp, { timestamp: Math.round((i * 1e6) / cfg.fps), duration: Math.round(1e6 / cfg.fps) });
+    enc.encode(frame, { keyFrame: i % (cfg.fps * 2) === 0 });
+    frame.close(); bmp.close();
+    while (enc.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 2));
+    window.__progress = i / cfg.frames;
+  }
+  await enc.flush();
+  if (err) throw err;
+  return { chunks, avcC };
+}
+
+// ------------------------------------------------------------------ MP4 muxer
+const enc8 = new TextEncoder();
+function cat(parts) {
+  let n = 0; for (const p of parts) n += p.length;
+  const o = new Uint8Array(n); let k = 0;
+  for (const p of parts) { o.set(p, k); k += p.length; }
+  return o;
+}
+const u8 = (...a) => new Uint8Array(a);
+const u16 = (v) => u8((v >> 8) & 255, v & 255);
+const u32 = (v) => u8((v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255);
+const str = (s) => enc8.encode(s);
+const zeros = (n) => new Uint8Array(n);
+function box(type, ...parts) {
+  const body = cat(parts.flat());
+  return cat([u32(body.length + 8), str(type), body]);
+}
+const full = (type, ver, flags, ...parts) => box(type, u8(ver, (flags >> 16) & 255, (flags >> 8) & 255, flags & 255), ...parts);
+const MATRIX = [0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000].map(u32);
+function desc(tag, body) { return cat([u8(tag, body.length), body]); }
+
+function sttsRuns(durs) {
+  const runs = [];
+  for (const d of durs) { const r = runs[runs.length - 1]; if (r && r[1] === d) r[0]++; else runs.push([1, d]); }
+  return full('stts', 0, 0, u32(runs.length), ...runs.map(([c, d]) => cat([u32(c), u32(d)])));
+}
+function stbl(sampleEntry, durs, sizes, offsets, keys) {
+  const parts = [full('stsd', 0, 0, u32(1), sampleEntry), sttsRuns(durs)];
+  if (keys) parts.push(full('stss', 0, 0, u32(keys.length), ...keys.map(u32)));
+  parts.push(full('stsc', 0, 0, u32(1), u32(1), u32(1), u32(1)));
+  parts.push(full('stsz', 0, 0, u32(0), u32(sizes.length), ...sizes.map(u32)));
+  parts.push(full('stco', 0, 0, u32(offsets.length), ...offsets.map(u32)));
+  return box('stbl', ...parts);
+}
+const dinf = () => box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1)));
+
+function buildMoov(v, a, vOff, aOff) {
+  const vDur = v.chunks.length * v.delta; // in v.timescale
+  const aDur = a.durs.reduce((s, d) => s + d, 0);
+  const movieDur = Math.round(Math.max(vDur / v.timescale, aDur / a.sr) * 1000);
+  const mvhd = full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(movieDur), u32(0x00010000), u16(0x0100), zeros(10), ...MATRIX, zeros(24), u32(3));
+  const avc1 = box('avc1', zeros(6), u16(1), zeros(16), u16(v.width), u16(v.height), u32(0x00480000), u32(0x00480000), u32(0), u16(1), zeros(32), u16(0x0018), u16(0xffff), box('avcC', v.avcC));
+  const vtrak = box('trak',
+    full('tkhd', 0, 3, u32(0), u32(0), u32(1), u32(0), u32(Math.round((vDur / v.timescale) * 1000)), zeros(8), u16(0), u16(0), u16(0), u16(0), ...MATRIX, u32(v.width << 16), u32(v.height << 16)),
+    box('mdia',
+      full('mdhd', 0, 0, u32(0), u32(0), u32(v.timescale), u32(vDur), u16(0x55c4), u16(0)),
+      full('hdlr', 0, 0, u32(0), str('vide'), zeros(12), str('VideoHandler\0')),
+      box('minf', full('vmhd', 0, 1, zeros(8)), dinf(),
+        stbl(avc1, v.chunks.map(() => v.delta), v.chunks.map((c) => c.data.length), vOff, v.chunks.map((c, i) => (c.key ? i + 1 : 0)).filter(Boolean)))));
+  const dsi = desc(5, a.asc);
+  const dcd = desc(4, cat([u8(0x40, 0x15), u8(0, 0, 0), u32(256000), u32(192000), dsi]));
+  const esd = desc(3, cat([u16(1), u8(0), dcd, desc(6, u8(2))]));
+  const mp4a = box('mp4a', zeros(6), u16(1), zeros(8), u16(2), u16(16), u16(0), u16(0), u32(a.sr * 65536), full('esds', 0, 0, esd));
+  const atrak = box('trak',
+    full('tkhd', 0, 3, u32(0), u32(0), u32(2), u32(0), u32(Math.round((aDur / a.sr) * 1000)), zeros(8), u16(0), u16(1), u16(0x0100), u16(0), ...MATRIX, u32(0), u32(0)),
+    box('mdia',
+      full('mdhd', 0, 0, u32(0), u32(0), u32(a.sr), u32(aDur), u16(0x55c4), u16(0)),
+      full('hdlr', 0, 0, u32(0), str('soun'), zeros(12), str('SoundHandler\0')),
+      box('minf', full('smhd', 0, 0, zeros(4)), dinf(),
+        stbl(mp4a, a.durs, a.chunks.map((c) => c.data.length), aOff, null))));
+  return box('moov', mvhd, vtrak, atrak);
+}
+
+function mux(v, a) {
+  const ftyp = box('ftyp', str('isom'), u32(512), str('isom'), str('iso2'), str('avc1'), str('mp41'));
+  const zeroV = v.chunks.map(() => 0), zeroA = a.chunks.map(() => 0);
+  const moovLen = buildMoov(v, a, zeroV, zeroA).length;
+  let pos = ftyp.length + moovLen + 8;
+  const vOff = v.chunks.map((c) => { const o = pos; pos += c.data.length; return o; });
+  const aOff = a.chunks.map((c) => { const o = pos; pos += c.data.length; return o; });
+  const moov = buildMoov(v, a, vOff, aOff);
+  const mdatLen = pos - ftyp.length - moovLen;
+  return new Blob([ftyp, moov, cat([u32(mdatLen), str('mdat')]), ...v.chunks.map((c) => c.data), ...a.chunks.map((c) => c.data)], { type: 'video/mp4' });
+}
+
+// play the written file back: duration, size, and that both tracks decode
+window.verifyPromo = async (url) => {
+  const v = document.createElement('video');
+  v.muted = true; v.src = url + '?t=' + Date.now();
+  document.body.appendChild(v);
+  await new Promise((ok, bad) => { v.onloadedmetadata = ok; v.onerror = () => bad(new Error('video does not load: ' + (v.error && v.error.message))); });
+  const info = { duration: +v.duration.toFixed(2), width: v.videoWidth, height: v.videoHeight };
+  v.currentTime = Math.min(5, v.duration / 2);
+  await new Promise((ok) => (v.onseeked = ok));
+  await v.play().catch(() => {});
+  await new Promise((ok) => setTimeout(ok, 800));
+  v.pause();
+  info.videoFrames = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().totalVideoFrames : null;
+  info.audioBytes = v.webkitAudioDecodedByteCount;
+  v.remove();
+  return info;
+};
+
+// ------------------------------------------------------------------ entry
+window.encodePromo = async (cfg) => {
+  log = [];
+  const t0 = performance.now();
+  const mix = await mixAudio(cfg);
+  say('audio mixed ' + Math.round(performance.now() - t0) + 'ms');
+  const au = await encodeAudio(mix);
+  say('audio encoded: ' + au.chunks.length + ' frames');
+  const vi = await encodeVideo(cfg);
+  say('video encoded: ' + vi.chunks.length + ' frames in ' + Math.round(performance.now() - t0) + 'ms');
+  const timescale = cfg.fps * 1000;
+  const blob = mux(
+    { chunks: vi.chunks, avcC: vi.avcC, width: cfg.width, height: cfg.height, timescale, delta: 1000 },
+    { chunks: au.chunks, asc: au.asc, sr: SR, durs: au.chunks.map((c) => Math.round(((c.dur || (1024 * 1e6) / SR) * SR) / 1e6)) }
+  );
+  const res = await fetch('/__save?file=' + encodeURIComponent(cfg.out), { method: 'POST', body: blob });
+  say('saved ' + blob.size + ' bytes: ' + res.status);
+  return log;
+};
+</script>
+</body></html>
