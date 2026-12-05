@@ -310,5 +310,259 @@
     }
   };
 
+  // ---------------------------------------------------------------- H7  fail -> retry -> win
+  // Tapping without looking costs hearts; the real OUT OF HEARTS popup, TRY AGAIN, then a clean solve.
+  V['fail-then-win'] = {
+    title: 'I kept losing... then the trick',
+    async run(D) {
+      const G = D.game();
+      const LV = 28;
+      await D.level(LV, { banner: false, reveal: true });
+      await D.rec();
+      const t = D.text('Me tapping\nwithout looking 😅', { y: 0.12, size: 44 });
+      D.handStart();
+      for (let i = 0; i < 3 && G.state.status === 'playing'; i++) {
+        const bad = D.blockedRopes()[i] || D.blockedRopes()[0];
+        if (!bad) break;
+        await D.tap(bad, { move: i ? 0.3 : 0.45 });
+        await D.wait(0.25);
+        D.shake(6, 0.3);
+        await D.wait(0.35);
+      }
+      for (let i = 0; i < 60 && G.state.status === 'playing'; i++) await D.wait(0.05);
+      t.out(0.15);
+      await D.wait(0.7);
+      const t2 = D.text('_GAME OVER_ 💔', { y: 0.12, size: 54, anim: 'slam', sound: false });
+      await D.wait(1.4);
+      t2.out(0.15);
+      const t3 = D.text('Try again...\nbut *THINK* first 🧠', { y: 0.12, size: 44 });
+      await D.tapEl('#btnRetry', { move: 0.45, hold: 0.15 });
+      for (let i = 0; i < 80 && !(G.state && G.state.status === 'playing' && !G.transitioning); i++) await D.wait(0.05);
+      await D.wait(0.9);
+      D.hideBanner();
+      await D.playPlan(Infinity, { speed: 1.4, move: 0.22, maxTime: 2.6 });
+      t3.out();
+      const t4 = D.text('~Look where it points~ 👀', { y: 0.12, size: 42 });
+      await D.playPlan(Infinity, { speed: 1.5, move: 0.2, maxTime: 2.0 });
+      t4.out();
+      await D.jumpCut(8);
+      await D.finish({ speed: 1.6, move: 0.18 });
+      D.showHand(false);
+      await reveal(D, 'Easy when you *see* it 😎', { size: 44, hold: 2.0, sub: 'Look before you *tug*.' });
+    }
+  };
+
+  // ---------------------------------------------------------------- H8  scissors rescue
+  V['scissors-save'] = {
+    title: 'Stuck rope? Cut it',
+    async run(D) {
+      const G = D.game();
+      let setup = null;
+      for (const n of [33, 38, 44, 27, 24]) {
+        await D.level(n, { banner: false, reveal: true });
+        D.fastForward((D.plan() || []).slice(0, 3));
+        await D.settled();
+        const stuck = D.blockedRopes().find((a) => D.wouldGo(a) === 'box' && a.cells.length >= 2);
+        if (stuck) { setup = { n, stuck }; break; }
+      }
+      if (!setup) throw new Error('no stuck rope found');
+      D.meta.level = setup.n;
+      G.state.hearts = 3; G.updateHeartsUI && G.updateHeartsUI();
+      await D.rec();
+      const t = D.text('This rope is\n*STUCK* 😤', { y: 0.12, size: 48 });
+      D.handStart();
+      await D.tap(setup.stuck, { move: 0.45 });
+      await D.wait(0.6);
+      D.shake(5, 0.25);
+      t.out(0.15);
+      const t2 = D.text('Just *CUT IT* ✂️', { y: 0.12, size: 54, anim: 'slam', sound: false });
+      D.sfx('snip', 0.5);
+      await D.wait(0.4);
+      await D.tapEl(D.booster('cut'), { move: 0.45 });
+      await D.wait(0.5);
+      await D.tap(setup.stuck, { move: 0.45, cut: true });
+      await D.wait(0.8);
+      t2.out(0.15);
+      const t3 = D.text('Problem solved 😎', { y: 0.12, size: 46 });
+      await D.playPlan(Infinity, { speed: 1.5, move: 0.2, maxTime: 2.4 });
+      t3.out();
+      const p = D.pill('6 boosters to help you out 💡', { y: 0.13, sound: 'popup' });
+      await D.playPlan(Infinity, { speed: 1.5, move: 0.2, maxTime: 1.8 });
+      p.out();
+      await D.jumpCut(8);
+      await D.finish({ speed: 1.6, move: 0.18 });
+      D.showHand(false);
+      await reveal(D, null, { hold: 2.1, sub: 'Stuck? There is always a way.' });
+    }
+  };
+
+  // ---------------------------------------------------------------- H9  speedrun
+  V['speedrun'] = {
+    title: 'Beat my time',
+    async run(D) {
+      const G = D.game();
+      const LV = 8; // Cat
+      await D.level(LV, { banner: false, reveal: true });
+      await D.rec();
+      const t = D.text('Can you beat *my time*? ⏱', { y: 0.11, size: 44 });
+      const tm = D.timer({ y: 0.215 });
+      D.handStart();
+      await D.wait(0.3);
+      await D.finish({ speed: 1.5, move: 0.17 });
+      tm.stop();
+      D.sfx('star3', 0.6);
+      D.showHand(false);
+      t.out(0.15);
+      await D.wait(0.25);
+      const t2 = D.text('Your turn! 👇', { y: 0.11, size: 50, anim: 'slam', sound: false });
+      await D.wait(1.6);
+      t2.out(0.15);
+      await D.wait(0.3);
+      const t3 = D.text('Comment your *time*', { y: 0.11, size: 44 });
+      await D.wait(1.2);
+      t3.out(0.15); tm.out(0.2);
+      await D.endCard({ sub: 'How fast can *you* go?' });
+      await D.wait(1.6);
+      D.stopRecording();
+    }
+  };
+
+  // ---------------------------------------------------------------- H10  before / after
+  V['before-after'] = {
+    title: 'This mess becomes this',
+    async run(D) {
+      const G = D.game();
+      const LV = 98; // Penguin
+      await D.level(LV, { banner: false, reveal: true });
+      const board = D.partLocal('board');
+      await D.rec();
+      D.camTo({ s: 1.12, x: board.x, y: board.y, dur: 0 });
+      D.camTo({ s: 1.2, x: board.x, y: board.y, dur: 1.6, ease: 'linear' });
+      const t = D.text('This mess... 🧶', { y: 0.12, size: 52 });
+      await D.wait(1.5);
+      t.out(0.1);
+      D.flash('#fff', 0.35);
+      D.sfx('whoosh', 0.6);
+      D.fastForward(D.plan() || []);
+      D.muteLog = true;
+      for (let i = 0; i < 100 && G.state.status === 'playing'; i++) await D.wait(0.02);
+      D.muteLog = false;
+      D.sfx('win', 0.75);
+      D.camTo({ s: 1.05, x: board.x, y: board.y, dur: 0.8 });
+      const t2 = D.text('...becomes *THIS* 😍', { y: 0.12, size: 52, anim: 'slam', sound: false });
+      await D.wait(2.4);
+      t2.out(0.15);
+      const t3 = D.text('Watch how 👇', { y: 0.12, size: 50 });
+      D.flash('#fff', 0.3);
+      await D.level(LV, { banner: false, reveal: true });
+      await D.camReset(0.5);
+      D.handStart();
+      await D.playPlan(Infinity, { speed: 1.5, move: 0.2, maxTime: 2.5 });
+      t3.out();
+      await D.playPlan(Infinity, { speed: 1.6, move: 0.18, maxTime: 2.5 });
+      await D.jumpCut(8);
+      await D.finish({ speed: 1.7, move: 0.16 });
+      D.showHand(false);
+      await reveal(D, null, { hold: 2.0, sub: 'Every level hides a *picture*' });
+    }
+  };
+
+  // ---------------------------------------------------------------- H11  mystery rope
+  V['mystery-rope'] = {
+    title: 'What color is the ? rope',
+    async run(D) {
+      const G = D.game();
+      let setup = null;
+      for (const n of [18, 15, 17, 19, 14, 12, 16]) {
+        await D.level(n, { banner: false });
+        const plan = D.plan() || [];
+        // a hidden rope that shows its colour within the next few solver moves
+        const hidden = D.ropes().filter((a) => a.hidden && !D.isFree(a));
+        for (const h of hidden) {
+          // simulate: how many plan moves until it is free?
+          let k = -1;
+          const S = global.ArrowSolver, snap = G.solverSnapshot();
+          const st = S.cloneState(snap.st), hi = snap.idx.get(h.id);
+          for (let i = 0; i < Math.min(5, plan.length); i++) {
+            S.applyMove(snap.model, st, snap.idx.get(plan[i]));
+            if (!st.removed[hi] && S.isFree(snap.model, st, hi)) { k = i + 1; break; }
+          }
+          if (k >= 2) { setup = { n, h, k }; break; }
+        }
+        if (setup) break;
+      }
+      if (!setup) throw new Error('no mystery rope board found');
+      D.meta.level = setup.n;
+      await D.rec();
+      const board = D.partLocal('board');
+      D.camTo({ s: 1.15, x: board.x, y: board.y, dur: 1.2 });
+      const t = D.text('What color is\nthe *?* rope 🤔', { y: 0.12, size: 46 });
+      const mk = D.mark(setup.h, 'ask');
+      await D.wait(1.0);
+      const p = D.pill('Guess before it shows! 👇', { y: 0.245, sound: 'popup' });
+      await D.countdown(3, { y: 0.36, size: 92, step: 0.7 });
+      p.out();
+      D.handStart();
+      // play until it reveals
+      await D.playPlan(setup.k + 2, { speed: 1.1, move: 0.3, gap: 0.1, onMove: async () => {} });
+      for (let i = 0; i < 40 && setup.h.hidden; i++) await D.wait(0.05);
+      mk.out(0.15); t.out(0.15);
+      await D.wait(0.2);
+      const name = D.colorName(setup.h.color);
+      const mg = D.mark(setup.h, 'good');
+      const t2 = D.text('It was *' + name + '*! 😲', { y: 0.12, size: 50, anim: 'slam', sound: false });
+      D.sfx('sparkle', 0.6);
+      await D.wait(1.5);
+      mg.out(); t2.out(0.15);
+      await D.camReset(0.5);
+      const t3 = D.text('Did you guess right? 👇', { y: 0.12, size: 42 });
+      await D.playPlan(Infinity, { speed: 1.5, move: 0.2, maxTime: 2.2 });
+      t3.out();
+      await D.jumpCut(8);
+      await D.finish({ speed: 1.6, move: 0.18 });
+      D.showHand(false);
+      await reveal(D, null, { hold: 2.0, sub: 'Mystery ropes, rainbow ropes and more' });
+    }
+  };
+
+  // ---------------------------------------------------------------- H12  POV meme
+  V['one-more-level'] = {
+    title: 'POV: just one more level',
+    async run(D) {
+      const G = D.game();
+      await D.level(45, { banner: false, reveal: true });
+      await D.rec('game');
+      const t = D.text('POV: it\'s *2 AM*\nand you said "just\none more level" 😴', { y: 0.14, size: 38 });
+      D.handStart();
+      await D.playPlan(Infinity, { speed: 1.6, move: 0.18, maxTime: 3.0 });
+      await D.jumpCut(0);
+      for (let i = 0; i < 100 && G.state.status === 'playing'; i++) await D.wait(0.02);
+      await D.wait(1.0);
+      t.out(0.15);
+      // level 2 of the night
+      const lv2 = [46, 47, 48];
+      const caps = ['One more... 😅', 'OK this is the *last one* 🙈', '...'];
+      for (let k = 0; k < lv2.length; k++) {
+        D.flash('#fff', 0.25);
+        D.sfx('whoosh', 0.5);
+        await D.level(lv2[k], { banner: false, reveal: true });
+        const c = D.text(caps[k], { y: 0.12, size: 46 });
+        await D.playPlan(Infinity, { speed: 1.8, move: 0.16, maxTime: k === 2 ? 1.6 : 1.8 });
+        await D.jumpCut(0);
+        for (let i = 0; i < 100 && G.state.status === 'playing'; i++) await D.wait(0.02);
+        await D.wait(0.8);
+        c.out(0.15);
+      }
+      D.showHand(false);
+      const z = D.text('*5 AM* 🌅', { y: 0.12, size: 64, anim: 'slam', sound: false });
+      D.shake(6, 0.3);
+      await D.wait(1.4);
+      z.out(0.15);
+      await D.endCard({ sub: 'You have been *warned* 😴' });
+      await D.wait(1.6);
+      D.stopRecording();
+    }
+  };
+
   global.PromoVideos = V;
 })(window);

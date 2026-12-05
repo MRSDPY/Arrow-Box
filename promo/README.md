@@ -24,9 +24,30 @@ A 20 s video takes about 2 minutes at 30 fps and about 4 minutes at 60 fps. Outp
 | `one-pin-left` | "Only 1 pin left... One wrong tap = GAME OVER", then PHEW | **#1 paid ad hook** |
 | `level-1-vs-100` | Level 1 (tiny) then a hard cut to Level 100 | Shorts, ads |
 | `which-rope` | "Which rope is free?", wrong tap (NOPE, heart lost), right tap | Shorts, ads |
+| `fail-then-win` | "Me tapping without looking", 3 wrong taps, real OUT OF HEARTS popup, TRY AGAIN, clean solve | **Fail-bait ad** (honest: it is the real game) |
+| `scissors-save` | "This rope is STUCK", then the Scissors booster cuts it | Shorts, ads (shows boosters) |
+| `speedrun` | "Can you beat my time?" with a stopwatch, then "Comment your time" | Shorts (comments) |
+| `before-after` | "This mess..." then the finished picture "...becomes THIS", then "Watch how" | Shorts, Reels, Pinterest |
+| `mystery-rope` | "What color is the ? rope?" + countdown, the rope reveals its color | Shorts (comments) |
+| `one-more-level` | "POV: it's 2 AM and you said just one more level", ends "5 AM" | Shorts, Reels, TikTok (meme) |
 
 Every video ends on the same end card: app icon, logo, a tagline, a pulsing **PLAY FREE** button that
-the hand taps, and a "Get it on Google Play" badge.
+the hand taps, and a store line under it.
+
+### Google Play badge (brand rules)
+
+Google only allows its **official** "Get it on Google Play" badge artwork, unmodified (no redrawing, no
+color change, no stretching), at least 28 px tall, with clear space of 1/4 of its height, on a solid or
+simple background. The standalone Play triangle icon may not be used in marketing.
+The official file is behind a free Partner Marketing Hub account:
+https://partnermarketinghub.withgoogle.com/brands/google-play/google-play/lockups-icons-badges/
+
+- Download the English "Get it on Google Play" badge PNG there and save it as
+  **`promo/assets/google-play-badge.png`**. The end card shows it exactly as Google ships it (only a fade in;
+  never scaled, recolored, framed or given a background) with the required clear space around it.
+- The **Search "Tug & Spool"** line is always shown (links in Shorts / Reels are not clickable); without
+  the badge file it is shown alone.
+- For a non-English video, use the badge in that language.
 
 ## How it works
 

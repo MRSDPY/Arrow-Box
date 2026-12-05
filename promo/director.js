@@ -80,11 +80,13 @@
   .pd-end .cta { margin-top: 26px; padding: 15px 34px 17px; border-radius: 22px; font-size: 32px; color: #fff; letter-spacing: 0.5px;
     background: linear-gradient(#5BE584, #20B455); border: 4px solid #fff; box-shadow: 0 7px 0 #137A3A, 0 16px 30px rgba(5, 25, 30, 0.45);
     text-shadow: 0 3px 0 rgba(10, 90, 40, 0.6); }
-  .pd-end .store { margin-top: 16px; display: flex; align-items: center; gap: 9px; padding: 9px 18px; border-radius: 14px;
-    background: rgba(5, 15, 40, 0.88); color: #fff; font-size: 19px; border: 2px solid rgba(255,255,255,0.55); }
-  .pd-end .store small { display: block; font-size: 11px; font-weight: 500; opacity: 0.85; letter-spacing: 0.6px; }
-  .pd-end .store b { display: block; font-size: 21px; line-height: 1; }
-  .pd-end .tri { width: 26px; height: 28px; }
+  /* store line: the official Google Play badge (promo/assets/google-play-badge.png, unmodified, on a solid
+     panel with 1/4-height clear space) when that file exists, otherwise plain "Search Tug & Spool" text */
+  .pd-end .store { margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .pd-end .store .badge-panel { padding: 13px; } /* transparent clear space only: the badge is shown exactly as Google ships it */
+  .pd-end .store .badge-panel img { display: block; height: 52px; width: auto; }
+  .pd-end .store .search { padding: 9px 18px 10px; border-radius: 14px; background: rgba(5, 15, 40, 0.88); color: #fff;
+    font-size: 18px; border: 2px solid rgba(255,255,255,0.45); }
   .pd-end .spools { display: flex; gap: 4px; margin-bottom: -10px; }
   .pd-end .spools svg { width: 54px; height: 70px; filter: drop-shadow(0 8px 6px rgba(5, 15, 45, 0.35)); }
   `;
@@ -105,6 +107,7 @@
     <path d="M27 12 C 27 8, 31 6, 34 8" stroke="#D9E6F7" stroke-width="4" fill="none" stroke-linecap="round"/>
     <rect x="22" y="98" width="62" height="20" rx="7" fill="#FF6B8B" stroke="${INK}" stroke-width="5"/>
   </svg>`;
+  const BADGE = { src: 'promo/assets/google-play-badge.png', ok: false };
   const HAND_TIP = { x: 0.31, y: 0.03 };
 
   // ------------------------------------------------------------------ core
@@ -167,7 +170,9 @@
   // The camera puts local point (x, y) at the screen centre with zoom s. x / y default to the centre.
   function camTransform(c) {
     const cx = W() / 2, cy = H() / 2;
-    const tx = cx - c.x * c.s, ty = cy - c.y * c.s;
+    let tx = cx - c.x * c.s, ty = cy - c.y * c.s;
+    // zoomed in: never pan past the page edge (no empty strip at the sides)
+    if (c.s >= 1) { tx = clamp(tx, W() - W() * c.s, 0); ty = clamp(ty, H() - H() * c.s, 0); }
     return { s: c.s, tx, ty, rot: c.rot };
   }
   function applyCamera(t) {
@@ -546,6 +551,26 @@
     return done;
   };
 
+  // tap a page element (a button) with the hand, then click it for real
+  D.tapEl = async (target, o) => {
+    o = o || {};
+    const node = typeof target === 'string' ? document.querySelector(target) : target;
+    const r = node.getBoundingClientRect(); // already on-screen coordinates (camera included)
+    const p = { x: r.left + r.width * (o.fx == null ? 0.55 : o.fx), y: r.top + r.height * (o.fy == null ? 0.6 : o.fy) };
+    await D.handTo(p, o.move == null ? 0.4 : o.move);
+    if (o.hold) await wait(o.hold);
+    D.handPress(p);
+    await wait(0.06);
+    node.click();
+    await wait(o.after == null ? 0.1 : o.after);
+  };
+  D.booster = (key) => '.booster-tray .booster[data-booster="' + key + '"]';
+  // ropes that look free but are blocked, the most convincing first (long run before the blocker)
+  D.blockedRopes = () => D.ropes().filter((a) => !D.isFree(a))
+    .map((a) => ({ a, b: G.findBlocker(a) })).filter((x) => x.b && x.b.arrow && x.b.arrow !== x.a)
+    .sort((x, y) => y.b.steps - x.b.steps).map((x) => x.a);
+  D.colorName = (c) => ({ mint: 'GREEN', pink: 'PINK', purple: 'PURPLE', orange: 'ORANGE', blue: 'BLUE', yellow: 'YELLOW' }[c] || String(c).toUpperCase());
+
   // start a level the way a player sees it (banner and all), without the transition wipe
   D.level = async (n, o) => {
     o = o || {};
@@ -592,8 +617,7 @@
       <div class="logo">${cloneLogo()}</div>
       <div class="sub">${markup(o.sub || 'Pull the rope. Reveal the picture.')}</div>
       <div class="cta">${o.cta || 'PLAY FREE'}</div>
-      <div class="store"><svg class="tri" viewBox="0 0 26 28"><path d="M2 1.5 L16.5 14 L2 26.5 Z" fill="#2ED8A3"/><path d="M2 1.5 L21 11.5 L16.5 14 Z" fill="#FFC531"/><path d="M2 26.5 L21 16.5 L16.5 14 Z" fill="#FF4D6D"/><path d="M21 11.5 L25 14 L21 16.5 L16.5 14 Z" fill="#3A8CFF"/></svg>
-        <span><small>GET IT ON</small><b>Google Play</b></span></div>
+      <div class="store">${BADGE.ok ? '<div class="badge-panel"><img src="' + BADGE.src + '" alt="Get it on Google Play"></div>' : ''}<div class="search">Search &ldquo;Tug &amp; Spool&rdquo;</div></div>
       </div>`;
     node.style.inset = '0';
     const parts = ['.spools', '.icon', '.logo', '.sub', '.cta', '.store'].map((q) => node.querySelector(q));
@@ -609,7 +633,8 @@
         if (i === 4 && age > 1.3) s *= 1 + Math.sin((age - 1.3) * 6.5) * 0.045;
         if (i === 1) s *= 1 + Math.sin(age * 2.2) * 0.015;
         p.style.opacity = clamp(k * 2, 0, 1);
-        p.style.transform = `translateY(${(1 - ease.out(k)) * 30}px) scale(${s})`;
+        // the store badge may not be altered: it only fades in
+        p.style.transform = i === 5 ? 'none' : `translateY(${(1 - ease.out(k)) * 30}px) scale(${s})`;
       });
     });
     setTimeout(() => D.sfx('sparkle', 0.5), 700);
@@ -617,14 +642,17 @@
     if (o.tapCta !== false) {
       await wait(1.5);
       const r = parts[4].getBoundingClientRect();
-      const p = { x: r.left + r.width * 0.8, y: r.top + r.height * 0.78 };
+      const p = { x: r.left + r.width * 0.9, y: r.top + r.height * 0.3 };
       D.showHand(true);
-      D.hand.st.x = W() * 0.85; D.hand.st.y = H() * 1.05;
+      // the hand comes in from the side at button height and leaves again: it must never cover the
+      // Google Play badge below the button (badge rules: nothing may obscure it)
+      D.hand.st.x = W() * 1.15; D.hand.st.y = p.y - 10;
       D.layer.appendChild(D.hand.node); // above the card
       await D.handTo(p, 0.45);
       D.handPress(p);
       D.sfx('button', 0.6);
-      await wait(0.3);
+      await wait(0.35);
+      await D.handTo({ x: W() * 1.2, y: p.y - 30 }, 0.4);
     }
     return card;
   };
@@ -656,6 +684,13 @@
     snd.play = function (name, volume) { if (!D.muteLog && snd.sfxEnabled) D.sfx(name, volume); };
     snd.setMuted(true);
     D.cam.x = W() / 2; D.cam.y = H() / 2;
+    // official badge, if the owner added it (Google's artwork only, never redrawn)
+    await new Promise((ok) => {
+      const img = new Image();
+      img.onload = () => { BADGE.ok = true; ok(); };
+      img.onerror = () => ok();
+      img.src = BADGE.src;
+    });
     D.layer = el('div');
     D.layer.id = 'pdLayer';
     const st = el('style', null, CSS + '#dbgBtn, #dbgPanel, .dbg-btn { display: none !important; } html { background: #0E2B66; }');
