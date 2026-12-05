@@ -64,8 +64,14 @@ Written 2026-12-04. Google changes rules often: re-check anything marked (check)
 ### 4.1 Privacy policy
 - [ ] **Required** (the app shows ads and AdMob uses the advertising ID). Host it on your website, paste the URL.
 - It must say: you show ads through **Google AdMob**; AdMob may collect the advertising ID, device and usage
-  data and approximate location to show and measure ads (link to Google's policy); the game saves progress
-  **only on the device** (no account, no server); how to contact you; children's section (see 4.5).
+  data and approximate location to show and measure ads (link to Google's policy); the game uses **Firebase
+  Analytics** (anonymous gameplay events: levels, coins, boosters) and **Firebase Crashlytics** (crash
+  reports), only after the player's consent where GDPR applies and never for players under 13 / unverified
+  minors; the game saves progress **only on the device** (no account, no own server); how to change consent
+  (Settings > Privacy: Privacy settings, Share usage data) and **delete data** (Settings > Privacy > Delete my
+  data, plus a contact e-mail); data retention; how to contact you; children's section (see 4.5).
+- The in-game Terms popup links to `https://hitsquare.studio/terms-of-use/` and
+  `https://hitsquare.studio/privacy-policy/` (`hscore.config.js` `privacy`).
 
 ### 4.2 Ads
 - [ ] **Yes, my app contains ads.** (Shows the "Contains ads" label.)
@@ -88,9 +94,9 @@ Written 2026-12-04. Google changes rules often: re-check anything marked (check)
   questions or review it as appealing to kids.
 
 ### 4.6 Data safety form
-Based on what this build does: no account and no server; the save is on the device; **AdMob** is the only
-SDK that collects data. Check Google's current "AdMob data disclosure" page and copy what it lists.
-Usually:
+Based on what this build does (2026-12-05): no account and no own server; the save is on the device. SDKs
+that collect data: **Google AdMob**, **Firebase Analytics** and **Firebase Crashlytics**. Check Google's
+current "AdMob data disclosure" and Firebase "Data disclosure" pages and copy what they list. Usually:
 
 | Data type | Collected | Shared | Why |
 |---|---|---|---|
@@ -99,10 +105,12 @@ Usually:
 | App info & performance: crash logs, diagnostics | Yes | Yes | Analytics, fraud prevention |
 | Approximate location (from IP) | Yes | Yes | Advertising |
 
-- Data encrypted in transit: **Yes** (AdMob uses HTTPS).
-- Users can ask for data to be deleted: **No account data exists.** Ad data is handled by Google; point to
-  Google's controls.
-- Is collecting data required or optional? Required for ads (the user can't turn it off in the game).
+- Data encrypted in transit: **Yes** (AdMob and Firebase use HTTPS).
+- Users can ask for data to be deleted: **Yes**: Settings > Privacy > **Delete my data** (erases the save,
+  consent and the analytics ID on the device; data already sent is removed by Firebase's retention setting
+  or on request).
+- Is collecting data required or optional? Ads: required. Analytics + crash reports: **optional** (Settings >
+  Privacy > Share usage data; asked first where GDPR applies).
 
 ### 4.7 Advertising ID
 - [ ] **Yes**, the app uses the advertising ID, for **Advertising or marketing** (AdMob). The AdMob SDK adds
@@ -135,12 +143,22 @@ Usually:
 - [ ] Put **`app-ads.txt`** at the root of your website (AdMob gives you the line), and put the website in
   Store settings (step 3).
 - [ ] Add your own phone as a **test device** in AdMob, and never tap your own live ads.
+- [ ] **Privacy & messaging**: create and **publish** the **European regulations** (GDPR) message for the
+  app (privacy policy URL required), and the **US state regulations** message. Without a published message
+  Google's consent form never shows. Test it with a VPN to an EU country after clearing the app's data.
+
+Status 2026-12-05: app created, real App ID in the manifest, 3 real ad units, `testing: false`, owner's
+phone added as a test device. Consent messages and `app-ads.txt`: still to do.
 
 ---
 
 ## 8. Release
-- [ ] **Signing key**: create an upload keystore once and back it up in two safe places. If you lose it, you
+- [x] **Signing key**: create an upload keystore once and back it up in two safe places. If you lose it, you
   cannot update the app without asking Google to reset it. Enrol in **Play App Signing** (default).
+  Done 2026-12-05: `S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore	ugspool-upload.jks`
+  (alias `upload`). The build reads it through `android/keystore.properties` (git-ignored; holds the passwords).
+- [ ] **Before production**: take the DBG panel out of the build (`hscore.config.js`: put
+  `assets/js/debugMenu.js` back in `build.dropScripts`, remove it from `build.copy`) and raise `versionCode`.
 - [ ] Set `versionCode` / `version` in `hscore.config.js`, run `node HSCore/tools/setup.js`, build the web
   bundle, `npx cap sync android`, then `HSCore\tools\android.cmd bundleRelease` → upload the **.aab**.
 - [ ] Target API: the project targets **API 36** (Android 16), which is what new apps need in 2026. (check)

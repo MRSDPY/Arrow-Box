@@ -13,13 +13,45 @@ renaming the save key would wipe players' progress. Naming and store metadata: `
 
 ---
 
-## 0. Current status (2026-12-04) — read this first
+## 0. Current status (2026-12-05) — read this first
 
-**Git:** all of the 2026-12-04 work below is **staged but NOT committed** (last commit `18de046`).
-`hscore.config.js` also has an unstaged change by the owner (real AdMob ad-unit ids). Commit when
-the owner asks.
+**Git:** everything is committed on `main` (latest: `f6f5104`, not pushed). HSCore submodule is on its
+`develop` branch at `142bc05` (privacy / analytics / crashlytics); `release` 1.1.0 once HSCore tags it.
 
-**Done on 2026-12-04** (details in the sections named):
+**Play Console:** internal testing, **version code 5** (1.0.0), signed with the owner's upload key
+(`S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore	ugspool-upload.jks`, alias `upload`;
+passwords only in the git-ignored `android/keystore.properties`). Real AdMob App ID in the manifest, real
+ad units, `ads.admob.testing: false`; the owner's phone is an AdMob test device. Firebase project
+`tug-and-spool---arrow` (`android/app/google-services.json`).
+
+**Done on 2026-12-05** (details in the sections named):
+- Privacy (Terms popup, Google consent / GDPR, Play Age Signals, Settings > Privacy, Delete my data),
+  Firebase Analytics events and Crashlytics — §10 "Privacy, analytics, crash reports".
+- Phone performance: board drawn only when it changes, capped / lower-density effect layers, pause during
+  ads, audio `latencyHint` — §6 and `PERFORMANCE_PLAN.md`.
+- Boot: Hit Square splash on black with a stitching-thread animation, loading screen, **first launch goes
+  straight to level 1**, sound + music start without a tap in the app — §6 "Boot".
+- **Haptics** (rope tap, wrong tap, lost heart, holder cleared, win, fail) + Settings **Vibration** switch — §7.
+- Fixes: free Lucky Spin no longer returns after a restart (`save.ads` is restored by `loadSave`); new
+  levels show "What will it be?" instead of the picture name (named on the win screen); fail-popup timer
+  has its own "Continue?" row; missing `Platform` methods become no-ops (a stale cached file once made
+  tapped ropes vanish).
+
+**Open items, in order:**
+1. **Before production: remove the DBG panel** (it ships in internal-testing builds): put
+   `"assets/js/debugMenu.js"` back in `build.dropScripts`, remove it from `build.copy` (both marked
+   "TESTING" in `hscore.config.js`), raise `versionCode`.
+2. Owner testing version code 5 on the phone: heat / lag / sound, splash, haptics, ads (new ad units may
+   take hours; AdMob limits ads until the app is reviewed / linked to the Play listing).
+3. AdMob > Privacy & messaging: publish the **European regulations** (GDPR) message (+ US states).
+   Test with a VPN to an EU country (see §10).
+4. Play Console forms: privacy policy URL, content rating, target audience 13+, **Data safety** (AdMob +
+   Firebase Analytics + Crashlytics), then closed testing (12 testers, 14 days) — `store/play/PLAY_CONSOLE_SETUP.md`.
+5. Not decided: CrazyGames build (privacy flow currently runs there too; owner: keep it on for now).
+6. Nice to have: rating prompt (in-app review API), cloud save, favicon, tablet screenshots, promo video,
+   USPTO check for the name; `PERFORMANCE_PLAN.md` Step 3 (cache the board's fixed layer) if phones still run warm.
+
+**Earlier (2026-12-04)** (details in the sections named):
 - Android perf + smooth scene transition (compositor-only wipe, 60 fps cap on touch, no overlay blur on
   mobile, board not drawn off-screen) — §6, §10.
 - Final name **Tug & Spool**, studio **Hit Square**, app id **`com.hitsquare.tugspool`** (final) — top, §10.
@@ -37,26 +69,6 @@ the owner asks.
 - **World 10 Golden Loom (L91-100) authored**: remix of every mechanic on big pictures (Spool, Thimble, Scissors,
   Pincushion, Sewing Machine [hard], Gift, Fox, Penguin, Lion, Peacock [super boss, 6 colors, 4-pin dock]). No new
   mechanic or intro popup. Phase 1 (100 levels) is complete; after L100 play loops from `loopAfterX` (5) — §5.
-
-**Open items, in order:**
-1. **AdMob App ID**: `AndroidManifest.xml` still has Google's TEST App ID
-   (`ca-app-pub-3940256099942544~3347511713`) while `hscore.config.js` now has the owner's real Android
-   ad-unit ids. Real units do not serve under the test App ID: put the owner's AdMob App ID
-   (`ca-app-pub-2355136911810440~…`, from the AdMob console) in the manifest. Keep `testing: true` until
-   the release build, then set it to `false`.
-2. **APK not rebuilt since the rename** (owner asked to wait for the final build). Final build:
-   `node HSCore/tools/build.js android` → `npx cap sync android` → `HSCore	oolsndroid.cmd
-   bundleRelease` (needs an upload keystore first; see PLAY_CONSOLE_SETUP §8). Uninstall the old
-   `com.arrowbox.puzzle` test app from the phone first.
-3. Test on a real phone: real AdMob rewarded/interstitial/banner, banner padding on home/map, the
-   transitions, hearts. Portal SDK ad calls (Poki/CrazyGames/Playgama) are untested against real SDKs.
-4. Not written yet: **privacy policy** page (required: AdMob), **Data safety** answers (draft table in
-   PLAY_CONSOLE_SETUP §4.6), website + `app-ads.txt`.
-5. **Privacy + Firebase (2026-12-04, not committed yet)**: HSCore.Privacy / Analytics / Crashlytics are wired in
-   (§10 "Privacy, analytics, crash reports"). Still needed from the owner: `android/app/google-services.json`
-   (Firebase), AdMob Privacy & messaging messages, Play Console forms. HSCore submodule is on `develop` (142bc05).
-6. Nice to have before launch: rating prompt (in-app review API), cloud save,
-   splash screen + favicon in the new style, tablet screenshots, promo video, USPTO check for the name.
 
 **Owner preferences learned this session:** wants polished, non-flat art that matches the craft theme
 (wood frames, stitched linen, twisted rope); the icon must say "arrow puzzle" at a glance AND show the
@@ -414,8 +426,16 @@ polylines (`buildPath`, `pointAt`, `traceSub`); `boardTrack()` = arrow cells + r
 ## 7. Meta systems
 
 **Save** (`localStorage['arrow_box_puzzle_save_v1']`):
-`{ level, sfx, music, coins, boosters:{hint,cut,spool,reveal,magnet,shuffle}, seen:{booster:true, m_<mechanic>:true}, stars:{levelNum:1..3}, daily:{day,last}, skins:{owned,equip,holderOwned,holder}, album:{pages,gold} }`
+`{ level, sfx, music, haptics, coins, boosters:{hint,cut,spool,reveal,magnet,shuffle}, seen:{booster:true, m_<mechanic>:true}, stars:{levelNum:1..3}, daily:{day,last}, skins:{owned,equip,holderOwned,holder}, album:{pages,gold}, ads:{day,watched,chest,spin} }`
 - `level` = highest unlocked; replays never lower it.
+- **Every field must also be copied back in `loadSave()`**, which rebuilds the save field by field: `ads`
+  was missing there until 2026-12-05, so each restart gave a new free Lucky Spin and reset the Video Chest.
+- HSCore keeps its own keys with the `tugspool_` prefix (`tugspool_privacy`, `tugspool_adCaps`).
+
+**Haptics** (2026-12-05): `Platform.haptic(kind)` in `assets/js/platform.js` (Capacitor Haptics plugin in
+the app, `navigator.vibrate` in phone browsers): `tap` rope sent, `bump` wrong tap + holder cleared,
+`error` heart lost / out of pins, `success` level won. Settings **Vibration** switch = `save.haptics`
+(`Platform.setHaptics`).
 
 **Economy** (constants at the top of `arrowGame.js`): start 100 coins;
 `levelReward(l) = 10 + floor(l/3)*2`; replays pay 1/3 (min 3); PERFECT +5 the first time a
@@ -450,7 +470,10 @@ locked, low-opacity props + clouds (seeded placement), own momentum scroller.
 - Game HUD: pause, level badge + holder progress bar, coin pill; booster tray (bottom in
   portrait, right column in landscape); level-start banner with HARD/SUPER HARD tag.
 - Win popup sequence: rays, picture thumbnail, stars one by one, coin count-up, coins fly to the
-  HUD pill, buttons. Fail: shake-in card, near-miss bar, Continue with 10 s countdown.
+  HUD pill, buttons. Fail: shake-in card, near-miss bar, a "Continue?" row with a 10 s draining ring
+  (its own row above the continue buttons since 2026-12-05), Continue buttons.
+- Level banner: "LEVEL n" + **"What will it be?"** on a level not finished yet (the picture stays a
+  surprise until the win screen names it); replays show the picture name.
 - In-game particles via `state.fx` (`FxParticles`); screen particles via `UiFx` (`#fxTop`, `#fxBack`).
 - **Craft theme** (2026-12-04, block "CRAFT THEME" at the end of the `<style>` in `index.html`): popups
   are stitched linen in a wooden frame, headers are stitched fabric ribbons (no tail pieces: they drew over
@@ -561,9 +584,10 @@ pm-cache'` (owner OK: follow HSCore's own paths; never edit
   (`store/play/feature.html`, redone 2026-12-04 after the owner disliked the icon-art version: real Octopus board + holders cut from the game canvas (`raw/feature-*.png`, `FEATURE_BOARDS`) → rope arrow → the revealed picture card, plus a row of real finished pictures; `node tools/storeArt.mjs --feature` re-does only this). Upload list: ASO_RESEARCH §16; full Play Console checklist: `store/play/PLAY_CONSOLE_SETUP.md`.
   Headless captures can come out as repeated tiles: the script captures via an explicit clip and
   retries any image that looks tiled.
-- **Ads (2026-12-04)** — `hscore.config.js` `ads.admob`: the Android rewarded / interstitial / banner ids
-  are the owner's **real** ad units (iOS ones are still Google test ids); `testing: true` stays on until the
-  release build. The manifest `APPLICATION_ID` is still Google's test App ID: replace it (see §0).
+- **Ads** — `hscore.config.js` `ads.admob`: the Android rewarded / interstitial / banner ids are the owner's
+  **real** ad units (iOS ones are still Google test ids); `testing: false` since the first Play build
+  (2026-12-05), and the manifest `APPLICATION_ID` is the owner's real AdMob App ID. Banner waits for the
+  privacy flow (`adBanner.js`).
   - Interstitials: Next Level, Retry, Map-from-win, paced by `ads.interstitial` (from level 6, every 2nd
     level, ≥75 s apart, not within 45 s of a rewarded ad). Portals pace their own.
   - Banner (Android only, `assets/js/adBanner.js`, AdMob plugin direct — HSCore has no banners): home +
@@ -617,7 +641,9 @@ still applies in US states with an age law), `analytics`, `crashlytics`.
 DBG button (top-left): level jump/restart, solver step, auto-solve, instant win, force lose,
 show hidden colors, speed 0.25×–4×, +500 coins, +5 boosters, unlock all, **reset save**
 (tap twice — `confirm()` is blocked in embedded previews), live level stats (casual win %,
-min dock pins, solvable-from-here).
+min dock pins, solvable-from-here). Privacy / Firebase row: **Reset privacy** (first-launch popups again,
+keeps the save), **Privacy state** (console), **Crashlytics: test error**.
+**Currently shipped in the Play internal-testing builds** (owner's request): remove before production (§0).
 
 ---
 
