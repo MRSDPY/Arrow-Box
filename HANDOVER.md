@@ -18,7 +18,7 @@ renaming the save key would wipe players' progress. Naming and store metadata: `
 **Git:** everything is committed on `main` (latest: `f6f5104`, not pushed). HSCore submodule is on its
 `develop` branch at `142bc05` (privacy / analytics / crashlytics); `release` 1.1.0 once HSCore tags it.
 
-**Play Console:** internal testing, **version code 6** (1.0.0, no DBG panel; 2-5 had it), signed with the owner's upload key
+**Play Console:** internal testing, **version code 10** (1.0.0, no DBG panel; 2-5 had it), signed with the owner's upload key
 (`S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore	ugspool-upload.jks`, alias `upload`;
 passwords only in the git-ignored `android/keystore.properties`). Real AdMob App ID in the manifest, real
 ad units, `ads.admob.testing: false`; the owner's phone is an AdMob test device. Firebase project
@@ -401,12 +401,18 @@ Key members of `ArrowBoxGame`:
   `checkWinOrLose` → win: picture reveal → `showWin()`; lose: `triggerLose()` → `showFail()`.
 - `update(dt)` advances all animation; `loop()` skips updates while `paused` or `hidden`;
   `timeScale` (debug) scales dt.
-- `transition(fn, evt, label)` = circular wipe used for every screen change. It looks like a clip-path circle but animates
-  **only transforms**: `.wipe-clip` (round window) scales, `.wipe-fill` inside it gets the inverse
-  transform (densely sampled keyframes) so the cover stays pinned to the screen. Runs on the compositor; don't go back to
-  `clip-path` (that repainted the whole screen every frame and stuttered on Android). While covered,
-  `wipeCovered` stops the sky shader and board drawing; `fn` runs, then a few frames render under the
-  cover before the reveal.
+- `transition(fn, evt, label)` = circular wipe used for every screen change, drawn in **one canvas**
+  (`#wipeCanvas`, since 2026-12-06): `wipeCover()` pre-renders the blue cover (gradient, dot grid, rays, glow)
+  once per screen size, and each frame draws it clipped to a circle (grows from the tap point, closes into the
+  centre). The spool + label (`.wipe-emblem`) fade in once the circle covers the middle. Don't go back to
+  `clip-path` (repainted the whole screen every frame) nor to the old CSS inverse-scale trick (a full-screen
+  layer shown at hundreds of times its size: phones left tiles of it undrawn = the old screen showed through,
+  and the wipe ran at 30 fps). While covered, `wipeCovered` stops the sky shader and board drawing; `fn`
+  runs, then a few frames render under the cover before the reveal.
+- Android app: `android:appCategory="game"` + `MainActivity.preferSixtyHz()` run the display at 60 Hz
+  (halves home / map GPU work on 120 Hz phones); the board's fixed art is cached (`drawBoardCached`).
+  A CSS `filter` must never sit on an element that animates (wrap it: the wrapper moves, the inner
+  element keeps the shadow), or it is repainted every frame. Details: `PERFORMANCE_PLAN.md`.
 - Mobile perf rules: on touch devices (`pointer: coarse`) the board loop and the home sky/props layers
   are capped at 60 fps (90/120 Hz phones), the board is only drawn while `screen === 'game'`, overlays
   have no `backdrop-filter`, and map world bands use `content-visibility: auto`. Don't read

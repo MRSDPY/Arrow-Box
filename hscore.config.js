@@ -19,7 +19,7 @@
      *  change after the first Play Store upload. */
     appId: "com.hitsquare.tugspool",
     version: "1.0.0",
-    versionCode: 8,
+    versionCode: 10,
     /** Web builds: any (desktop portals use the landscape layout). The Android app is locked to portrait in
      *  android/app/src/main/AndroidManifest.xml (MainActivity android:screenOrientation="portrait"). */
     orientation: "any",

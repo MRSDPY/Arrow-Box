@@ -1234,7 +1234,11 @@
       ctx.stroke();
     }
 
-    drawBoard(ctx, state, now) {
+    // The board's fixed picture (shadow, wood frame, linen, silhouette, outline, pin holes) never changes
+    // during a level, so it is drawn once into an offscreen canvas and copied each frame at exact device
+    // pixels (the canvas version of an engine's "cache as texture"). Rebuilt when the level, the layout
+    // or the pixel density changes.
+    drawBoardStatic(ctx, state) {
       const b = this.layout.board;
       const g = this.layout.grid;
       const cs = g.cellSize;
@@ -1316,6 +1320,39 @@
         }
       }
       ctx.restore();
+    }
+
+    drawBoardCached(ctx, state) {
+      const b = this.layout.board;
+      const g = this.layout.grid;
+      const dpr = this.dpr, ox = this.ox || 0, pad = 14;
+      const x0 = Math.floor((ox + b.x - pad) * dpr), y0 = Math.floor((b.y - pad) * dpr);
+      const w = Math.ceil((b.w + pad * 2) * dpr) + 2, h = Math.ceil((b.h + pad * 2) * dpr) + 2;
+      const key = this.shapeOutline(state).key + '|' + [x0, y0, w, h, g.x, g.y, g.cellSize, dpr, ox].join(',');
+      let c = this._boardCache;
+      if (!c || c.key !== key) {
+        if (!c) c = this._boardCache = { canvas: document.createElement('canvas'), key: '' };
+        c.canvas.width = w;
+        c.canvas.height = h;
+        const bctx = c.canvas.getContext('2d');
+        // same mapping as the main canvas (scale by dpr, shift by ox), moved so (x0, y0) is the corner
+        bctx.setTransform(dpr, 0, 0, dpr, -x0 + ox * dpr, -y0);
+        this.drawBoardStatic(bctx, state);
+        c.key = key;
+      }
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(c.canvas, x0, y0);
+      ctx.restore();
+    }
+
+    drawBoard(ctx, state, now) {
+      const b = this.layout.board;
+      const g = this.layout.grid;
+      const cs = g.cellSize;
+      const ol = this.shapeOutline(state);
+
+      this.drawBoardCached(ctx, state);
 
       if (state.reveal) this.drawReveal(ctx, state, ol, now);
 

@@ -94,6 +94,58 @@ are drawn inside the home props canvas (`UiFx.ambientInto`, no own canvas); map 
 near the view (`LevelMap.pauseOffscreenDecor`, IntersectionObserver). The map stitches still animate.
 Still open: home keeps 11 small CSS animations (logo, spools, Play pulse, dots) at the display rate.
 
+## Final fix plan (2026-12-06), after the owner's on-phone recording + research
+
+**What the phone showed** (S25 Ultra, Samsung FPS / CPU / GPU overlay, `Bug Refference/APK/Performance issue
+(botleneck)`): game while thinking 12-17 fps / GPU 6-22%; ropes flying 55-119 fps / GPU 30-70%; win screen
+~59 / ~67%; map 99-120 / 45-86%; **home 114-120 fps / GPU 72-100%** = the bottleneck.
+
+**Why (measured in headless Chrome traces):** on home, pausing the CSS animations cut GPU-thread work by
+~80%; the bobbing spools and the floating logo had a CSS `drop-shadow` filter on the moving element, so they
+were repainted and re-blurred every frame (16-24 ms/s of paint each). Every looping CSS animation also makes
+the browser composite the whole layer stack at the display rate (120 Hz).
+
+**How engines do it, and the JS equivalent:** engines batch sprites into few draw calls (texture atlases;
+Unity / Godot / Cocos / PixiJS) and cache groups that do not change as one texture (PixiJS v8
+`cacheAsTexture`). Draw calls are not this game's problem (the board is one canvas = one batch); the cost
+is (1) how many separate layers the browser blends, (2) blending them 120x a second, (3) redrawing static
+board art every frame. A WebGL engine (PixiJS / Phaser) would not fix (1) or (2) while the menus stay HTML.
+JS equivalents used here: fewer layers, pre-render static art to an offscreen canvas (MDN / web.dev
+"pre-render"), and one steady frame rate (Android's own default for games since Android 15).
+
+**Done in this pass:**
+1. Spools / logo: the wrapper moves, the inner svg keeps the shadow (repaint 16-24 -> ~0-1.6 ms/s each);
+   red dots / gift icon `will-change: transform`.
+2. Board's fixed art (shadow, wood, linen, silhouette, outline, pin holes) cached in an offscreen canvas
+   and copied at exact device pixels (`ArrowRenderer.drawBoardCached`); identical pixels (0 differences).
+3. Android: `android:appCategory="game"` (manifest) + `MainActivity.preferSixtyHz()` (display's own 60 Hz
+   mode, re-applied on resume; 60 Hz phones unchanged). Halves home / map frames; no visible change.
+4. Earlier: sleeping effect layers hidden, glints merged into the home props canvas, off-screen map decor
+   paused, board drawn only when it changes, effect layers capped.
+
+5. **Scene wipe redrawn in one canvas** (version code 10): the owner's recording showed wipes at 23-36
+   distinct frames/s with 100-424 ms gaps and a screenshot with a rectangle of the old screen showing
+   through the cover. Cause: the CSS wipe inverse-scaled a full-screen layer inside a scaled round window, so
+   at small radii it was rastered at hundreds of times its size and phones dropped tiles. Now the cover is
+   pre-rendered once and drawn clipped to a circle each frame (`transition` / `wipeCover`); the wipe and
+   loader spools no longer repaint their shadow every frame; the rays no longer rotate. Owner confirmed on
+   the phone: all good.
+
+**Not chosen:** capping CSS animations with `steps()` (on a 120 Hz screen the animations land on different
+refreshes, so frames would stay near 120); moving to PixiJS / Phaser (large rewrite, does not address the
+measured costs).
+
+**Sources:** Unity sprite atlas https://docs.unity3d.com/Manual/sprite-atlas.html ; Godot batching
+https://docs.godotengine.org/en/3.5/tutorials/performance/batching.html ; PixiJS cacheAsTexture
+https://pixijs.com/8.x/guides/components/scene-objects/container/cache-as-texture and render groups
+https://pixijs.com/8.x/guides/advanced/render-groups ; web.dev compositor-only properties + layer count
+https://web.dev/articles/stick-to-compositor-only-properties-and-manage-layer-count ; Chromium GPU compositing
+https://www.chromium.org/developers/design-documents/gpu-accelerated-compositing-in-chrome/ ; MDN Optimizing
+canvas https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas ; web.dev canvas
+performance https://web.dev/articles/canvas-performance ; Android refresh rates for games (Android 15 60 Hz
+default) https://developer.android.com/games/optimize/display-refresh-rate-change ; Android Game Mode /
+appCategory https://developer.android.com/games/optimize/adpf/gamemode/gamemode-api
+
 ### Step 3: board drawing (medium)
 - Draw the **static part of the board once** (wood frame, linen, silhouette, pin holes, outline) into
   an offscreen canvas per level and copy it each frame; only ropes, holders and dock are drawn live.

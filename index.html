@@ -78,16 +78,21 @@
     .home-top { width: 100%; display: flex; justify-content: space-between; align-items: center; }
     .logo-wrap { position: relative; width: 100%; max-width: 340px; }
     .logo-spools { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin-bottom: -6px; }
-    .logo-spools svg { width: 74px; height: 96px; filter: drop-shadow(0 8px 8px rgba(20, 50, 100, 0.25)); animation: bob 2.6s ease-in-out infinite; }
-    .logo-spools svg:nth-child(2) { width: 92px; height: 120px; animation-delay: -0.9s; }
-    .logo-spools svg:nth-child(3) { animation-delay: -1.7s; }
+    /* the wrapper (.ls) bobs, the svg inside keeps the shadow: a CSS filter on a moving element is
+       repainted and re-blurred every frame (it was the biggest GPU cost of the home screen) */
+    .logo-spools .ls { display: block; line-height: 0; animation: bob 2.6s ease-in-out infinite; will-change: transform; }
+    .logo-spools .ls:nth-child(2) { animation-delay: -0.9s; }
+    .logo-spools .ls:nth-child(3) { animation-delay: -1.7s; }
+    .logo-spools svg { width: 74px; height: 96px; filter: drop-shadow(0 8px 8px rgba(20, 50, 100, 0.25)); }
+    .logo-spools .ls:nth-child(2) svg { width: 92px; height: 120px; }
     @keyframes bob { 50% { transform: translateY(-9px) rotate(-2deg); } }
     /* logo: one inline SVG (thread-textured letters, rope arrow threaded through, button "&",
        stitched ribbon). Intro animations play once; the idle float moves the whole SVG (an HTML
        transform, composited) so the logo never repaints while the home screen sits idle. */
-    .game-title { margin: 0; line-height: 0; font-family: 'Fredoka', sans-serif; }
+    /* the heading floats, the svg inside keeps the shadow (filter + motion on one element repainted every frame) */
+    .game-title { margin: 0; line-height: 0; font-family: 'Fredoka', sans-serif; animation: logoFloat 4.2s ease-in-out 1.8s infinite; will-change: transform; }
     .logo-svg { display: block; width: 100%; height: auto; overflow: visible; font-family: 'Fredoka', sans-serif;
-      filter: drop-shadow(0 10px 12px rgba(10, 30, 70, 0.28)); animation: logoFloat 4.2s ease-in-out 1.8s infinite; will-change: transform; }
+      filter: drop-shadow(0 10px 12px rgba(10, 30, 70, 0.28)); }
     @keyframes logoFloat { 50% { transform: translateY(-4px) rotate(-0.6deg); } }
     .logo-word { transform-box: fill-box; transform-origin: 50% 100%; animation: logoWordIn 0.75s var(--spring) both; }
     .lw-1 { animation-delay: 0.05s; }
@@ -404,8 +409,8 @@
     .home-top-right { display: flex; gap: 10px; }
     .daily-btn { position: relative; color: #8B5CF6; }
     .daily-btn .dot { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; border-radius: 50%; background: #FF4D6D; border: 2px solid #FFFFFF; display: none; }
-    .daily-btn.ready .dot { display: block; animation: playPulse 1.2s ease-in-out infinite; }
-    .daily-btn.ready .ico { animation: bob 1.6s ease-in-out infinite; }
+    .daily-btn.ready .dot { display: block; animation: playPulse 1.2s ease-in-out infinite; will-change: transform; }
+    .daily-btn.ready .ico { animation: bob 1.6s ease-in-out infinite; will-change: transform; }
     .daily-sub { margin: 0 0 12px !important; }
     .daily-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
     .daily-tile { position: relative; border-radius: 14px; padding: 6px 2px 8px; background: linear-gradient(180deg, #F2F7FF, #DDE9FA); box-shadow: 0 3px 0 #B9CDEA; color: var(--ink); }
@@ -471,41 +476,27 @@
     .next-info .bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(180deg, #FFD166, #FF9F1C); }
     .next-info .s { font-size: 12px; font-weight: 600; color: var(--ink-soft); margin-top: 4px; }
 
-    /* Scene wipe: the original circular reveal, built from transforms only so it runs on the GPU
-       compositor (an animated clip-path repaints the whole screen on the main thread every frame
-       and stutters on Android). .wipe-clip is a round window that scales; .wipe-fill inside it is
-       scaled by the inverse amount so the cover stays fixed on screen while the circle opens. */
+    /* Scene wipe: a circle of the blue cover grows from the tap point, holds, then closes into the centre.
+       Drawn in one canvas (arrowGame.js transition): the cover picture is pre-rendered once per screen size
+       and each frame draws it clipped to a circle, like a cached texture in a game engine. (The previous
+       CSS version scaled a round window up and the full-screen cover inside it down by the inverse; at
+       small radii that inner layer was shown at hundreds of times its size, phones could not raster it in
+       time and parts of the cover were missing for a few frames.) */
     #sceneWipe { position: absolute; inset: 0; z-index: 120; display: none; pointer-events: all; overflow: hidden; contain: strict; }
     #sceneWipe.on { display: block; }
-    .wipe-clip {
-      position: absolute; left: 0; top: 0; width: 400px; height: 400px; border-radius: 50%; overflow: hidden;
-      transform-origin: 50% 50%; transform: scale(0); will-change: transform;
-    }
-    .wipe-fill {
-      position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
-      transform-origin: 0 0; will-change: transform;
-      background:
-        radial-gradient(circle at 30% 30%, rgba(255,255,255,0.10) 0 3px, transparent 4px) 0 0 / 30px 30px,
-        radial-gradient(circle at 50% 45%, #3F8CF0, #1B3B6F 75%);
-    }
-    .wipe-fill::before {
-      content: ''; position: absolute; left: 50%; top: 45%; width: 140vmax; height: 140vmax; margin: -70vmax 0 0 -70vmax;
-      background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,0.07) 0deg 9deg, transparent 9deg 18deg);
-      -webkit-mask-image: radial-gradient(circle, #000 0 33%, rgba(0,0,0,0.35) 75%, transparent 100%);
-      mask-image: radial-gradient(circle, #000 0 33%, rgba(0,0,0,0.35) 75%, transparent 100%);
-      animation: spin 16s linear infinite; pointer-events: none; will-change: transform;
-    }
-    .wipe-fill::after {
-      content: ''; position: absolute; inset: 0; pointer-events: none;
-      background: radial-gradient(circle at 50% 45%, rgba(255, 240, 190, 0.28), transparent 45%);
-    }
-    /* idle wipe: no infinite animations running in a display:none subtree's style updates */
+    #wipeCanvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+    .wipe-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+    .wipe-emblem { opacity: 0; transition: opacity 0.14s ease; }
+    .wipe-emblem.show { opacity: 1; }
     #sceneWipe:not(.on) * { animation-play-state: paused; }
     .wipe-emblem { z-index: 1; }
     .wipe-label { margin-top: 4px; color: #FFFFFF; font-size: 26px; font-weight: 700; letter-spacing: 1.5px; text-shadow: 0 3px 0 rgba(0,0,0,0.3); min-height: 32px; }
     .wipe-sub { color: #FFE58A; font-size: 16px; font-weight: 600; margin-top: -4px; min-height: 20px; }
     .wipe-emblem { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-    .wipe-emblem svg { width: 84px; height: 112px; filter: drop-shadow(0 10px 12px rgba(0,0,0,0.35)); animation: wipeSpool 0.9s ease-in-out infinite; }
+    /* the wrapper swings, the svg inside keeps its shadow (a filter on the moving element was repainted and
+       re-blurred on every frame of every scene change) */
+    .wipe-spool { display: block; line-height: 0; animation: wipeSpool 0.9s ease-in-out infinite; will-change: transform; }
+    .wipe-emblem svg { width: 84px; height: 112px; filter: drop-shadow(0 10px 12px rgba(0,0,0,0.35)); }
     @keyframes wipeSpool { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-12px) rotate(8deg); } }
     .wipe-dots { display: flex; gap: 8px; }
     .wipe-dots i { width: 11px; height: 11px; border-radius: 50%; background: #FFD23F; animation: dotJump 0.9s ease-in-out infinite; }
@@ -915,7 +906,7 @@
     /* home: 3D spools, tagline on a stitched linen tag, Next Picture card in linen + wood */
     .logo-spools { gap: 2px; margin-bottom: -2px; }
     .logo-spools svg { width: 64px; height: 84px; filter: drop-shadow(0 8px 6px rgba(20, 40, 90, 0.3)); }
-    .logo-spools svg:nth-child(2) { width: 80px; height: 104px; }
+    .logo-spools .ls:nth-child(2) svg { width: 80px; height: 104px; }
     .game-subtitle { margin: 10px 0 0; text-shadow: none; }
     .game-subtitle span {
       display: inline-block; padding: 6px 16px 7px; border-radius: 14px; font-size: 14px; font-weight: 700; color: #6E4520;
@@ -991,7 +982,7 @@
     .offer-btn.spin .ob-art svg { animation: spin 7s linear infinite; }
     .ob-label { font-size: 12px; font-weight: 700; color: #5E3410; letter-spacing: 0.5px; }
     .offer-btn .dot { position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: #FF4D6D; border: 2px solid #FFFFFF; display: none; }
-    .offer-btn.ready .dot { display: block; animation: playPulse 1.2s ease-in-out infinite; }
+    .offer-btn.ready .dot { display: block; animation: playPulse 1.2s ease-in-out infinite; will-change: transform; }
     .offer-btn.chest.ready .ob-art { animation: wiggle 0.6s ease-in-out infinite; }
 
     /* free coins + video chest */
@@ -1058,7 +1049,8 @@
     #boot.is-load .boot-splash { opacity: 0; pointer-events: none; transition: opacity 0s linear 0.4s; }
     #boot.is-load .boot-load { opacity: 1; }
     #boot:not(.is-splash) .boot-splash { display: none; }
-    #boot .boot-spool { width: 84px; height: 112px; color: #FF5FA2; filter: drop-shadow(0 10px 12px rgba(10,30,70,0.3)); animation: wipeSpool 0.9s ease-in-out infinite; }
+    #boot .boot-spool-move { display: block; line-height: 0; animation: wipeSpool 0.9s ease-in-out infinite; will-change: transform; }
+    #boot .boot-spool { width: 84px; height: 112px; color: #FF5FA2; filter: drop-shadow(0 10px 12px rgba(10,30,70,0.3)); }
     #boot .boot-name { font-size: 34px; font-weight: 700; color: #FFFFFF; letter-spacing: 1px; text-shadow: 0 3px 0 rgba(16,40,79,0.55); }
     #boot .boot-bar { width: min(64vw, 260px); height: 16px; border-radius: 10px; background: #5E3410; border: 3px solid #3F2008;
       box-shadow: 0 4px 0 rgba(16,40,79,0.35), inset 0 2px 3px rgba(0,0,0,0.35); overflow: hidden; }
@@ -1097,7 +1089,7 @@
       </div>
     </div>
     <div class="boot-load">
-      <svg class="boot-spool"><use href="#i-spoolart"/></svg>
+      <span class="boot-spool-move"><svg class="boot-spool"><use href="#i-spoolart"/></svg></span>
       <div class="boot-name">Tug &amp; Spool</div>
       <div class="boot-bar"><i id="bootBar"></i></div>
       <div class="boot-text">Loading...</div>
@@ -1182,9 +1174,9 @@
 
       <div class="logo-wrap">
         <div class="logo-spools">
-          <svg viewBox="0 0 80 104" style="color:#FF4D6D"><use href="#i-spool3d"/></svg>
-          <svg viewBox="0 0 80 104" style="color:#2ED8A3"><use href="#i-spool3d"/></svg>
-          <svg viewBox="0 0 80 104" style="color:#FFC531"><use href="#i-spool3d"/></svg>
+          <span class="ls"><svg viewBox="0 0 80 104" style="color:#FF4D6D"><use href="#i-spool3d"/></svg></span>
+          <span class="ls"><svg viewBox="0 0 80 104" style="color:#2ED8A3"><use href="#i-spool3d"/></svg></span>
+          <span class="ls"><svg viewBox="0 0 80 104" style="color:#FFC531"><use href="#i-spool3d"/></svg></span>
         </div>
         <h1 class="game-title" aria-label="Tug &amp; Spool: Rope Arrow Puzzle"><svg class="logo-svg" viewBox="0 0 340 114" aria-hidden="true">
           <defs>
@@ -1481,14 +1473,15 @@
     </div>
     <canvas id="fxTop" class="fx-layer"></canvas>
     <div id="sceneWipe">
-      <div class="wipe-clip"><div class="wipe-fill">
+      <canvas id="wipeCanvas"></canvas>
+      <div class="wipe-center">
         <div class="wipe-emblem">
-          <svg style="color:#FF5FA2"><use href="#i-spoolart"/></svg>
+          <span class="wipe-spool"><svg style="color:#FF5FA2"><use href="#i-spoolart"/></svg></span>
           <div class="wipe-dots"><i></i><i></i><i></i></div>
           <div id="wipeLabel" class="wipe-label"></div>
           <div id="wipeSub" class="wipe-sub"></div>
         </div>
-      </div></div>
+      </div>
     </div>
   </div>
 

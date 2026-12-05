@@ -338,27 +338,31 @@
       });
     }
 
-    // Circular wipe: cover from the tap point, run `fn` (may be async), reveal toward the center.
-    // Same look as a clip-path circle, but built from transforms only so it runs on the compositor
-    // thread (smooth on Android even while the main thread builds the next screen): .wipe-clip is a
-    // round window scaled to radius r; .wipe-fill inside it gets the inverse transform so the cover
-    // stays pinned to the screen. Keyframes are sampled densely so the inverse scale tracks exactly.
+    // Circular wipe: a circle of the blue cover grows from the tap point, `fn` runs (may be async) while the
+    // screen is covered, then the circle closes into the centre. Drawn in one canvas: the cover picture is
+    // pre-rendered once per screen size (wipeCover) and each frame draws it clipped to a circle, a single
+    // textured draw for the GPU. (The old CSS version inverse-scaled a full-screen layer inside a scaled
+    // round window; at small radii phones could not raster that layer in time and showed missing tiles.)
     async transition(fn, evt, label, sub) {
       if (this.transitioning) return;
       this.transitioning = true;
       const el = document.getElementById('sceneWipe');
-      const clip = el.querySelector('.wipe-clip');
-      const fill = el.querySelector('.wipe-fill');
+      const cv = document.getElementById('wipeCanvas');
+      const emb = el.querySelector('.wipe-emblem');
       const shell = document.querySelector('.app-shell').getBoundingClientRect();
       const w = shell.width, h = shell.height;
       const cx = evt && evt.clientX != null ? evt.clientX - shell.left : w / 2;
       const cy = evt && evt.clientY != null ? evt.clientY - shell.top : h / 2;
-      // generous radius so no corner ever peeks through (also covers zoom/safe-area offsets)
-      const R = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) * 1.08 + 60;
-      const R2 = Math.hypot(w / 2, h / 2) * 1.08 + 60;
-      const B = 200; // .wipe-clip radius in CSS px
+      // radius that reaches the farthest corner (+ a little, for rounding and safe-area offsets)
+      const R = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) + 6;
+      const R2 = Math.hypot(w / 2, h / 2) + 6;
+      const dpr = Math.min(2, global.devicePixelRatio || 1);
+      const W = Math.round(w * dpr), H = Math.round(h * dpr);
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const ctx = cv.getContext('2d');
+      const cover = this.wipeCover(w, h, dpr);
       const bez = (p1x, p1y, p2x, p2y) => (x) => {
-        // cubic-bezier easing (same curve the CSS version used)
+        // cubic-bezier easing (same curve as before)
         let t = x;
         for (let i = 0; i < 8; i++) {
           const cxv = 3 * p1x * t * (1 - t) * (1 - t) + 3 * p2x * t * t * (1 - t) + t * t * t - x;
@@ -369,50 +373,41 @@
         return 3 * p1y * t * (1 - t) * (1 - t) + 3 * p2y * t * t * (1 - t) + t * t * t;
       };
       const ease = bez(0.65, 0, 0.35, 1);
-      // keyframes for a circle at (x, y) going from radius r0 to r1
-      const tracks = (x, y, r0, r1) => {
-        const outer = [], inner = [];
-        const push = (o) => {
-          const r = Math.max(0.6, r0 + (r1 - r0) * ease(o));
-          const s = r / B;
-          outer.push({ offset: o, transform: 'translate3d(' + (x - B) + 'px,' + (y - B) + 'px,0) scale(' + s.toFixed(5) + ')' });
-          inner.push({ offset: o, transform: 'translate3d(' + B + 'px,' + B + 'px,0) scale(' + (1 / s).toFixed(5) + ') translate3d(' + -x + 'px,' + -y + 'px,0)' });
+      const draw = (x, y, r) => {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        if (r < 0.5) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x * dpr, y * dpr, r * dpr, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(cover, 0, 0);
+        ctx.restore();
+      };
+      // the spool + label in the middle show once the circle covers the centre of the screen
+      const EMB = 150;
+      const play = (x, y, r0, r1, duration) => new Promise((resolve) => {
+        const t0 = performance.now();
+        const reach = Math.hypot(x - w / 2, y - h / 2) + EMB;
+        const step = (now) => {
+          const k = Math.min(1, (now - t0) / duration);
+          const r = r0 + (r1 - r0) * ease(k);
+          draw(x, y, r);
+          emb.classList.toggle('show', r >= reach);
+          if (k < 1) requestAnimationFrame(step); else resolve();
         };
-        // sample so the radius never changes by more than ~6% (or 2.5% of the time) between keyframes
-        let o = 0, lastR = Math.max(0.6, r0);
-        push(0);
-        for (let k = 1; k <= 400; k++) {
-          const t = k / 400;
-          const r = Math.max(0.6, r0 + (r1 - r0) * ease(t));
-          if (t === 1 || Math.abs(r - lastR) / Math.min(r, lastR) > 0.06 || t - o >= 0.025) { push(t); o = t; lastR = r; }
-        }
-        return { outer, inner };
-      };
-      const play = (x, y, r0, r1, duration) => {
-        const k = tracks(x, y, r0, r1);
-        const opts = { duration, easing: 'linear', fill: 'forwards' };
-        if (!clip.animate) return Promise.resolve();
-        const a = clip.animate(k.outer, opts), b = fill.animate(k.inner, opts);
-        return Promise.all([a.finished, b.finished]).then(() => {
-          // keep the end state as inline style so the next animation starts from it
-          clip.style.transform = k.outer[k.outer.length - 1].transform;
-          fill.style.transform = k.inner[k.inner.length - 1].transform;
-          a.cancel(); b.cancel();
-        });
-      };
+        draw(x, y, r0);
+        requestAnimationFrame(step);
+      });
       const frames = (n) => new Promise((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
       try {
         document.getElementById('wipeLabel').textContent = label || '';
         document.getElementById('wipeSub').textContent = sub || '';
-        fill.style.width = w + 'px';
-        fill.style.height = h + 'px';
-        const k0 = tracks(cx, cy, 0, 0);
-        clip.style.transform = k0.outer[0].transform;
-        fill.style.transform = k0.inner[0].transform;
+        emb.classList.remove('show');
         el.classList.add('on');
         this.sound.play('whoosh', 0.45);
-        await frames(1); // let the layers get created before the animation starts
         await play(cx, cy, 0, R, 460);
+        emb.classList.add('show');
         this.wipeCovered = true;
         if (this.sky) this.sky.stop(); // hidden under the cover: free the GPU for the new screen
         await fn();
@@ -425,10 +420,79 @@
         await play(w / 2, h / 2, R2, 0, 520);
       } finally {
         el.classList.remove('on');
+        emb.classList.remove('show');
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, W, H);
         if (this.wipeCovered && this.sky) this.sky.start();
         this.wipeCovered = false;
         this.transitioning = false;
       }
+    }
+
+    // The wipe's blue cover, drawn once per screen size: radial blue gradient, a soft dot grid, faint light
+    // rays fading out from the centre and a warm glow (the same picture the CSS version used).
+    wipeCover(w, h, dpr) {
+      const key = w + 'x' + h + '@' + dpr;
+      if (this._wipeCover && this._wipeCover.key === key) return this._wipeCover.canvas;
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+      const g = c.getContext('2d');
+      g.scale(dpr, dpr);
+      const ox = w * 0.5, oy = h * 0.45;
+      const far = Math.hypot(Math.max(ox, w - ox), Math.max(oy, h - oy));
+      // base: radial-gradient(circle at 50% 45%, #3F8CF0, #1B3B6F 75%)
+      let gr = g.createRadialGradient(ox, oy, 0, ox, oy, far);
+      gr.addColorStop(0, '#3F8CF0');
+      gr.addColorStop(0.75, '#1B3B6F');
+      gr.addColorStop(1, '#1B3B6F');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+      // dot grid: 30 px tiles, a soft white dot at 30% / 30%
+      g.fillStyle = 'rgba(255,255,255,0.10)';
+      for (let y = 0; y < h + 30; y += 30) {
+        for (let x = 0; x < w + 30; x += 30) {
+          g.beginPath();
+          g.arc(x + 9, y + 9, 3.5, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      // light rays: 20 wedges of 9 degrees, fading out with distance from the centre
+      const vmax = Math.max(w, h);
+      const rr = 0.99 * vmax;
+      const rays = document.createElement('canvas');
+      rays.width = c.width;
+      rays.height = c.height;
+      const rg = rays.getContext('2d');
+      rg.scale(dpr, dpr);
+      rg.fillStyle = 'rgba(255,255,255,0.07)';
+      for (let i = 0; i < 20; i++) {
+        const a0 = -Math.PI / 2 + (i * 18) * Math.PI / 180, a1 = a0 + 9 * Math.PI / 180;
+        rg.beginPath();
+        rg.moveTo(ox, oy);
+        rg.arc(ox, oy, rr, a0, a1);
+        rg.closePath();
+        rg.fill();
+      }
+      rg.globalCompositeOperation = 'destination-in';
+      const mg = rg.createRadialGradient(ox, oy, 0, ox, oy, rr);
+      mg.addColorStop(0, 'rgba(0,0,0,1)');
+      mg.addColorStop(0.33, 'rgba(0,0,0,1)');
+      mg.addColorStop(0.75, 'rgba(0,0,0,0.35)');
+      mg.addColorStop(1, 'rgba(0,0,0,0)');
+      rg.fillStyle = mg;
+      rg.fillRect(0, 0, w, h);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawImage(rays, 0, 0);
+      g.scale(dpr, dpr);
+      // warm glow: radial-gradient(circle at 50% 45%, rgba(255, 240, 190, 0.28), transparent 45%)
+      gr = g.createRadialGradient(ox, oy, 0, ox, oy, far * 0.45);
+      gr.addColorStop(0, 'rgba(255,240,190,0.28)');
+      gr.addColorStop(1, 'rgba(255,240,190,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+      this._wipeCover = { key, canvas: c };
+      return c;
     }
 
     // Home "next picture" card: mystery silhouette of the next level + collection progress

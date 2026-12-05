@@ -1,5 +1,55 @@
 package com.hitsquare.tugspool;
 
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Display;
+import android.view.Window;
+import android.view.WindowManager;
+
 import com.getcapacitor.BridgeActivity;
 
-public class MainActivity extends BridgeActivity {}
+public class MainActivity extends BridgeActivity {
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        preferSixtyHz();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        preferSixtyHz(); // some phones reset the display mode when the app comes back
+    }
+
+    /**
+     * Run the game at a steady 60 Hz on 90 / 120 Hz phones (Android's own default for games since
+     * Android 15: "constantly running at 120Hz can lead to excessive heat generation and rapid battery
+     * drain"). The game draws at most 60 fps, but at 120 Hz the page's CSS animations ran at 120, so the
+     * GPU blended every layer twice as often (home screen measured at up to 100% GPU) and frames were
+     * uneven. Picks the display's own 60 Hz mode at the same resolution; phones without one keep their
+     * normal mode. Never fails the app.
+     */
+    private void preferSixtyHz() {
+        try {
+            Window window = getWindow();
+            WindowManager.LayoutParams lp = window.getAttributes();
+            Display display = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? getDisplay() : getWindowManager().getDefaultDisplay();
+            if (display != null) {
+                Display.Mode current = display.getMode();
+                for (Display.Mode m : display.getSupportedModes()) {
+                    if (m.getPhysicalWidth() != current.getPhysicalWidth() || m.getPhysicalHeight() != current.getPhysicalHeight()) continue;
+                    float hz = m.getRefreshRate();
+                    if (hz >= 59f && hz <= 61f) {
+                        lp.preferredDisplayModeId = m.getModeId();
+                        break;
+                    }
+                }
+            }
+            lp.preferredRefreshRate = 60f;
+            window.setAttributes(lp);
+        } catch (Throwable ignored) {
+            // keep the phone's default refresh rate
+        }
+    }
+}
