@@ -1,9 +1,12 @@
 <!DOCTYPE html>
 <!--
   Tug & Spool app icon: source artwork (1024 x 1024). Rendered to PNG by tools/makeIcons.py.
-    ?v=g          the chosen icon (default): the board IS a spool - wooden flanges top and bottom,
-                  the wound barrel is the puzzle board with twisted-rope arrows on it, the red one
-                  escaping up over the top flange ("spool" and "arrow puzzle" in one object)
+    ?v=k          the chosen icon (default, 2026-12-05): one wooden spool on a bright blue sunburst,
+                  one fat twisted pink rope wound round it, its top end coming off the spool as the
+                  arrow (owner's direction: bright casual style, one spool, one rope arrow)
+    ?v=j          bright style, four spools with a rope tangle and a glowing dashed arrow (not chosen)
+    ?v=g          the previous icon (2026-12-04): the puzzle board drawn as a spool
+    ?v=h, ?v=i    spools + board concepts (not chosen)
     ?v=a..f       earlier concepts kept for reference (owner rejected: a/c/d spool without a puzzle,
                   b flat and busy, e no spool, f spool hidden behind the board)
     &layer=full   background + art     &layer=bg  background only     &layer=fg  art on transparent
@@ -22,7 +25,7 @@
 <svg id="icon" width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"></svg>
 <script>
 const q = new URLSearchParams(location.search);
-const V = q.get('v') || 'g', LAYER = q.get('layer') || 'full', SCALE = parseFloat(q.get('scale') || '1');
+const V = q.get('v') || 'k', LAYER = q.get('layer') || 'full', SCALE = parseFloat(q.get('scale') || '1');
 const INK = '#10284F';
 
 // ---------- shared paint ----------
@@ -243,13 +246,19 @@ if (V === 'a') {
     ${plyRope(ROPE, 74)}
     ${arrowHead(end, 74)}
     ${sparkle(-250, -250, 40, 0.9)}${sparkle(-205, -160, 18, 0.7)}`;
-} else if (V === 'e' || V === 'f' || V === 'g') {
+} else if ('efghijk'.includes(V)) {
   // ---- polished arrow-puzzle board: twisted-rope arrows on stitched linen, red one escaping ----
   // e = board only, f = board + a small spool catching the escaping rope (craft accent)
   const P = {
     red:  { l: '#FFA3B5', m: '#F23F62', d: '#A3122F', s: '#6A0820', o: '#4A0412' },
     teal: { l: '#A6F3DA', m: '#22C994', d: '#0E7F5C', s: '#085A40', o: '#053B2A' },
     gold: { l: '#FFE89E', m: '#FFBE2E', d: '#C77D0A', s: '#8A5206', o: '#5C3603' },
+    // brighter set for the j / k "tangle" icons
+    pink:   { l: '#FFB8DA', m: '#FF4FA0', d: '#D21F78', s: '#930F50', o: '#5E0632' },
+    sky:    { l: '#B8EEFF', m: '#2FB8FF', d: '#147AD8', s: '#0B57A3', o: '#063566' },
+    purple: { l: '#DCC2FF', m: '#9C5EF7', d: '#6B2FD2', s: '#4A1C99', o: '#2D0E66' },
+    sun:    { l: '#FFF2A8', m: '#FFCF2E', d: '#E39A0C', s: '#A86506', o: '#6A3B02' },
+    wood:   { l: '#FFE6BA', m: '#E9B072', d: '#B97A3E', s: '#8A5524', o: '#5E3410' },
     blue: { l: '#B0D8FF', m: '#3D8BF0', d: '#1C4FA8', s: '#123A7A', o: '#0B2552' },
   };
   for (const [k, c] of Object.entries(P)) {
@@ -286,7 +295,7 @@ if (V === 'a') {
     return out;
   };
   // one game arrow: twisted rope body along d (rounded corners) + bevelled head at the end
-  function ropeArrow(d, col, W) {
+  function ropeArrow(d, col, W, noHead) {
     const c = P[col], pts = pathPts(d, W * 0.36), end = pathPts(d, 2).pop();
     let o = `<path d="${d}" fill="none" stroke="#0A1240" stroke-opacity="0.45" stroke-width="${W + 14}" stroke-linecap="round" stroke-linejoin="round" transform="translate(8 16)" filter="url(#eBlur10)"/>
              <path d="${d}" fill="none" stroke="${c.o}" stroke-width="${W + 10}" stroke-linecap="round" stroke-linejoin="round"/>
@@ -295,6 +304,7 @@ if (V === 'a') {
       o += `<ellipse cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" rx="${(W * 0.5).toFixed(1)}" ry="${(W * 0.19).toFixed(1)}" transform="rotate(${(p.ang + 62).toFixed(1)} ${p.x.toFixed(1)} ${p.y.toFixed(1)})" fill="url(#ePly_${col})" stroke="${c.s}" stroke-opacity="0.55" stroke-width="1.5"/>`;
     }
     o += `<path d="${d}" fill="none" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="${W * 0.2}" stroke-linecap="round" stroke-linejoin="round" transform="translate(-3 ${-W * 0.22})" filter="url(#eBlur4)"/>`;
+    if (noHead) return o;
     const L = W * 1.6, B = W * 1.2;
     o += `<g transform="translate(${end.x.toFixed(1)} ${end.y.toFixed(1)}) rotate(${end.ang.toFixed(1)})">
       <path d="M ${-W * 0.15} ${-B} L ${L} 0 L ${-W * 0.15} ${B} Q ${W * 0.25} 0 ${-W * 0.15} ${-B} Z" fill="#0A1240" fill-opacity="0.45" transform="translate(8 16)" filter="url(#eBlur10)"/>
@@ -344,6 +354,197 @@ if (V === 'a') {
     ropeArrow(bend([[-1 * cell, 1 * cell], [-1 * cell, 0], [1 * cell, 0], [1 * cell, -2.75 * cell]]), 'red', W + 6) +
     `<path d="M ${cell - 58} ${-Bh - 70} l -16 -34 M ${cell} ${-Bh - 84} l 0 -38 M ${cell + 58} ${-Bh - 70} l 16 -34" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-opacity="0.9"/>`;
 
+  // 3/4 view spool standing on y = by: flange half-width FX, total height Hs, thread colour col
+  for (const [k, c] of Object.entries(P)) defs += `<linearGradient id="eThr_${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c.o}"/><stop offset="0.16" stop-color="${c.d}"/><stop offset="0.38" stop-color="${c.l}"/><stop offset="0.6" stop-color="${c.m}"/><stop offset="0.85" stop-color="${c.d}"/><stop offset="1" stop-color="${c.o}"/></linearGradient>`;
+  function spool3(cx, by, FX, Hs, col) {
+    const c = P[col], FRY = FX * 0.27, FH = FX * 0.22, TX = FX * 0.74, TRY = FRY * 0.74, sw = Math.max(4, FX * 0.05);
+    const TOP = by - Hs, BOT = by - FH - FRY;
+    const fl = (y) => `<path d="M ${-FX} ${y} L ${-FX} ${y + FH} A ${FX} ${FRY} 0 0 0 ${FX} ${y + FH} L ${FX} ${y} Z" fill="url(#gBand)" stroke="#4E2A0C" stroke-width="${sw}"/>
+      <ellipse cx="0" cy="${y}" rx="${FX}" ry="${FRY}" fill="url(#gTop)" stroke="#4E2A0C" stroke-width="${sw}"/>
+      <ellipse cx="0" cy="${y}" rx="${FX * 0.7}" ry="${FRY * 0.7}" fill="none" stroke="#9A5E28" stroke-opacity="0.3" stroke-width="${sw * 0.6}"/>
+      <path d="M ${-FX * 0.8} ${y - FRY * 0.4} A ${FX * 0.88} ${FRY * 0.88} 0 0 1 ${-FX * 0.12} ${y - FRY * 0.86}" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="${sw * 1.2}" stroke-linecap="round"/>`;
+    let gr = ''; for (let y = TOP + FH + FX * 0.1; y < BOT + FH * 0.5; y += FX * 0.085) gr += `M ${-TX} ${y.toFixed(1)} A ${TX} ${TRY} 0 0 0 ${TX} ${y.toFixed(1)} `;
+    return `<g transform="translate(${cx} 0)">
+      <ellipse cx="${FX * 0.08}" cy="${by + FX * 0.06}" rx="${FX * 1.12}" ry="${FRY * 0.9}" fill="#0A1240" fill-opacity="0.5" filter="url(#eBlur10)"/>
+      ${fl(BOT)}
+      <path d="M ${-TX} ${TOP + FH} L ${-TX} ${BOT} A ${TX} ${TRY} 0 0 0 ${TX} ${BOT} L ${TX} ${TOP + FH} Z" fill="url(#eThr_${col})" stroke="${c.o}" stroke-width="${sw}"/>
+      <path d="${gr}" fill="none" stroke="${c.o}" stroke-opacity="0.35" stroke-width="${sw * 0.55}"/>
+      <path d="M ${-TX * 0.4} ${TOP + FH + FRY + 4} L ${-TX * 0.4} ${BOT + TRY * 0.6}" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="${TX * 0.12}" stroke-linecap="round"/>
+      ${fl(TOP)}
+      <ellipse cx="0" cy="${TOP}" rx="${FX * 0.16}" ry="${FRY * 0.2}" fill="#3A1D08"/>
+    </g>`;
+  }
+  // gradients shared with g (wood band / top)
+  if (V !== 'g') defs += `
+      <linearGradient id="gBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6E3C14"/><stop offset="0.2" stop-color="#B9773A"/><stop offset="0.45" stop-color="#F2C78C"/><stop offset="0.7" stop-color="#D08D47"/><stop offset="1" stop-color="#5E3210"/></linearGradient>
+      <radialGradient id="gTop" cx="42%" cy="38%" r="70%"><stop offset="0" stop-color="#FFE4B4"/><stop offset="0.6" stop-color="#E8AC66"/><stop offset="1" stop-color="#B27036"/></radialGradient>`;
+  // linen board with a wooden frame: x0..x1, y0..y1
+  function linenBoard(x0, y0, x1, y1, holesCell) {
+    const w = x1 - x0, h = y1 - y0, m = 40, rx = 70;
+    let hs = '';
+    if (holesCell) for (let x = x0 + m + holesCell * 0.6; x < x1 - m; x += holesCell) for (let y = y0 + m + holesCell * 0.6; y < y1 - m; y += holesCell)
+      hs += `<circle cx="${x.toFixed(1)}" cy="${(y + 1.5).toFixed(1)}" r="8" fill="#FFFFFF" fill-opacity="0.9"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7.5" fill="#C8A274"/>`;
+    return `<rect x="${x0}" y="${y0 + 30}" width="${w}" height="${h}" rx="${rx}" fill="#0A1240" fill-opacity="0.55" filter="url(#eBlur30)"/>
+      <rect x="${x0}" y="${y0 + 16}" width="${w}" height="${h}" rx="${rx}" fill="url(#eFrameEdge)"/>
+      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${rx}" fill="url(#eFrame)" stroke="#5E3410" stroke-width="6"/>
+      <rect x="${x0 + 10}" y="${y0 + 8}" width="${w - 20}" height="${h - 20}" rx="${rx - 8}" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="5"/>
+      <rect x="${x0 + m - 6}" y="${y0 + m - 6}" width="${w - 2 * m + 12}" height="${h - 2 * m + 12}" rx="${rx - 24}" fill="#7A4518"/>
+      <rect x="${x0 + m}" y="${y0 + m}" width="${w - 2 * m}" height="${h - 2 * m}" rx="${rx - 30}" fill="url(#eFelt)"/>
+      <rect x="${x0 + m}" y="${y0 + m}" width="${w - 2 * m}" height="${h - 2 * m}" rx="${rx - 30}" fill="url(#eLinen)"/>
+      <rect x="${x0 + m + 20}" y="${y0 + m + 20}" width="${w - 2 * m - 40}" height="${h - 2 * m - 40}" rx="${rx - 44}" fill="none" stroke="#D8AE76" stroke-width="5" stroke-dasharray="16 12"/>
+      ${hs}`;
+  }
+  const burst = (x, y) => `<path d="M ${x - 58} ${y + 14} l -16 -34 M ${x} ${y} l 0 -38 M ${x + 58} ${y + 14} l 16 -34" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-opacity="0.9"/>`;
+
+  if (V === 'h') {
+    // h = the game in one picture: spools on a wooden shelf above, the puzzle board below, the red
+    // rope arrow leaving the board and flying up to its red spool
+    const SY = -170; // shelf top
+    const shelf = `<rect x="-372" y="${SY + 10}" width="744" height="58" rx="26" fill="#0A1240" fill-opacity="0.5" filter="url(#eBlur10)"/>
+      <rect x="-372" y="${SY}" width="744" height="54" rx="26" fill="url(#eFrameEdge)" stroke="#4E2A0C" stroke-width="6"/>
+      <rect x="-372" y="${SY - 8}" width="744" height="46" rx="22" fill="url(#eFrame)" stroke="#4E2A0C" stroke-width="6"/>
+      <path d="M -340 ${SY + 6} h 300" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="8" stroke-linecap="round"/>`;
+    const cell = 112;
+    art = `${linenBoard(-350, -40, 350, 400, 0)}
+      ${ropeArrow(bend([[-2 * cell, 3 * cell], [-2 * cell, 1.05 * cell]]), 'teal', 60)}
+      ${ropeArrow(bend([[2.05 * cell, 1.0 * cell], [2.05 * cell, 2.55 * cell]]), 'gold', 60)}
+      ${ropeArrow(bend([[1.0 * cell, 2.9 * cell], [-0.7 * cell, 2.9 * cell]]), 'blue', 60)}
+      ${shelf}
+      ${spool3(-240, SY + 4, 96, 210, 'teal')}${spool3(240, SY + 4, 96, 210, 'gold')}${spool3(0, SY + 4, 108, 236, 'red')}
+      ${ropeArrow(bend([[-0.9 * cell, 2.0 * cell], [-0.9 * cell, 1.0 * cell], [0, 1.0 * cell], [0, -0.55 * cell]]), 'red', 70)}
+      ${sparkle(-300, -400, 36, 0.9)}${sparkle(-258, -350, 15, 0.7)}${sparkle(312, -330, 22, 0.75)}`;
+  }
+  if (V === 'i') {
+    // i = one big spool on the puzzle board; its loose thread end is a rope arrow escaping the grid
+    const cell = 110;
+    art = `<g transform="rotate(-4)">${linenBoard(-360, -320, 360, 360, cell)}</g>
+      ${ropeArrow(bend([[2.6 * cell, 2.75 * cell], [2.6 * cell, 1.3 * cell]]), 'teal', 58)}
+      ${ropeArrow(bend([[2.4 * cell, -0.4 * cell], [2.4 * cell, -1.9 * cell]]), 'blue', 58)}
+      ${spool3(-130, 300, 196, 520, 'red')}
+      ${ropeArrow(bend([[-30, 60], [1.3 * cell, 60], [1.3 * cell, -1.35 * cell], [0.25 * cell, -1.35 * cell], [0.25 * cell, -3.9 * cell]]), 'red', 64)}
+      ${sparkle(310, -420, 34, 0.9)}${sparkle(352, -366, 14, 0.7)}`;
+  }
+  if (V === 'j' || V === 'k') {
+    // j / k = bright casual style (owner's reference): fat twisted ropes tangled between wooden
+    // spools on a blue sunburst, with a glowing gold dashed arrow showing the pull
+    bg = sunburst('#5CC2FF', '#1E6EEB', '#0D2C9C', 0.13);
+    defs += `<filter id="jGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"/></filter>
+      <linearGradient id="jGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3A6"/><stop offset="0.5" stop-color="#FFD02E"/><stop offset="1" stop-color="#F29A0C"/></linearGradient>`;
+    // fat twisted rope: dark outline, body, shade and shine offset along the rope's normal, and
+    // slanted strand lines across it (three-ply twist)
+    const offPath = (pts, k) => pts.map((p, i) => {
+      const a = p.ang * Math.PI / 180, nx = -Math.sin(a), ny = Math.cos(a);
+      return (i ? 'L ' : 'M ') + (p.x + nx * k).toFixed(1) + ' ' + (p.y + ny * k).toFixed(1);
+    }).join(' ');
+    let clipN = 0;
+    const rope = (d, col, W) => {
+      const c = P[col], pts = pathPts(d, 4), st = pathPts(d, W * 0.3);
+      // light from the top left: shade on the lower / right side of the rope
+      const side = (p) => { const a = p.ang * Math.PI / 180, nx = -Math.sin(a), ny = Math.cos(a); return (nx + ny) >= 0 ? 1 : -1; };
+      const sg = side(pts[Math.floor(pts.length / 2)]);
+      let plies = '', hi = '';
+      for (const p of st) {
+        const a = p.ang * Math.PI / 180, tx = Math.cos(a), ty = Math.sin(a), nx = -ty * sg, ny = tx * sg;
+        const rot = (p.ang + 58 * sg).toFixed(1);
+        // one ply: an oval twisted across the rope, with its own shine on the lit half
+        plies += `<ellipse cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" rx="${(W * 0.56).toFixed(1)}" ry="${(W * 0.2).toFixed(1)}" transform="rotate(${rot} ${p.x.toFixed(1)} ${p.y.toFixed(1)})"/>`;
+        const hx = p.x - nx * W * 0.2, hy = p.y - ny * W * 0.2;
+        hi += `<ellipse cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" rx="${(W * 0.16).toFixed(1)}" ry="${(W * 0.05).toFixed(1)}" transform="rotate(${rot} ${hx.toFixed(1)} ${hy.toFixed(1)})"/>`;
+      }
+      const id = 'rm' + (clipN++);
+      defs += `<mask id="${id}" maskUnits="userSpaceOnUse" x="-600" y="-600" width="1200" height="1200"><path d="${d}" fill="none" stroke="#FFF" stroke-width="${W}" stroke-linecap="round"/></mask>`;
+      return `<path d="${d}" fill="none" stroke="#0A1240" stroke-opacity="0.42" stroke-width="${W + 10}" stroke-linecap="round" transform="translate(10 20)" filter="url(#eBlur10)"/>
+        <path d="${d}" fill="none" stroke="${c.o}" stroke-width="${W + 14}" stroke-linecap="round"/>
+        <path d="${d}" fill="none" stroke="${c.s}" stroke-width="${W}" stroke-linecap="round"/>
+        <g mask="url(#${id})">
+          <g fill="${c.m}" stroke="${c.s}" stroke-width="${W * 0.04}">${plies}</g>
+          <g fill="${c.l}" fill-opacity="0.9">${hi}</g>
+          <path d="${offPath(pts, W * 0.42 * sg)}" fill="none" stroke="${c.o}" stroke-width="${W * 0.4}" stroke-opacity="0.55" filter="url(#eBlur4)"/>
+          <path d="${offPath(pts, -W * 0.36 * sg)}" fill="none" stroke="#FFFFFF" stroke-width="${W * 0.1}" stroke-opacity="0.35" filter="url(#eBlur4)"/>
+        </g>`;
+    };
+    // redraw part of a rope (inside a circle) on top: makes the over / under weave
+    const over = (d, col, W, x, y, r) => {
+      const id = 'jc' + (clipN++);
+      defs += `<clipPath id="${id}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath>`;
+      return `<g clip-path="url(#${id})">${rope(d, col, W)}</g>`;
+    };
+    // short wooden spool: 3/4 view, wound with thread of colour col (null = bare peg)
+    const peg = (x, y, R, col, H) => {
+      H = H || R * 0.55;
+      const ry = R * 0.36, sw = 7;
+      let wound = '';
+      if (col) {
+        const c = P[col];
+        for (let k = 0; k < 3; k++) {
+          const yy = y + H * 0.25 + k * H * 0.2;
+          wound += `<path d="M ${x - R * 0.84} ${yy} A ${R * 0.84} ${ry * 0.84} 0 0 0 ${x + R * 0.84} ${yy}" fill="none" stroke="${c.o}" stroke-width="${R * 0.3}" stroke-linecap="round"/>
+                    <path d="M ${x - R * 0.84} ${yy} A ${R * 0.84} ${ry * 0.84} 0 0 0 ${x + R * 0.84} ${yy}" fill="none" stroke="url(#ePly_${col})" stroke-width="${R * 0.22}" stroke-linecap="round"/>`;
+        }
+      }
+      const disc = (yy) => `<path d="M ${x - R} ${yy} L ${x - R} ${yy + R * 0.22} A ${R} ${ry} 0 0 0 ${x + R} ${yy + R * 0.22} L ${x + R} ${yy} Z" fill="url(#gBand)" stroke="#4E2A0C" stroke-width="${sw}"/>
+        <ellipse cx="${x}" cy="${yy}" rx="${R}" ry="${ry}" fill="url(#gTop)" stroke="#4E2A0C" stroke-width="${sw}"/>
+        <path d="M ${x - R * 0.78} ${yy - ry * 0.35} A ${R * 0.86} ${ry * 0.86} 0 0 1 ${x - R * 0.1} ${yy - ry * 0.86}" fill="none" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="9" stroke-linecap="round"/>`;
+      return `<ellipse cx="${x + 10}" cy="${y + H + R * 0.32}" rx="${R * 1.1}" ry="${ry}" fill="#0A1240" fill-opacity="0.5" filter="url(#eBlur10)"/>
+        ${col ? disc(y + H) : ''}
+        <rect x="${x - R * 0.62}" y="${y}" width="${R * 1.24}" height="${H}" fill="url(#gBand)" stroke="#4E2A0C" stroke-width="${sw}"/>
+        ${wound}
+        ${disc(y)}
+        <ellipse cx="${x}" cy="${y}" rx="${R * 0.36}" ry="${ry * 0.38}" fill="url(#gHole)"/>`;
+    };
+    defs += `<radialGradient id="gHole" cx="50%" cy="65%" r="60%"><stop offset="0" stop-color="#1E0E03"/><stop offset="1" stop-color="#5A3212"/></radialGradient>`;
+    // glowing gold dashed path with an arrow head (the "pull" gesture)
+    const glowArrow = (d, W) => {
+      const end = pathPts(d, 2).pop(), L = W * 2.1, B = W * 1.35;
+      const headP = `M ${-W * 0.2} ${-B} L ${L} 0 L ${-W * 0.2} ${B} Q ${W * 0.3} 0 ${-W * 0.2} ${-B} Z`;
+      return `<path d="${d}" fill="none" stroke="#FFE45C" stroke-opacity="0.75" stroke-width="${W * 2.2}" stroke-linecap="round" filter="url(#jGlow)"/>
+        <path d="${d}" fill="none" stroke="#9A5300" stroke-width="${W + 12}" stroke-linecap="round"/>
+        <path d="${d}" fill="none" stroke="url(#jGold)" stroke-width="${W}" stroke-linecap="round"/>
+        <path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="${W * 0.3}" stroke-linecap="round" stroke-dasharray="${W * 0.9} ${W * 0.85}"/>
+        <g transform="translate(${end.x.toFixed(1)} ${end.y.toFixed(1)}) rotate(${end.ang.toFixed(1)})">
+          <path d="${headP}" fill="#FFE45C" fill-opacity="0.7" filter="url(#jGlow)" transform="scale(1.15)"/>
+          <path d="${headP}" fill="url(#jGold)" stroke="#9A5300" stroke-width="10" stroke-linejoin="round"/>
+          <path d="M ${W * 0.15} ${-B * 0.62} L ${L * 0.72} ${-B * 0.12}" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="10" stroke-linecap="round"/>
+        </g>`;
+    };
+    const ticks = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})" fill="#FFD84A" stroke="#9A5300" stroke-width="6" stroke-linejoin="round">
+        <path d="M -16 -70 L 16 -70 L 6 -8 L -6 -8 Z"/><path d="M -70 -40 L -46 -62 L -10 -14 L -20 -4 Z"/><path d="M 70 -40 L 46 -62 L 10 -14 L 20 -4 Z"/></g>`;
+    const RW = 74;
+    if (V === 'j') {
+      // four spools at the corners, four fat ropes woven between them
+      const W2 = 104;
+      const pink = 'M -290 -230 C -60 -210, 20 230, 290 260';
+      const sky = 'M -290 260 C -40 240, 40 -210, 290 -230';
+      const sun = 'M -270 -240 C 230 -240, 250 250, -270 250';
+      const purple = 'M 270 -240 C -230 -200, -230 250, 270 250';
+      art = `${rope(sun, 'sun', W2)}${rope(purple, 'purple', W2)}${rope(sky, 'sky', W2)}${rope(pink, 'pink', W2)}
+        ${spool3(-290, -130, 112, 215, 'pink')}${spool3(290, -130, 112, 215, 'sky')}
+        ${spool3(-290, 380, 124, 240, 'sun')}${spool3(290, 380, 124, 240, 'purple')}
+        ${glowArrow('M -230 70 C -90 30, 60 -70, 110 -265', 52)}
+        ${ticks(-60, -360, -28)}
+        ${sparkle(360, -20, 34, 0.95)}${sparkle(-10, 390, 28, 0.85)}${sparkle(-380, -40, 22, 0.8)}`;
+    } else {
+      // k = one wooden spool, one fat twisted rope wound round it; the rope's top end comes off
+      // the spool and is the arrow
+      const FX = 270, TX = FX * 0.74, by = 380, Hs = 780, Wk = 90, pitch = 98, sag = 38;
+      const wraps = [];
+      for (let i = 0; i < 5; i++) {
+        const y0 = -252 + i * pitch;
+        wraps.push(`M ${-TX - 4} ${y0} Q 0 ${y0 + pitch / 4 + sag * 2} ${TX + 4} ${y0 + pitch / 2}`);
+      }
+      // top wrap continues off the spool: out to the right, up past the top flange, arrow head
+      const y0 = -252;
+      const free = `M ${-TX - 4} ${y0} Q 0 ${y0 + pitch / 4 + sag * 2} ${TX + 4} ${y0 + pitch / 2} C ${TX + 160} ${y0 + pitch / 2 + 4}, ${TX + 130} -300, ${TX + 110} -455`;
+      const full = ropeArrow(free, 'pink', Wk + 16);
+      const headOnly = full.slice(full.lastIndexOf('<g transform="translate('));
+      art = `<circle cx="0" cy="-20" r="460" fill="url(#bgFade)" fill-opacity="0.32"/>
+        ${spool3(0, by, FX, Hs, 'wood')}
+        ${wraps.slice(1).reverse().map((d) => rope(d, 'pink', Wk)).join('')}
+        ${rope(free, 'pink', Wk)}${headOnly}
+        ${ticks(TX + 215, -505, 45)}
+        ${sparkle(-350, -330, 40, 0.95)}${sparkle(-300, -260, 17, 0.75)}${sparkle(350, 250, 28, 0.85)}`;
+    }
+  }
   let spoolArt = '';
   if (V === 'f') {
     // small 3/4 spool at the top-right corner, red thread, sitting on the frame
@@ -433,7 +634,7 @@ if (V === 'a') {
       ${redG}
       ${sparkle(-318, -440, 36, 0.9)}${sparkle(-276, -392, 15, 0.7)}`;
   }
-  if (V !== 'g') art = `${spoolArt}<g transform="rotate(-5)">${board}${arrows}</g>
+  if (V === 'e' || V === 'f') art = `${spoolArt}<g transform="rotate(-5)">${board}${arrows}</g>
          ${sparkle(-300, -318, 34, 0.9)}${sparkle(-262, -262, 15, 0.7)}`;
 } else {
   defs += `<radialGradient id="bgG" cx="50%" cy="42%" r="75%"><stop offset="0" stop-color="#B58CFF"/><stop offset="0.55" stop-color="#7B4DE8"/><stop offset="1" stop-color="#3E1E9A"/></radialGradient>`;
@@ -447,7 +648,10 @@ if (V === 'a') {
 }
 
 // optical centring per concept (art units, scaled with the art)
-const OFF = { d: [-62, 6], f: [-34, 26], g: [0, 46] }[V] || [0, 0];
+const OFF = { d: [-62, 6], f: [-34, 26], g: [0, 46], h: [0, -28], i: [-10, 0], j: [0, 10], k: [-30, 60] }[V] || [0, 0];
+// h / i: a little bigger so the art fills the icon at phone sizes
+const ZOOM = { h: 1.16, i: 1.07, j: 1.1, k: 0.86 }[V] || 1;
+if (ZOOM !== 1) art = `<g transform="scale(${ZOOM})">${art}</g>`;
 const tx = 512 + OFF[0] * SCALE, ty = 512 + OFF[1] * SCALE;
 document.getElementById('icon').innerHTML = `<defs>${defs}</defs>
   ${LAYER !== 'fg' ? `<g id="bg">${bg}</g>` : ''}
