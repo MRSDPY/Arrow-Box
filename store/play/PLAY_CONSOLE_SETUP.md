@@ -157,7 +157,7 @@ phone added as a test device. Consent messages and `app-ads.txt`: still to do.
   cannot update the app without asking Google to reset it. Enrol in **Play App Signing** (default).
   Done 2026-12-05: `S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore	ugspool-upload.jks`
   (alias `upload`). The build reads it through `android/keystore.properties` (git-ignored; holds the passwords).
-- [ ] **Before production**: take the DBG panel out of the build (`hscore.config.js`: put
+- [x] **Before production**: take the DBG panel out of the build (done in version code 6) (`hscore.config.js`: put
   `assets/js/debugMenu.js` back in `build.dropScripts`, remove it from `build.copy`) and raise `versionCode`.
 - [ ] Set `versionCode` / `version` in `hscore.config.js`, run `node HSCore/tools/setup.js`, build the web
   bundle, `npx cap sync android`, then `HSCore\tools\android.cmd bundleRelease` → upload the **.aab**.

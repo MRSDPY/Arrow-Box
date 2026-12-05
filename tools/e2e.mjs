@@ -131,12 +131,12 @@ async function main() {
     for(let n=1;n<=ArrowLevels.count()&&!first;n++)if((ArrowLevels.getLevel(n).buttons||[]).length)first=n;
     delete g.save.seen.m_buttons;await g.startLevel(first);const intro=document.getElementById('mechTitle').textContent;
     document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
-    const lockedHome=(g.save.level=1,g.showScreen('home'),getComputedStyle(document.getElementById('btnDaily')).display);
+    const lockedHome=(g.save.level=1,g.showScreen('home'),document.getElementById('btnDaily').classList.contains('locked')&&getComputedStyle(document.getElementById('btnDaily')).display!=='none');
     g.save.level=Math.max(31,first);g.save.daily={day:0,last:null};g.daily.shownThisSession=true;g.showScreen('home');
     const c0=g.save.coins;g.daily.open();g.daily.claim();
     return JSON.stringify({first,intro,lockedHome,gain:g.save.coins-c0,again:g.daily.available()});})()`));
   ok(btn.first === 31 && btn.intro === 'Stuck Buttons', 'buttons start on level ' + btn.first + ' with their intro');
-  ok(btn.lockedHome === 'none' && btn.gain === 30 && !btn.again, 'daily gift hidden before L31, claims +30 once per day');
+  ok(btn.lockedHome === true && btn.gain === 30 && !btn.again, 'daily gift shown locked before L31, claims +30 once per day');
   await ev(`(document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open')),1)`);
   const mag = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame;await g.startLevel(41);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
     const s=g.state;const lockedAtStart=s.activeBoxes.filter(b=>b&&b.lock>0).length;g.save.boosters.magnet=1;

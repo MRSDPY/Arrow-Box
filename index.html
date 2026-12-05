@@ -732,6 +732,26 @@
     .icon-btn svg.ico { stroke-width: 2.8; }
     .icon-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wood-edge), inset 0 2px 0 rgba(255,255,255,0.6); }
     .daily-btn { color: #7B3FD6; }
+    /* locked home buttons (album / daily gift / shop): visible from the start, greyed, padlock + level tag */
+    .daily-btn .lk { display: none; }
+    .daily-btn.locked .ico:not(.lk) { opacity: 0.4; filter: grayscale(1); }
+    .daily-btn.locked { background: linear-gradient(180deg, #EFE2CC, #D9C2A0 70%, #C9AC85); }
+    .daily-btn.locked .lk { display: block; position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; padding: 3px;
+      border-radius: 50%; background: #5E3410; color: #FFE58A; stroke-width: 3; box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+    .daily-btn.locked::after { content: 'Lv ' attr(data-lv); position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%);
+      padding: 0 6px; border-radius: 8px; background: #5E3410; color: #FFFFFF; font-size: 10px; font-weight: 700; line-height: 15px; white-space: nowrap; }
+    .daily-btn.locked .dot { display: none !important; }
+    .lock-tip { position: absolute; z-index: 60; padding: 10px 14px 11px; border-radius: 16px; text-align: center; pointer-events: none;
+      background: var(--linen-weave), linear-gradient(180deg, var(--linen-hi), var(--linen)); border: 3px solid var(--wood-edge);
+      box-shadow: 0 5px 0 var(--wood-edge), 0 10px 18px rgba(10,30,70,0.3); outline: 2px dashed var(--stitch); outline-offset: -8px;
+      color: #5E3410; opacity: 0; transform: translateY(-6px) scale(0.96); transition: opacity 0.2s ease, transform 0.25s var(--spring); }
+    .lock-tip.show { opacity: 1; transform: none; }
+    .lock-tip::before { content: ''; position: absolute; top: -10px; left: calc(var(--arrow-x, 50%) - 9px); width: 14px; height: 14px;
+      background: var(--linen-hi); border-left: 3px solid var(--wood-edge); border-top: 3px solid var(--wood-edge); transform: rotate(45deg); }
+    .lock-tip b { display: block; font-size: 17px; font-weight: 700; }
+    .lock-tip span { display: block; font-size: 14px; font-weight: 500; color: #7A5A3A; margin-top: 2px; }
+    .lock-tip em { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 10px; background: #5E3410; color: #FFE58A;
+      font-style: normal; font-size: 13px; font-weight: 700; }
     .round-icon {
       border: 3px solid var(--wood-edge); color: var(--wood-edge);
       background: linear-gradient(180deg, var(--wood-hi), var(--wood) 70%, #CF8A45);
@@ -1153,9 +1173,9 @@
       <div class="home-top">
         <div class="coin-pill"><img src="assets/UI/Icon-Coin-Button.svg" alt="" /><span class="coinCount">0</span></div>
         <div class="home-top-right">
-          <button id="btnAlbum" class="icon-btn press daily-btn album-btn" aria-label="Picture album" style="display:none"><svg class="ico"><use href="#i-book"/></svg><i class="dot"></i></button>
-          <button id="btnSkins" class="icon-btn press daily-btn skins-btn" aria-label="Thread skins" style="display:none"><svg class="ico"><use href="#i-spool"/></svg><i class="dot"></i></button>
-          <button id="btnDaily" class="icon-btn press daily-btn" aria-label="Daily reward" style="display:none"><svg class="ico"><use href="#i-gift"/></svg><i class="dot"></i></button>
+          <button id="btnAlbum" class="icon-btn press daily-btn album-btn locked" data-lv="11" aria-label="Picture album"><svg class="ico"><use href="#i-book"/></svg><i class="dot"></i><svg class="ico lk"><use href="#i-lock"/></svg></button>
+          <button id="btnDaily" class="icon-btn press daily-btn locked" data-lv="31" aria-label="Daily reward"><svg class="ico"><use href="#i-gift"/></svg><i class="dot"></i><svg class="ico lk"><use href="#i-lock"/></svg></button>
+          <button id="btnSkins" class="icon-btn press daily-btn skins-btn locked" data-lv="51" aria-label="Thread skins"><svg class="ico"><use href="#i-spool"/></svg><i class="dot"></i><svg class="ico lk"><use href="#i-lock"/></svg></button>
           <button id="btnSettingsHome" class="icon-btn press" aria-label="Settings"><svg class="ico"><use href="#i-gear"/></svg></button>
         </div>
       </div>

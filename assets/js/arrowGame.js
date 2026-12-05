@@ -497,6 +497,43 @@
       });
     }
 
+    hideLockTip() {
+      clearTimeout(this.lockTipTimer);
+      const tip = document.getElementById('lockTip');
+      if (tip) tip.classList.remove('show');
+    }
+
+    // Small linen speech bubble under a locked home button: what it is + when it opens
+    showLockTip(btn, title, text, level) {
+      const shell = document.querySelector('.app-shell');
+      if (!shell || !btn) return;
+      let tip = document.getElementById('lockTip');
+      if (!tip) {
+        tip = document.createElement('div');
+        tip.id = 'lockTip';
+        tip.className = 'lock-tip';
+        shell.appendChild(tip);
+        // any other tap closes it (the tap on a locked button re-opens it right after)
+        document.addEventListener('pointerdown', () => this.hideLockTip(), { capture: true, passive: true });
+      }
+      tip.innerHTML = '';
+      const b = document.createElement('b'); b.textContent = title;
+      const p = document.createElement('span'); p.textContent = text;
+      const u = document.createElement('em'); u.textContent = 'Opens at level ' + level;
+      tip.append(b, p, u);
+      const r = btn.getBoundingClientRect(), sr = shell.getBoundingClientRect();
+      const w = Math.min(230, sr.width - 24);
+      tip.style.width = w + 'px';
+      const left = Math.max(12, Math.min(sr.width - w - 12, r.left - sr.left + r.width / 2 - w / 2));
+      tip.style.left = left + 'px';
+      tip.style.top = (r.bottom - sr.top + 12) + 'px';
+      tip.style.setProperty('--arrow-x', (r.left - sr.left + r.width / 2 - left) + 'px');
+      tip.classList.remove('show'); void tip.offsetWidth; tip.classList.add('show');
+      clearTimeout(this.lockTipTimer);
+      this.lockTipTimer = setTimeout(() => tip.classList.remove('show'), 2600);
+      if (this.platform) this.platform.track('locked_feature_tapped', { feature: title.toLowerCase().replace(/\s+/g, '_'), level: this.save.level });
+    }
+
     // Analytics: the player left a level from the pause menu (Home / Restart) before it ended
     trackQuit(action) {
       const s = this.state;
@@ -884,6 +921,7 @@
 
     showScreen(name) {
       if (name !== this.screen && this.platform) this.platform.screen(name);
+      this.hideLockTip();
       this.screen = name;
       document.getElementById('screenHome').classList.toggle('active', name === 'home');
       document.getElementById('screenGame').classList.toggle('active', name === 'game');

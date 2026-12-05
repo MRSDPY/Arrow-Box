@@ -35,7 +35,13 @@
       this.grid = document.getElementById('dailyGrid');
       this.claimBtn = document.getElementById('btnDailyClaim');
       this.shownThisSession = false;
-      this.btn.addEventListener('click', () => { game.sound.play('button'); this.open(); });
+      // shown from the start but locked until its level: a tap says what it is (curiosity)
+      this.btn.dataset.lv = UNLOCK_LEVEL;
+      this.btn.addEventListener('click', () => {
+        game.sound.play('button');
+        if (!this.unlocked()) { game.showLockTip(this.btn, 'Daily Gift', 'A free gift every day.', UNLOCK_LEVEL); return; }
+        this.open();
+      });
       this.claimBtn.addEventListener('click', () => this.claim(1));
       // x2 for a rewarded video (assets/js/adRewards.js, placement "daily")
       this.doubleBtn = document.getElementById('btnDailyDouble');
@@ -63,7 +69,8 @@
 
     // home screen shown: update the gift button, auto-open once per session when claimable
     onHome() {
-      this.btn.style.display = this.unlocked() ? '' : 'none';
+      this.btn.style.display = '';
+      this.btn.classList.toggle('locked', !this.unlocked());
       this.btn.classList.toggle('ready', this.available());
       if (this.available() && !this.shownThisSession) {
         this.shownThisSession = true;

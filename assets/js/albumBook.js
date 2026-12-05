@@ -24,7 +24,13 @@
       this.sub = document.getElementById('albumSub');
       this.claimBtn = document.getElementById('btnAlbumClaim');
       this.page = 0;
-      this.btn.addEventListener('click', () => { game.sound.play('button'); this.open(); });
+      // shown from the start but locked until its level: a tap says what it is (curiosity)
+      this.btn.dataset.lv = ALBUM_LEVEL;
+      this.btn.addEventListener('click', () => {
+        game.sound.play('button');
+        if (!this.unlocked()) { game.showLockTip(this.btn, 'Picture Album', 'Keep every picture you make.', ALBUM_LEVEL); return; }
+        this.open();
+      });
       document.getElementById('btnAlbumClose').addEventListener('click', () => { game.sound.play('button'); this.close(); });
       document.getElementById('btnAlbumPrev').addEventListener('click', () => this.turn(-1));
       document.getElementById('btnAlbumNext').addEventListener('click', () => this.turn(1));
@@ -67,7 +73,8 @@
     }
 
     onHome() {
-      this.btn.style.display = this.unlocked() ? '' : 'none';
+      this.btn.style.display = '';
+      this.btn.classList.toggle('locked', !this.unlocked());
       this.btn.classList.toggle('ready', this.unlocked() && this.claimable());
     }
 

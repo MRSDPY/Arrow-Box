@@ -19,7 +19,7 @@
      *  change after the first Play Store upload. */
     appId: "com.hitsquare.tugspool",
     version: "1.0.0",
-    versionCode: 5,
+    versionCode: 6,
     orientation: "any",
     corePath: "HSCore",
 
@@ -125,14 +125,10 @@
         "assets/js/threadSkins.js",
         "assets/js/albumBook.js",
         "assets/js/arrowGame.js",
-        /** TESTING ONLY: DBG panel in the Play internal-testing build (owner, 2026-12-05). */
-        "assets/js/debugMenu.js",
       ],
       skip: [],
-      /** Dev-only: the DBG panel never ships. */
-      /** TESTING: the DBG panel ships for now. Before the production release put "assets/js/debugMenu.js"
-       *  back here and remove it from copy above. */
-      dropScripts: [],
+      /** Dev-only: the DBG panel never ships (it shipped in internal-testing builds up to version code 5). */
+      dropScripts: ["assets/js/debugMenu.js"],
       /** SFX are 44.1 kHz mono WAVs; 22 kHz keeps them clean and halves their size. */
       shrinkWav: true,
       globalAliases: [],

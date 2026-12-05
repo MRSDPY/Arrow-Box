@@ -18,7 +18,7 @@ renaming the save key would wipe players' progress. Naming and store metadata: `
 **Git:** everything is committed on `main` (latest: `f6f5104`, not pushed). HSCore submodule is on its
 `develop` branch at `142bc05` (privacy / analytics / crashlytics); `release` 1.1.0 once HSCore tags it.
 
-**Play Console:** internal testing, **version code 5** (1.0.0), signed with the owner's upload key
+**Play Console:** internal testing, **version code 6** (1.0.0, no DBG panel; 2-5 had it), signed with the owner's upload key
 (`S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore	ugspool-upload.jks`, alias `upload`;
 passwords only in the git-ignored `android/keystore.properties`). Real AdMob App ID in the manifest, real
 ad units, `ads.admob.testing: false`; the owner's phone is an AdMob test device. Firebase project
@@ -38,10 +38,9 @@ ad units, `ads.admob.testing: false`; the owner's phone is an AdMob test device.
   tapped ropes vanish).
 
 **Open items, in order:**
-1. **Before production: remove the DBG panel** (it ships in internal-testing builds): put
-   `"assets/js/debugMenu.js"` back in `build.dropScripts`, remove it from `build.copy` (both marked
-   "TESTING" in `hscore.config.js`), raise `versionCode`.
-2. Owner testing version code 5 on the phone: heat / lag / sound, splash, haptics, ads (new ad units may
+1. ~~Remove the DBG panel~~: done in version code 6 (back in `build.dropScripts`; release builds have no
+   DBG panel again, dev / preview still has it).
+2. Owner testing version code 5 / 6 on the phone: heat / lag / sound, splash, haptics, ads (new ad units may
    take hours; AdMob limits ads until the app is reviewed / linked to the Play listing).
 3. AdMob > Privacy & messaging: publish the **European regulations** (GDPR) message (+ US states).
    Test with a VPN to an EU country (see §10).
@@ -472,6 +471,9 @@ locked, low-opacity props + clouds (seeded placement), own momentum scroller.
 - Win popup sequence: rays, picture thumbnail, stars one by one, coin count-up, coins fly to the
   HUD pill, buttons. Fail: shake-in card, near-miss bar, a "Continue?" row with a 10 s draining ring
   (its own row above the continue buttons since 2026-12-05), Continue buttons.
+- Home top bar: **Album (L11), Daily Gift (L31), Spool Shop (L51)** are always shown; before their level they
+  are greyed with a padlock + "Lv n" tag, and a tap shows a linen bubble (`showLockTip`: name, teaser,
+  "Opens at level n"), so players see what is coming (owner request 2026-12-05).
 - Level banner: "LEVEL n" + **"What will it be?"** on a level not finished yet (the picture stays a
   surprise until the win screen names it); replays show the picture name.
 - In-game particles via `state.fx` (`FxParticles`); screen particles via `UiFx` (`#fxTop`, `#fxBack`).
@@ -643,7 +645,8 @@ show hidden colors, speed 0.25×–4×, +500 coins, +5 boosters, unlock all, **r
 (tap twice — `confirm()` is blocked in embedded previews), live level stats (casual win %,
 min dock pins, solvable-from-here). Privacy / Firebase row: **Reset privacy** (first-launch popups again,
 keeps the save), **Privacy state** (console), **Crashlytics: test error**.
-**Currently shipped in the Play internal-testing builds** (owner's request): remove before production (§0).
+Shipped in Play internal-testing builds version codes 2-5 (owner's request); dropped again from release
+builds since version code 6 (`build.dropScripts`).
 
 ---
 

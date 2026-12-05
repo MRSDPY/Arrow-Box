@@ -31,7 +31,13 @@
       this.btn = document.getElementById('btnSkins');
       this.modal = document.getElementById('modalSkins');
       this.grid = document.getElementById('skinsGrid');
-      this.btn.addEventListener('click', () => { game.sound.play('button'); this.open(); });
+      // shown from the start but locked until its level: a tap says what it is (curiosity)
+      this.btn.dataset.lv = UNLOCK_LEVEL;
+      this.btn.addEventListener('click', () => {
+        game.sound.play('button');
+        if (!this.unlocked()) { game.showLockTip(this.btn, 'Spool Shop', 'New looks for your threads and holders.', UNLOCK_LEVEL); return; }
+        this.open();
+      });
       document.getElementById('btnSkinsClose').addEventListener('click', () => { game.sound.play('button'); this.close(); });
       this.grid.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-skin]');
@@ -63,7 +69,8 @@
     }
 
     onHome() {
-      this.btn.style.display = this.unlocked() ? '' : 'none';
+      this.btn.style.display = '';
+      this.btn.classList.toggle('locked', !this.unlocked());
       // first time the shop unlocks: little "new" dot until opened
       this.btn.classList.toggle('ready', this.unlocked() && (!this.game.save.seen.skins || (this.holdersUnlocked() && !this.game.save.seen.holderSkins)));
       this.apply();
