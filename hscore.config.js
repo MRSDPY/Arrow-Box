@@ -29,11 +29,26 @@
     levels: null,
 
     /**
-     * Ads (HSCore/js/ads.js; the game calls it through assets/js/platform.js).
-     * AdMob ids are Google's TEST ids: replace them with the real ones from the AdMob console and set
-     * testing: false before the Play release (also the APPLICATION_ID in AndroidManifest.xml).
+     * Ads (HSCore/js/ads.js; the game calls it through assets/js/platform.js). Guide: HSCore/docs/ads.md
+     * provider "yodo1" (2026-12-08, was AdMob): Yodo1 MAS serves rewarded, interstitial and banner ads in
+     * the Android app. The AndroidManifest APPLICATION_ID is the AdMob app id MAS gave for this app.
+     * Web portals keep their own ads (Poki / Playgama / CrazyGames); provider only applies to the app.
+     * After changing provider: node HSCore/tools/setup.js, npm install, npx cap sync android.
      */
     ads: {
+      provider: "yodo1",
+      /** Banner (HSCore.Ads.showBanner, via assets/js/adBanner.js): home + map screens only, never in play. */
+      banner: { enabled: true, position: "bottom" },
+      /** Yodo1 MAS (HSCore/plugins/ads-yodo1). Placements are optional MAS placement ids. */
+      yodo1: {
+        appKeyAndroid: "kQuu3Jfdbd",
+        appKeyIos: "",
+        rewardedPlacement: "", interstitialPlacement: "", bannerPlacement: "",
+      },
+      /**
+       * Old AdMob units (until 2026-12-08). Not used for ads any more: provider is "yodo1". The AdMob
+       * plugin stays installed only for Google's consent form (privacy.consentFlow "hscore").
+       */
       admob: {
         testing: false,
         rewardedIdAndroid: "ca-app-pub-2355136911810440/7963913517",

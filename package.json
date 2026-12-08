@@ -22,7 +22,8 @@
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/screen-orientation": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4",
-    "@hscore/age-signals": "file:HSCore/plugins/age-signals"
+    "@hscore/age-signals": "file:HSCore/plugins/age-signals",
+    "@hscore/ads-yodo1": "file:HSCore/plugins/ads-yodo1"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3"

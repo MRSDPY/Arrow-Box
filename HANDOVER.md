@@ -26,6 +26,18 @@ manifest, real ad units, `ads.admob.testing: false`; the owner's phone is an AdM
 project `tug-and-spool---arrow` (`android/app/google-services.json`). Owner confirmed version 10 on the
 phone (S25 Ultra): smooth, transitions good. How to make a release build: `store/play/PLAY_CONSOLE_SETUP.md` §8.
 
+**Ad network: Yodo1 MAS (2026-12-08, was AdMob).** `hscore.config.js` `ads.provider: "yodo1"`, app key in
+`ads.yodo1`, manifest `APPLICATION_ID` = the AdMob app id MAS gave (`ca-app-pub-5784311004955543~1631133983`).
+HSCore on develop `2001e7a` (Yodo1 + banners). Rewarded, interstitial **and banner** come from Yodo1 through
+`HSCore.Ads`; `adBanner.js` is now a thin wrapper on `HSCore.Ads.showBanner/hideBanner` (home + map only,
+CSS `--hs-banner-h`; dev builds show HSCore's grey test strip). `privacy.consentFlow` stays `"hscore"` (our
+Terms popup + Google's form through the AdMob plugin, which stays installed for that only). Web portals are
+unchanged (their own ads, no banner). Compiles (`compileDebugJavaWithJavac`), e2e passes; **no APK built yet**.
+Before release: test on the phone (rewarded, interstitial, banner, EEA consent form with
+`privacy.ump.debugGeography: "EEA"`: the form now comes from the AdMob account behind Yodo1's app id; if it
+does not show, ask Yodo1 or switch to `consentFlow: "network"`), `app-ads.txt` with Yodo1's lines, Play
+Data safety for Yodo1 MAS + its networks. Old AdMob units stay in `ads.admob` (unused).
+
 **Done on 2026-12-08:** win-screen lag + **low-end quality tier (store app only)** — §6 "Quality tier" and
 `PERFORMANCE_PLAN.md` "Win screen + low-end tier". Win multiplier needle is a Web Animation (no per-frame
 layout, same look on every build); `assets/js/quality.js` picks `high` / `low` in the Android app only
@@ -168,7 +180,7 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `assets/js/viewport.js` | `GameViewport` — sets `body.landscape/portrait/short`, CSS var `--ui`, blocks scroll/zoom/long-press, fires `gameviewport` event |
 | `hscore.config.js` + `HSCore/js/{hscore,platform,ads}.js` + `HSCore/css/hscore.css` | HSCore runtime: platform (Poki/Playgama/Android), ads (rewarded + interstitial), build config. Never edit `HSCore/` |
 | `assets/js/platform.js` | `Platform` — the game's adapter on top of HSCore (adds CrazyGames); every ad goes through `HSCore.Ads` |
-| `assets/js/adBanner.js` | `AdBanner` — Android AdMob banner on home + map only |
+| `assets/js/adBanner.js` | `AdBanner` — banner on home + map only, through `HSCore.Ads.showBanner` (Yodo1 in the app) |
 | `assets/js/adRewards.js` | `AdRewards` — Free Coins, Video Chest, Lucky Spin, booster / hard-level video offers, `watch(placement)` |
 | `assets/js/homeScene.js` | `SkyShader` (WebGL animated background on every screen) + `HomeProps` (drifting yarn/buttons/needle on home) |
 | `assets/js/uiFx.js` | `UiFx` — screen-space particles: confetti, fireworks, star bursts, sparkles, ambient glints |
@@ -615,14 +627,15 @@ out). **Add any new runtime file to `build.copy`**, or the build will miss it.
   (`store/play/feature.html`, redone 2026-12-04 after the owner disliked the icon-art version: real Octopus board + holders cut from the game canvas (`raw/feature-*.png`, `FEATURE_BOARDS`) → rope arrow → the revealed picture card, plus a row of real finished pictures; `node tools/storeArt.mjs --feature` re-does only this). Upload list: ASO_RESEARCH §16; full Play Console checklist: `store/play/PLAY_CONSOLE_SETUP.md`.
   Headless captures can come out as repeated tiles: the script captures via an explicit clip and
   retries any image that looks tiled.
-- **Ads** — `hscore.config.js` `ads.admob`: the Android rewarded / interstitial / banner ids are the owner's
-  **real** ad units (iOS ones are still Google test ids); `testing: false` since the first Play build
-  (2026-12-05), and the manifest `APPLICATION_ID` is the owner's real AdMob App ID. Banner waits for the
-  privacy flow (`adBanner.js`).
+- **Ads** — since 2026-12-08 the app's network is **Yodo1 MAS** (`ads.provider: "yodo1"`, `ads.yodo1.appKeyAndroid`,
+  plugin `HSCore/plugins/ads-yodo1`, guide `HSCore/docs/ads.md`); the manifest `APPLICATION_ID` is MAS's AdMob
+  app id. The owner's old AdMob units stay in `ads.admob` but are unused. Switching network again: change
+  `ads.provider`, fill its block, `node HSCore/tools/setup.js`, `npm install`, `npx cap sync android`.
+  Banner waits for the privacy flow (HSCore.Ads does that).
   - Interstitials: Next Level, Retry, Map-from-win, paced by `ads.interstitial` (from level 6, every 2nd
     level, ≥75 s apart, not within 45 s of a rewarded ad). Portals pace their own.
-  - Banner (Android only, `assets/js/adBanner.js`, AdMob plugin direct — HSCore has no banners): home +
-    map screens, never in gameplay; screens lift by `--ad-banner-h`.
+  - Banner (`assets/js/adBanner.js` → `HSCore.Ads.showBanner` / `hideBanner`, `ads.banner`): home + map
+    screens, never in gameplay; screens lift by HSCore's `--hs-banner-h`. Portals: none (no bridge for it).
   - Rewarded placements + daily caps (`ads.dailyCaps`): `multiplier` (win: needle over ×2/×3/×5 →
     `claimMultiplier`), `continue` (fail: +1 pin free), `booster` (no charges + short of coins → 2 free),
     `coins` (coin-pill "+": 40+ coins), `spin` (Lucky Spin: 1 free a day, more for a video),

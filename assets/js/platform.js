@@ -2,7 +2,7 @@
 //
 // Built on HSCore (HSCore/js/hscore.js + platform.js + ads.js, configured in hscore.config.js):
 //   HSCore.Platform  Poki / Playgama / Android / dev: SDK init, loading + gameplay events
-//   HSCore.Ads       rewarded + interstitial: Poki, Playgama, AdMob (Android), simulated ad in dev
+//   HSCore.Ads       rewarded + interstitial + banner: Poki, Playgama, Yodo1 MAS (Android app), simulated ad in dev
 // HSCore has no CrazyGames support, so this file starts the CrazyGames SDK itself and plugs it
 // into HSCore.AdBridge: every ad, on every platform, still goes through HSCore.Ads (one set of
 // daily caps, pacing and busy checks).
@@ -137,12 +137,12 @@
       return HS && HS.Ads ? HS.Ads.left(placement) : 0;
     },
 
-    // Is a rewarded ad possible here at all? (portal bridge, AdMob, or the dev simulation)
+    // Is a rewarded ad possible here at all? (portal bridge, the app's ad network, or the dev simulation)
     hasRewarded() {
       if (!HS || !HS.Ads) return false;
       if (document.body.classList.contains('hs-no-rewarded')) return false;
-      const admob = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AdMob;
-      return !!(HS.AdBridge || admob || !HS.Platform.release);
+      const network = HS.Ads.network ? HS.Ads.network() : null; // "yodo1" in the app, null in a browser
+      return !!(HS.AdBridge || network || !HS.Platform.release);
     },
 
     adBusy() { return !!(HS && HS.Ads && HS.Ads.busy()); },

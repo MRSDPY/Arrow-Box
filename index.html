@@ -1021,8 +1021,9 @@
 
     .mini-toast { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); z-index: 200; padding: 10px 18px; border-radius: 16px; background: #1B3B6F; color: #FFFFFF; font-weight: 700; font-size: 16px; border: 3px solid #10284F; box-shadow: 0 4px 0 #10284F; white-space: nowrap; animation: popIn 0.35s var(--spring); pointer-events: none; }
 
-    /* Android banner (assets/js/adBanner.js): home + map lift their bottom edge above it */
-    #screenHome, #screenMap { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ad-banner-h, 0px)); }
+    /* Banner (HSCore.Ads.showBanner via assets/js/adBanner.js; app + dev test strip): home + map lift
+       their bottom edge above it. HSCore keeps --hs-banner-h at its height (0px when none). */
+    #screenHome, #screenMap { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--hs-banner-h, 0px)); }
     /* =================== BOOT: studio splash + loading screen ===================
        Plain HTML, first element of <body>, so it paints before any script runs. arrowGame.js (boot at the
        end) shows the Hit Square splash (Android app + dev builds; web portals go straight to loading),
