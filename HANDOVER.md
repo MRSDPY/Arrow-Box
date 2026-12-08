@@ -45,10 +45,12 @@ on 2026-12-08 (checked live); Yodo1 verifies within ~24 h or on Mondays. Then re
 **Final release v11 (2026-12-08):** `adLog.js` is now dev-only (`build.dropScripts`, out of `build.copy`) and the
 console is no longer forwarded in release (`loggingBehavior` removed). To debug ads on a phone again: undo both.
 Signed AAB + APK rebuilt as version code 11 (owner: no bump), not debuggable, no DBG panel, no ad log.
-**No ad limits (owner, 2026-12-08):** HSCore `df8a7ef` makes every limit opt-in; the game now sets none
-(`ads.interstitial: { enabled: true }`, `ads.dailyCaps: {}`): an interstitial at every Next Level / Map-from-win /
-Retry from level 1, unlimited rewarded videos. Old values are in the comment in `hscore.config.js`. Still once a
-day (game rewards, not ad caps): free Lucky Spin, daily gift, Video Chest. Yodo1's dashboard can cap frequency.
+**Ad limits (owner, 2026-12-08):** no daily caps on rewarded videos (`ads.dailyCaps: {}`). Interstitials and the
+banner start once the player has **finished level 6** (`ads.interstitial: { enabled: true, minLevel: 6 }`; banner:
+`ads.banner.minLevel: 6`, read by `ArrowBoxGame.syncBanner`, HSCore has no banner level gate). No other
+interstitial pacing (HSCore `df8a7ef`: each rule opt-in): from level 6 one at every Next Level / Map-from-win /
+Retry. Old values in the `hscore.config.js` comments. Still once a day (game rewards, not ad caps): free Lucky
+Spin, daily gift, Video Chest. Yodo1's dashboard can cap frequency.
 Before release: test on the phone (rewarded, interstitial, banner, EEA consent form with
 `privacy.ump.debugGeography: "EEA"`: the form now comes from the AdMob account behind Yodo1's app id; if it
 does not show, ask Yodo1 or switch to `consentFlow: "network"`), `app-ads.txt` with Yodo1's lines, Play
@@ -651,10 +653,11 @@ out). **Add any new runtime file to `build.copy`**, or the build will miss it.
   app id. The owner's old AdMob units stay in `ads.admob` but are unused. Switching network again: change
   `ads.provider`, fill its block, `node HSCore/tools/setup.js`, `npm install`, `npx cap sync android`.
   Banner waits for the privacy flow (HSCore.Ads does that).
-  - Interstitials: Next Level, Retry, Map-from-win. **No pacing since 2026-12-08** (owner: no limits); add
-    rules to `ads.interstitial` to bring it back. Portals pace their own.
+  - Interstitials: Next Level, Retry, Map-from-win, from level 6 (`minLevel: 6`), no other pacing since
+    2026-12-08 (owner). Portals pace their own.
   - Banner (`assets/js/adBanner.js` → `HSCore.Ads.showBanner` / `hideBanner`, `ads.banner`): home + map
-    screens, never in gameplay; screens lift by HSCore's `--hs-banner-h`. Portals: none (no bridge for it).
+    screens, never in gameplay, once level 6 is finished (`ads.banner.minLevel`); screens lift by HSCore's
+    `--hs-banner-h`. Portals: none (no bridge for it).
   - Rewarded placements (no daily caps since 2026-12-08, `ads.dailyCaps: {}`): `multiplier` (win: needle over ×2/×3/×5 →
     `claimMultiplier`), `continue` (fail: +1 pin free), `booster` (no charges + short of coins → 2 free),
     `coins` (coin-pill "+": 40+ coins), `spin` (Lucky Spin: 1 free a day, more for a video),

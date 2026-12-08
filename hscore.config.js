@@ -37,8 +37,9 @@
      */
     ads: {
       provider: "yodo1",
-      /** Banner (HSCore.Ads.showBanner, via assets/js/adBanner.js): home + map screens only, never in play. */
-      banner: { enabled: true, position: "bottom" },
+      /** Banner (HSCore.Ads.showBanner, via assets/js/adBanner.js): home + map screens only, never in play.
+       *  minLevel (read by the game, not HSCore): only once the player has finished this level, like interstitials. */
+      banner: { enabled: true, position: "bottom", minLevel: 6 },
       /** Yodo1 MAS (HSCore/plugins/ads-yodo1). Placements are optional MAS placement ids. */
       yodo1: {
         appKeyAndroid: "kQuu3Jfdbd",
@@ -65,16 +66,15 @@
       interLoadTimeoutMs: 6000,
       adBreakMinMs: 900,
       /**
-       * NO ad limits (owner, 2026-12-08; HSCore df8a7ef makes every limit opt-in). Between-level ads show at
-       * every break the game asks for (Next Level, Map from the win screen, Retry), from level 1. Poki /
-       * Playgama / CrazyGames pace their own. The ad network's dashboard (Yodo1 MAS) can still cap frequency.
-       * Old limits, to bring back if needed: interstitial { minLevel: 6, everyLevels: 2, minGapSec: 75,
-       * afterRewardedGapSec: 45 }, dailyCaps { coins: 8, spin: 6, multiplier: 25, continue: 12, booster: 15,
-       * daily: 1, startBoost: 10, chest: 3 }.
+       * Between-level ads (Next Level, Map from the win screen, Retry): only after the player has finished
+       * level 6 (owner, 2026-12-08). No other pacing (HSCore df8a7ef: each rule is opt-in), so from then on one
+       * at every break. Poki / Playgama / CrazyGames pace their own; Yodo1's dashboard can cap frequency too.
+       * Older pacing, to bring back if needed: everyLevels: 2, minGapSec: 75, afterRewardedGapSec: 45.
        */
-      interstitial: { enabled: true },
-      /** Rewarded ads per day per placement: none capped. (The free Lucky Spin, the daily gift and the Video
-       *  Chest stay once a day: those are game rewards, not ad caps.) */
+      interstitial: { enabled: true, minLevel: 6 },
+      /** Rewarded ads per day per placement: none capped (owner, 2026-12-08; was coins 8, spin 6, multiplier 25,
+       *  continue 12, booster 15, daily 1, startBoost 10, chest 3). The free Lucky Spin, the daily gift and the
+       *  Video Chest stay once a day: those are game rewards, not ad caps. */
       dailyCaps: {},
     },
 

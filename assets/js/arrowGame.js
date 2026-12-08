@@ -1028,10 +1028,14 @@
       }
     }
 
-    // Android banner: home + map screens only, never while playing
+    // Banner: home + map screens only, never while playing, and only once the player has finished
+    // ads.banner.minLevel (6, the same point where interstitials start). save.level = highest level unlocked.
     syncBanner() {
       if (!global.AdBanner) return;
-      if (this.screen === 'home' || this.screen === 'map') global.AdBanner.show();
+      const B = (global.HSCore && global.HSCore.config && global.HSCore.config.ads && global.HSCore.config.ads.banner) || {};
+      const finished = (this.save.level || 1) - 1;
+      const reached = finished >= (Number(B.minLevel) || 0);
+      if (reached && (this.screen === 'home' || this.screen === 'map')) global.AdBanner.show();
       else global.AdBanner.hide();
     }
 
