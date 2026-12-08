@@ -203,6 +203,35 @@ async function main() {
   ok(await ev(`document.querySelectorAll('.lv-node').length >= 100 && document.querySelectorAll('.map-world').length === 10`), 'world map renders 10 worlds / 100 nodes');
   await shot('04_map');
 
+  console.log('5. skin shop scrolls (touch drag + wheel)');
+  // viewport.js blocks touch drags / wheel everywhere except .scroll-y lists: the shop list must scroll
+  await size(360, 640, true);
+  // touch input waits for a frame: headless tabs on Windows can turn "hidden" (no frames), keep it in front
+  await send('Page.enable');
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await send('Page.bringToFront');
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await sleep(400);
+  const shop = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame;g.save.level=Math.max(g.save.level,70);
+    document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));g.showScreen('home');
+    await new Promise(r=>setTimeout(r,300));g.skins.open();await new Promise(r=>setTimeout(r,600));
+    const el=document.getElementById('skinsGrid'),r=el.getBoundingClientRect();
+    return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height*0.75,more:el.scrollHeight>el.clientHeight+20,below:el.classList.contains('more-below'),coins:g.save.coins});})()`));
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: shop.x, y: shop.y }] });
+  for (let i = 1; i <= 12; i++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: shop.x, y: shop.y - 18 * i }] }); await sleep(16); }
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(700);
+  const dragged = JSON.parse(await ev(`(()=>{const el=document.getElementById('skinsGrid');return JSON.stringify({top:el.scrollTop,above:el.classList.contains('more-above'),coins:arrowBoxGame.save.coins});})()`));
+  await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: shop.x, y: shop.y, deltaX: 0, deltaY: -2000 });
+  await sleep(700);
+  const wheeled = await ev(`document.getElementById('skinsGrid').scrollTop`);
+  ok(shop.more && shop.below, 'shop list is taller than its box and shows the "more below" fade');
+  ok(dragged.top > 40 && dragged.above && dragged.coins === shop.coins, 'touch drag scrolls the shop list (' + Math.round(dragged.top) + ' px), nothing bought');
+  ok(wheeled === 0, 'mouse wheel scrolls it back to the top');
+  await ev(`(document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open')),1)`);
+  await shot('05_shop');
+
   ok(errors.length === 0, 'no JS errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   ws.close();
 }

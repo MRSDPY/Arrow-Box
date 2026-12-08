@@ -51,6 +51,7 @@
     // Lists that scroll on their own (class "scroll-y", e.g. the Skin Shop grid) and the debug panel
     // keep their touch drag and mouse wheel; everything else is blocked below (no page bounce / zoom).
     const scrollsItself = (e) => !!(e.target && e.target.closest && e.target.closest('#dbgPanel, .scroll-y'));
+    document.querySelectorAll('.scroll-y').forEach(watchScroll);
 
     // keep keys from scrolling the host page (portal iframes)
     global.addEventListener('keydown', (e) => {
@@ -70,7 +71,25 @@
     }, { passive: false });
   }
 
-  global.GameViewport = { refresh: measure };
+  // Shows that a .scroll-y list scrolls: classes more-above / more-below (index.html fades that edge)
+  // while there is more content in that direction. Updated on scroll, when the list changes size
+  // (its popup opens) and when its content is rebuilt.
+  function watchScroll(el) {
+    let queued = false;
+    const update = () => {
+      queued = false;
+      const max = el.scrollHeight - el.clientHeight;
+      el.classList.toggle('more-above', max > 2 && el.scrollTop > 2);
+      el.classList.toggle('more-below', max > 2 && el.scrollTop < max - 2);
+    };
+    const later = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
+    el.addEventListener('scroll', later, { passive: true });
+    if (global.ResizeObserver) new ResizeObserver(later).observe(el);
+    if (global.MutationObserver) new MutationObserver(later).observe(el, { childList: true, subtree: true });
+    update();
+  }
+
+  global.GameViewport = { refresh: measure, watchScroll };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })(window);

@@ -209,4 +209,8 @@
   };
 
   global.Platform = Platform;
+
+  // Ad texts + hooks right away: the first home screen asks for the banner before init() runs, and
+  // the dev test strip showed the raw key "adTag". init() sets the same hooks again.
+  if (HS && HS.Ads) HS.Ads.setHooks({ onStart: () => emitMute(true), onEnd: () => emitMute(false), t: (k) => TEXT[k] || k });
 })(window);

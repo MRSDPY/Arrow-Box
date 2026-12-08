@@ -96,8 +96,11 @@ spool; keep UI uncluttered on mobile portrait; plain simple English, no em dashe
 rebuild the APK until asked; the owner often plays in the preview pane, so back up and restore their
 `localStorage` save around any test that changes it.
 
-**Dev tips:** the preview server is `python -m http.server 8080` (`.claude/launch.json`); it lets the
-browser cache JS/CSS, so after edits fetch the changed files with `{cache:'reload'}` and reload.
+**Dev tips:** the preview server is `python tools/devServer.py 8080` (`.claude/launch.json`, since 2026-12-08):
+it sends every file with `Cache-Control: no-store`, so a plain reload runs the files on disk (the stock
+`python -m http.server` let the browser keep old JS: the Skin Shop scroll fix did not reach the page).
+**Scrolling lists:** `viewport.js` blocks touch drags and the wheel everywhere (no page bounce / zoom) except
+inside `.scroll-y` (Skin Shop grid): give any new scrolling list that class (visible wooden scrollbar, edge fades).
 Portable Node: `S:\AndroidDev\node\node.exe`. Store art: `node tools/storeArt.mjs`; icons:
 `python tools/makeIcons.py`.
 
