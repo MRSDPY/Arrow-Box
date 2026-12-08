@@ -64,11 +64,18 @@
       loadTimeoutMs: 12000,
       interLoadTimeoutMs: 6000,
       adBreakMinMs: 900,
-      /** Between-level ads (Next Level / Retry): from level 6, every 2nd level, at least 75 s apart,
-       *  never within 45 s of a rewarded ad. Poki / Playgama pace their own. */
-      interstitial: { enabled: true, minLevel: 6, everyLevels: 2, minGapSec: 75, afterRewardedGapSec: 45 },
-      /** Rewarded ads per day per placement (Poki: never capped). Keeps the coin economy sane. */
-      dailyCaps: { coins: 8, spin: 6, multiplier: 25, continue: 12, booster: 15, daily: 1, startBoost: 10, chest: 3 },
+      /**
+       * NO ad limits (owner, 2026-12-08; HSCore df8a7ef makes every limit opt-in). Between-level ads show at
+       * every break the game asks for (Next Level, Map from the win screen, Retry), from level 1. Poki /
+       * Playgama / CrazyGames pace their own. The ad network's dashboard (Yodo1 MAS) can still cap frequency.
+       * Old limits, to bring back if needed: interstitial { minLevel: 6, everyLevels: 2, minGapSec: 75,
+       * afterRewardedGapSec: 45 }, dailyCaps { coins: 8, spin: 6, multiplier: 25, continue: 12, booster: 15,
+       * daily: 1, startBoost: 10, chest: 3 }.
+       */
+      interstitial: { enabled: true },
+      /** Rewarded ads per day per placement: none capped. (The free Lucky Spin, the daily gift and the Video
+       *  Chest stay once a day: those are game rewards, not ad caps.) */
+      dailyCaps: {},
     },
 
     /**
