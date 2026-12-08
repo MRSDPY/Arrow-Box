@@ -122,6 +122,7 @@
       });
 
       this.fpsCap = !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
+      if (global.Quality) global.Quality.onChange(() => { if (this.state) this.renderer.resize(); });
       this.loop = this.loop.bind(this);
       requestAnimationFrame(this.loop);
     }
@@ -998,6 +999,7 @@
       document.getElementById('screenMap').classList.toggle('active', name === 'map');
       document.getElementById('overlayWin').classList.remove('open');
       document.getElementById('overlayFail').classList.remove('open');
+      this.releaseWinSky();
       this.updateSettingsUI();
       if (this.homeAmbient) {
         if (name === 'home') this.homeAmbient.start();
@@ -1134,6 +1136,7 @@
       if (global.UiFx) global.UiFx.clear();
       document.getElementById('overlayWin').classList.remove('open');
       document.getElementById('overlayFail').classList.remove('open');
+      this.releaseWinSky();
       document.getElementById('hudCoinPill').classList.remove('raised');
       this.difficulty = this.rateDifficulty();
 
@@ -1846,6 +1849,9 @@
       $('overlayWin').classList.add('open');
       $('hudCoinPill').classList.add('raised');
       this.sound.play('popup');
+      // Store app: the sky barely shows through the win popup's dark backdrop, so it stops once the
+      // popup is in (frees the GPU for the confetti and fireworks). Portals keep it moving.
+      if (global.Quality && global.Quality.app) later(700, () => this.holdSkyForWin());
       if (global.UiFx) {
         global.UiFx.confettiCannons();
         later(300, () => global.UiFx.fireworks(2200));
@@ -1901,11 +1907,32 @@
       if (!ok) return;
       const MULTS = [2, 3, 5, 3, 2];
       const needle = document.getElementById('multNeedle');
+      // The needle is a Web Animation of transform, so the compositor moves it. Moving it with `left`
+      // made the browser lay out and repaint the win card on every frame (and setting a transform from
+      // JS still re-ran style every frame). The frame loop only reads the animation's time to know which
+      // multiplier is under the needle, so the claimed value always matches what the player sees.
+      // The bar's width is read here and after a resize, never inside the frame loop.
+      const bar = needle.parentElement;
+      const SWEEP = 1500; // ms per side
+      const animate = (from) => {
+        if (this.multAnim) this.multAnim.cancel();
+        this.multAnim = null;
+        if (!needle.animate) return;
+        this.multAnim = needle.animate(
+          [{ transform: 'translateX(0px)' }, { transform: 'translateX(' + bar.clientWidth + 'px)' }],
+          { duration: SWEEP, iterations: Infinity, direction: 'alternate', easing: 'linear' }
+        );
+        if (from) this.multAnim.currentTime = from;
+      };
+      animate(0);
+      this.multResize = () => animate(this.multAnim ? this.multAnim.currentTime : 0);
+      window.addEventListener('resize', this.multResize);
       const t0 = performance.now();
       const step = (now) => {
-        const ph = ((now - t0) / 1500) % 2;
+        const ms = this.multAnim ? Number(this.multAnim.currentTime) || 0 : now - t0;
+        const ph = (ms / SWEEP) % 2;
         const x = ph < 1 ? ph : 2 - ph; // 0..1..0
-        needle.style.left = (x * 100).toFixed(2) + '%';
+        if (!this.multAnim) needle.style.transform = 'translateX(' + (x * bar.clientWidth).toFixed(1) + 'px)'; // no Web Animations
         const m = MULTS[Math.min(MULTS.length - 1, Math.floor(x * MULTS.length))];
         if (m !== this.multNow) {
           this.multNow = m;
@@ -1922,6 +1949,9 @@
     stopMultiplier() {
       if (this.multRaf) cancelAnimationFrame(this.multRaf);
       this.multRaf = 0;
+      if (this.multAnim) this.multAnim.pause(); // the needle stays where it stopped
+      if (this.multResize) window.removeEventListener('resize', this.multResize);
+      this.multResize = null;
     }
 
     claimMultiplier() {
@@ -1950,7 +1980,21 @@
       });
     }
 
+    holdSkyForWin() {
+      if (!this.sky || !document.getElementById('overlayWin').classList.contains('open')) return;
+      this.skyHeldByWin = true;
+      this.sky.stop();
+    }
+
+    // the win popup is gone (closed, new level, screen change): the sky runs again
+    releaseWinSky() {
+      if (!this.skyHeldByWin) return;
+      this.skyHeldByWin = false;
+      if (this.sky && !this.wipeCovered && !this.adMuted) this.sky.start();
+    }
+
     closeWin() {
+      this.releaseWinSky();
       this.stopMultiplier();
       document.getElementById('overlayWin').classList.remove('open');
       document.getElementById('hudCoinPill').classList.remove('raised');
@@ -2413,6 +2457,11 @@
         this.updateHud();
         if (this.adMuted) return; // an ad covers the game: nothing to draw
         if (!this.boardNeedsDraw(this.state, now)) return;
+        // store app: frame times while ropes fly tell a slow phone apart (quality.js picks the tier)
+        if (this.state.flyingRopes.length && global.Quality) {
+          if (this.lastFlyDraw) global.Quality.sample(now - this.lastFlyDraw);
+          this.lastFlyDraw = now;
+        } else this.lastFlyDraw = 0;
         this.renderer.render(this.state, now);
       }
     }
@@ -2425,7 +2474,7 @@
         if (this.homeProps) this.homeProps.stop();
         return;
       }
-      if (this.sky && !this.wipeCovered) this.sky.start();
+      if (this.sky && !this.wipeCovered && !this.skyHeldByWin) this.sky.start();
       if (this.screen === 'home') {
         if (this.homeAmbient) this.homeAmbient.start();
         if (this.homeProps) this.homeProps.start();

@@ -111,6 +111,7 @@
         "assets/UI/hitsquare-logo.png",
         "assets/js/audioEngine.js",
         "assets/js/viewport.js",
+        "assets/js/quality.js",
         "assets/js/platform.js",
         "assets/js/adBanner.js",
         "assets/js/adRewards.js",

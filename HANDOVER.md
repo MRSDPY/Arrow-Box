@@ -26,6 +26,12 @@ manifest, real ad units, `ads.admob.testing: false`; the owner's phone is an AdM
 project `tug-and-spool---arrow` (`android/app/google-services.json`). Owner confirmed version 10 on the
 phone (S25 Ultra): smooth, transitions good. How to make a release build: `store/play/PLAY_CONSOLE_SETUP.md` §8.
 
+**Done on 2026-12-08:** win-screen lag + **low-end quality tier (store app only)** — §6 "Quality tier" and
+`PERFORMANCE_PLAN.md` "Win screen + low-end tier". Win multiplier needle is a Web Animation (no per-frame
+layout, same look on every build); `assets/js/quality.js` picks `high` / `low` in the Android app only
+(portals and dev builds are **always high**, owner rule); app stops the sky behind the win popup.
+Probe: `node tools/perfWin.mjs [--app|--low] [--cpu 4]`. Not built into an APK yet.
+
 **Done on 2026-12-05 / 06** (details in the sections named):
 - Privacy (Terms popup, Google consent / GDPR, Play Age Signals, Settings > Privacy, Delete my data),
   Firebase Analytics events and Crashlytics — §10 "Privacy, analytics, crash reports".
@@ -158,6 +164,7 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 |---|---|
 | `index.html` | All markup, all CSS (incl. responsive rules), inline SVG icon/prop symbols, script tags |
 | `assets/js/audioEngine.js` | `AudioEngine` — Web Audio: SFX, music crossfade, ducking, pause muffle, mute; `<audio>` fallback |
+| `assets/js/quality.js` | `Quality` — quality tier (`high`/`low`, `body.q-low`) for weak phones, store app only; portals always high (§6) |
 | `assets/js/viewport.js` | `GameViewport` — sets `body.landscape/portrait/short`, CSS var `--ui`, blocks scroll/zoom/long-press, fires `gameviewport` event |
 | `hscore.config.js` + `HSCore/js/{hscore,platform,ads}.js` + `HSCore/css/hscore.css` | HSCore runtime: platform (Poki/Playgama/Android), ads (rewarded + interstitial), build config. Never edit `HSCore/` |
 | `assets/js/platform.js` | `Platform` — the game's adapter on top of HSCore (adds CrazyGames); every ad goes through `HSCore.Ads` |
@@ -183,6 +190,7 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `tools/arrowLevelGen.js` | Level generator + verifier |
 | `tools/makeAudio.js` | Offline synth that renders all audio |
 | `tools/e2e.mjs` | Headless regression test |
+| `tools/perfWin.mjs` | Win-screen performance probe (phone emulation, slowed CPU; `--app`, `--low`, `--cpu n`) |
 | `tools/makeIcons.py` | Renders `store/icon/icon.html` into every Android mipmap + Play/App Store icons (headless Edge + Pillow) |
 | `tools/storeArt.mjs` | Google Play screenshots + feature graphic from the real game (`store/play/`) |
 | `store/icon/`, `store/play/` | Icon source + outputs; Play art, frame/feature HTML, `PLAY_CONSOLE_SETUP.md` |
@@ -421,6 +429,18 @@ Key members of `ArrowBoxGame`:
   are capped at 60 fps (90/120 Hz phones), the board is only drawn while `screen === 'game'`, overlays
   have no `backdrop-filter`, and map world bands use `content-visibility: auto`. Don't read
   `getBoundingClientRect()` inside rAF loops (use cached sizes / ResizeObserver).
+- **Quality tier (2026-12-08, `assets/js/quality.js`)**: `Quality.tier` = `high` | `low`, `Quality.app` = store
+  app build. **Owner rule: Poki, Playgama, CrazyGames and dev builds are always `high`** (nothing changes there).
+  In the app: `low` when `navigator.deviceMemory < 4` or `hardwareConcurrency <= 4`, or when the median frame
+  time over 240 frames with ropes flying is > 30 ms (`ArrowBoxGame.loop` → `Quality.sample`). One slow session
+  = low for that session (`tugspool_quality = slow1`); a second slow session keeps it (`low`); a smooth session
+  clears `slow1`. Low tier: UiFx confetti 70→40 per cannon, fireworks ~half the rockets and fewer embers, star
+  bursts lighter, effect layers + home props at pixel density 1, board at 1.5, sky at 0.35 resolution and 30 fps
+  on home/map, `body.q-low` stops the popup sunburst spin, glow breathe and shine sweeps. Every store-app tier:
+  the sky stops 0.7 s after the win popup opens (`holdSkyForWin` / `releaseWinSky`). Dev test: `?quality=low`
+  or `?quality=high` (acts as the app). New heavy effects should check `Quality.low`.
+- Win multiplier needle: a Web Animation of `transform` (`this.multAnim`); the frame loop only reads its
+  `currentTime` to pick ×2/×3/×5. Never move it with `left` again (it re-laid out the win card every frame).
 - `solverSnapshot()` converts live state → solver state (only when nothing is animating).
 - `levelToken` increments per level start; delayed callbacks check it so stale timers die.
 

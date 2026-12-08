@@ -173,3 +173,37 @@ appCategory https://developer.android.com/games/optimize/adpf/gamemode/gamemode-
 - Chrome Web Audio latency and `playbackStats` (underrun counts):
   https://groups.google.com/a/chromium.org/g/blink-dev/c/p-IHBp8Nw2Q ,
   https://www.construct.net/en/forum/construct-3/general-discussion-7/big-sound-lag-android-148079/page-4
+
+## Win screen + low-end tier (2026-12-08)
+
+Owner report: the level-complete screen sometimes lags on the S25 Ultra, and performance is still weak on
+low-end phones. Owner asked about PixiJS first; not chosen: the menus and popups are HTML, and the win-screen
+cost was in the page (layout, style, large blended layers), which a WebGL board renderer would not touch.
+Owner rule for this work: **no lower quality on the Poki, Playgama and CrazyGames builds.**
+
+**Measured** with `tools/perfWin.mjs` (headless Chrome, 390x844 at pixel ratio 3, touch, CPU slowed 4x, the
+first 6 s of the win screen; headless frame pacing is noisy, so per-frame numbers over 3 runs):
+| | layouts / frame | main-thread ms / frame |
+|---|---|---|
+| before | 0.51 - 0.71 | 8.5 - 10.9 |
+| after, portal / dev (looks identical) | 0.17 - 0.22 | 6.2 - 8.2 |
+| after, store app low tier | ~0.15 | ~6.0 |
+Pausing every CSS animation on the win screen roughly halved style time, which is why the low tier stops the
+sunburst spin, glow breathe and shine sweeps. The GPU side (the real phone bottleneck) can't be measured
+headless: check with the Samsung FPS / GPU overlay on the phone.
+
+**Done:**
+1. All builds, same pixels: the ×2/×3/×5 needle moved with `style.left` on every frame for as long as the
+   win popup was open (layout + repaint of the card each frame). Now a Web Animation of `transform`; the
+   multiplier is read from the animation's time, so the claim always matches the needle (checked: needle
+   covers 0..1 of the bar, 0/70 samples off).
+2. Store app, every tier: the sky shader stops 0.7 s after the win popup opens (it barely shows through
+   the dark backdrop) and starts again when the popup closes, a new level starts or the screen changes.
+3. Store app, low tier (`assets/js/quality.js`, see HANDOVER §6): fewer confetti / firework / star-burst
+   particles, effect layers and home props at pixel density 1, board at 1.5, sky at lower resolution and
+   30 fps on home/map, popup sunburst / glow / shine sweeps still. Auto-detected (low memory / few cores /
+   slow frames while ropes fly, two slow sessions to keep it).
+
+**Next if still slow on a weak phone:** record the Samsung FPS overlay on that phone (home, gameplay with
+ropes flying, win screen) and a `chrome://inspect` trace from a debug APK. If the board itself is the
+bottleneck there, a PixiJS / WebGL board (ropes as `MeshRope`) becomes worth it; the HTML UI stays.

@@ -25,6 +25,9 @@
   coinImg.src = "assets/UI/Icon-Coin-Button.svg";
 
   function rand(a, b) { return a + Math.random() * (b - a); }
+  // Low quality tier (weak phones in the store app only, see quality.js): fewer particles and
+  // pixel density 1. Portal and dev builds are always on the high tier, so they look unchanged.
+  function lowQ() { return !!(root.Quality && root.Quality.low); }
   function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
 
   function shade(hex, f) {
@@ -262,7 +265,8 @@
   };
 
   function explode(sys, x, y, color) {
-    var n = 46;
+    var low = lowQ();
+    var n = low ? 26 : 46;
     var alt = pick(FIRE);
     for (var i = 0; i < n; i++) {
       var a = (TWO_PI * i) / n + rand(-0.08, 0.08);
@@ -273,7 +277,7 @@
     sys.add("glow", x, y, 0, 0, 0.35, 90, "#fff", 0, 0);
     sys.add("ring", x, y, 0, 0, 0.5, 90, color, 0, 0);
     // Glitter crackle that lingers after the burst.
-    for (var j = 0; j < 14; j++) {
+    for (var j = 0; j < (low ? 6 : 14); j++) {
       var g = sys.add("glint", x + rand(-70, 70), y + rand(-70, 70), rand(-20, 20), rand(10, 50), rand(0.5, 0.9), rand(8, 14), "#fff", 60, 0);
       if (g) g.delay = rand(0.25, 0.7);
     }
@@ -301,7 +305,7 @@
 
   Layer.prototype.resize = function () {
     var r = this.canvas.getBoundingClientRect();
-    var dpr = Math.min(this.maxDpr, window.devicePixelRatio || 1);
+    var dpr = Math.min(lowQ() ? 1 : this.maxDpr, window.devicePixelRatio || 1);
     var w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
     if (w !== this.w || h !== this.h || dpr !== this.dpr) {
       this.w = w; this.h = h; this.dpr = dpr;
@@ -391,9 +395,10 @@
       if (!back) return;
       back.resize();
       var W = back.w, H = back.h;
+      var per = lowQ() ? 40 : 70;
       for (var side = 0; side < 2; side++) {
         var x = side ? W + 10 : -10;
-        for (var i = 0; i < 70; i++) {
+        for (var i = 0; i < per; i++) {
           var ang = side ? rand(-2.05, -1.65) : rand(-1.5, -1.1);
           var sp = rand(H * 0.9, H * 1.55);
           var q = confettiPiece(back.sys, x, H * 0.82, Math.cos(ang) * sp, Math.sin(ang) * sp);
@@ -428,13 +433,14 @@
     starBurst: function (x, y, scale) {
       if (!main) return;
       var s = scale || 1;
+      var low = lowQ(), ns = low ? 7 : 10;
       main.sys.add("glow", x, y, 0, 0, 0.3, 64 * s, "#fff", 0, 0);
       main.sys.add("ring", x, y, 0, 0, 0.45, 70 * s, "#FFD23F", 0, 0);
-      for (var i = 0; i < 10; i++) {
-        var a = (TWO_PI * i) / 10 + rand(-0.2, 0.2), sp = rand(220, 420) * s;
+      for (var i = 0; i < ns; i++) {
+        var a = (TWO_PI * i) / ns + rand(-0.2, 0.2), sp = rand(220, 420) * s;
         main.sys.add("star", x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.55, 0.85), rand(6, 10) * s, i % 3 ? "#FFD23F" : "#FFF2A8", 500, 2.6);
       }
-      for (var j = 0; j < 8; j++) {
+      for (var j = 0; j < (low ? 4 : 8); j++) {
         var b = Math.random() * TWO_PI, v = rand(80, 200) * s;
         main.sys.add("glint", x, y, Math.cos(b) * v, Math.sin(b) * v, rand(0.45, 0.7), rand(7, 13) * s, "#fff", 0, 2.5);
       }
@@ -467,12 +473,14 @@
       if (!main) return;
       main.resize();
       var W = main.w, H = main.h;
-      var shots = Math.max(3, Math.round((durationMs || 2200) / 330));
+      // low tier: about half the rockets over the same time
+      var gap = lowQ() ? 0.55 : 0.3;
+      var shots = Math.max(3, Math.round((durationMs || 2200) / (lowQ() ? 600 : 330)));
       for (var i = 0; i < shots; i++) {
         var tx = W * rand(0.15, 0.85), ty = H * rand(0.14, 0.42);
         var vy = -Math.sqrt(2 * 520 * (H + 10 - ty));
         var q = main.sys.add("rocket", tx + rand(-30, 30), H + 10, rand(-25, 25), vy, 3, 3, pick(FIRE), 520, 0);
-        if (q) q.delay = i * 0.3 + rand(0, 0.12);
+        if (q) q.delay = i * gap + rand(0, 0.12);
       }
       main.wake();
     },

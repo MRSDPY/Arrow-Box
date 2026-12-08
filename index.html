@@ -961,7 +961,7 @@
     .mult-bar span.hi { background: linear-gradient(180deg, #FFE27A, #F5A623); color: #7A3C00; text-shadow: none; }
     .mult-bar span:first-child { border-radius: 9px 0 0 9px; } .mult-bar span:nth-child(5) { border-radius: 0 9px 9px 0; }
     .mult-bar span.on { transform: scale(1.12); z-index: 1; box-shadow: 0 0 0 2px #FFFFFF; border-radius: 8px; }
-    .mult-needle { position: absolute; top: -10px; bottom: -10px; width: 8px; margin-left: -4px; border-radius: 4px; background: #FFFFFF; border: 2px solid var(--wood-edge); z-index: 2; box-shadow: 0 2px 4px rgba(0,0,0,0.35); }
+    .mult-needle { position: absolute; left: 0; top: -10px; bottom: -10px; width: 8px; margin-left: -4px; border-radius: 4px; background: #FFFFFF; border: 2px solid var(--wood-edge); z-index: 2; box-shadow: 0 2px 4px rgba(0,0,0,0.35); }
     .mult-needle::before { content: ''; position: absolute; left: 50%; top: -9px; margin-left: -8px; border: 8px solid transparent; border-top-color: #FF4D6D; }
     .mult-done { display: none; font-size: 26px; font-weight: 700; color: #B9740C; text-shadow: 0 2px 0 #FFE7A8; }
     .mult-panel.claimed .mult-bar, .mult-panel.claimed .btn-ad { display: none; }
@@ -1057,6 +1057,15 @@
     #boot .boot-bar i { display: block; height: 100%; width: 4%; border-radius: 6px; transition: width 0.25s ease;
       background: repeating-linear-gradient(-55deg, rgba(255,255,255,0.28) 0 4px, transparent 4px 8px), linear-gradient(180deg, #8CF5C6, #1DC07B); }
     #boot .boot-text { font-size: 16px; font-weight: 600; color: rgba(255,255,255,0.92); text-shadow: 0 2px 0 rgba(16,40,79,0.4); }
+
+    /* =================== LOW QUALITY (body.q-low, assets/js/quality.js) ===================
+       Weak phones in the store app only; portal and dev builds never get this class. The big light
+       rays behind popups stay but stop spinning, the glow behind the win card stops breathing:
+       both are large layers that were re-blended on every frame. */
+    body.q-low .sunburst { animation: fadeIn 0.6s ease; }
+    body.q-low .glow-orb { animation: none; }
+    /* the shine streak that sweeps over ribbons, the picture frame and big buttons: off */
+    body.q-low .shine::after, body.q-low .ribbon-sheen::after { animation: none; display: none; }
   </style>
 </head>
 <body>
@@ -1487,6 +1496,7 @@
 
   <script src="assets/js/audioEngine.js"></script>
   <script src="assets/js/viewport.js"></script>
+  <script src="assets/js/quality.js"></script>
   <script src="hscore.config.js"></script>
   <script src="HSCore/js/hscore.js"></script>
   <script src="HSCore/js/platform.js"></script>

@@ -97,6 +97,8 @@
   }
   // touch devices (often 90/120 Hz): these decorative layers never need more than 60 fps
   const FPS_CAP = !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
+  // low quality tier (weak phones in the store app only, see quality.js; portals are never low)
+  const lowQ = () => !!(global.Quality && global.Quality.low);
 
   function compile(gl, type, src) {
     const sh = gl.createShader(type);
@@ -138,10 +140,12 @@
 
       let raf = 0, calm = 0, calmTarget = 0, last = 0, acc = 0;
       const t0 = performance.now();
-      const scale = 0.5; // render at half resolution; the image is soft anyway
+      // render at half resolution; the image is soft anyway (low tier: about a third)
+      const scaleNow = () => (lowQ() ? 0.35 : 0.5);
 
       const size = watchSize(canvas);
       function resize() {
+        const scale = scaleNow();
         const w = Math.max(1, Math.round(size.w * scale)), h = Math.max(1, Math.round(size.h * scale));
         if (canvas.width !== w || canvas.height !== h) {
           canvas.width = w;
@@ -157,7 +161,8 @@
         // gameplay: 30 fps is plenty for a slow background (phones: 15; the calm sky moves at quarter speed)
         acc += dt;
         if (calm > 0.5 && acc < (FPS_CAP ? 1 / 15 : 1 / 30)) return;
-        if (FPS_CAP && acc < 1 / 60 - 0.002) return;
+        // low tier: home / map sky at 30 fps (it moves slowly)
+        if (FPS_CAP && acc < (lowQ() ? 1 / 30 : 1 / 60) - 0.002) return;
         acc = 0;
         resize();
         gl.uniform2f(uRes, canvas.width, canvas.height);
@@ -250,7 +255,7 @@
       let acc = 0;
       function resize() {
         // phones: soft background props at pixel density 1.5 (see frame() for the 30 fps cap)
-        dpr = Math.min(FPS_CAP ? 1.5 : 2, window.devicePixelRatio || 1);
+        dpr = Math.min(lowQ() ? 1 : FPS_CAP ? 1.5 : 2, window.devicePixelRatio || 1);
         if (Math.round(size.w) !== W || Math.round(size.h) !== H || canvas.width !== Math.round(W * dpr)) {
           W = Math.round(size.w); H = Math.round(size.h);
           canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);

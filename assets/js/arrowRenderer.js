@@ -623,7 +623,9 @@
       this.fullWidth = this.width + padL + padR;
       // keep the backing store under ~4.5 MP so big desktop screens stay fast
       const budget = Math.sqrt(4.5e6 / (this.fullWidth * this.height));
-      this.dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, budget));
+      // low quality tier (weak phones in the store app only, see quality.js): pixel density 1.5
+      const cap = window.Quality && window.Quality.low ? 1.5 : 2;
+      this.dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, cap, budget));
       this.canvas.width = Math.floor(this.fullWidth * this.dpr);
       this.canvas.height = Math.floor(this.height * this.dpr);
       this.canvas.style.width = this.fullWidth + 'px';
