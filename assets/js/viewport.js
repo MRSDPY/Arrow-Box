@@ -48,6 +48,10 @@
     });
     if (global.visualViewport) global.visualViewport.addEventListener('resize', schedule);
 
+    // Lists that scroll on their own (class "scroll-y", e.g. the Skin Shop grid) and the debug panel
+    // keep their touch drag and mouse wheel; everything else is blocked below (no page bounce / zoom).
+    const scrollsItself = (e) => !!(e.target && e.target.closest && e.target.closest('#dbgPanel, .scroll-y'));
+
     // keep keys from scrolling the host page (portal iframes)
     global.addEventListener('keydown', (e) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) {
@@ -56,13 +60,13 @@
       }
     }, { passive: false });
     global.addEventListener('wheel', (e) => {
-      if (!e.target.closest || !e.target.closest('#dbgPanel')) e.preventDefault();
+      if (!scrollsItself(e)) e.preventDefault();
     }, { passive: false });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('gesturestart', (e) => e.preventDefault()); // iOS pinch
     document.addEventListener('dblclick', (e) => e.preventDefault());
     document.addEventListener('touchmove', (e) => {
-      if (!e.target.closest || !e.target.closest('#dbgPanel')) e.preventDefault();
+      if (!scrollsItself(e)) e.preventDefault();
     }, { passive: false });
   }
 
