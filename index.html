@@ -1071,6 +1071,16 @@
       background: repeating-linear-gradient(-55deg, rgba(255,255,255,0.28) 0 4px, transparent 4px 8px), linear-gradient(180deg, #8CF5C6, #1DC07B); }
     #boot .boot-text { font-size: 16px; font-weight: 600; color: rgba(255,255,255,0.92); text-shadow: 0 2px 0 rgba(16,40,79,0.4); }
 
+    /* Ad log panel (assets/js/adLog.js): Settings, tap the title 5 times */
+    #adLogPanel { position: fixed; inset: 0; z-index: 600; display: none; align-items: center; justify-content: center; background: rgba(8, 20, 48, 0.8); padding: 14px; }
+    #adLogPanel.open { display: flex; }
+    #adLogPanel .adlog-card { width: min(100%, 560px); height: min(86vh, 760px); display: flex; flex-direction: column; background: #FFF8EC; border-radius: 16px; border: 3px solid #B8763A; overflow: hidden; }
+    #adLogPanel .adlog-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #F3E1C2; }
+    #adLogPanel .adlog-head b { flex: 1; color: #5E3410; font-size: 18px; }
+    #adLogPanel button { border: none; border-radius: 10px; padding: 7px 12px; font: 700 14px 'Fredoka', sans-serif; color: #fff; background: #2E8BFF; }
+    #adLogPanel button[data-a="close"] { background: #FF4D6D; }
+    #adLogPanel pre { flex: 1; margin: 0; padding: 10px 12px; font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #2A1A0A; white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; }
+
     /* =================== LOW QUALITY (body.q-low, assets/js/quality.js) ===================
        Weak phones in the store app only; portal and dev builds never get this class. The big light
        rays behind popups stay but stop spinning, the glow behind the win card stops breathing:
@@ -1519,6 +1529,7 @@
   <script src="HSCore/js/ads.js"></script>
   <script src="assets/js/platform.js"></script>
   <script src="assets/js/adBanner.js"></script>
+  <script src="assets/js/adLog.js"></script>
   <script src="assets/js/homeScene.js"></script>
   <script src="assets/js/uiFx.js"></script>
   <script src="assets/js/fxParticles.js"></script>

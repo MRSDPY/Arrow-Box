@@ -34,6 +34,12 @@ CSS `--hs-banner-h`; dev builds show HSCore's grey test strip). `privacy.consent
 Terms popup + Google's form through the AdMob plugin, which stays installed for that only). Web portals are
 unchanged (their own ads, no banner). e2e passes. **Version code 11 built 2026-12-08** (signed AAB 45 MB + APK 54 MB, `bundleRelease assembleRelease`),
 not uploaded yet; the size jump is Yodo1 MAS `full` (all its networks).
+**Ad log (2026-12-08, `assets/js/adLog.js`):** first phone test: rewarded showed the loading cover, then no ad;
+no banner. HSCore hides ad errors in release builds, so `adLog.js` wraps `Capacitor.Plugins.HSAdsYodo1`
+(no HSCore edit) and logs every call / result / error, the consent flags and each game request. On the
+phone: Settings, tap the title ribbon 5 times -> AD LOG (Copy). Also in logcat, tag `TugAds`
+(`capacitor.config.json` `loggingBehavior: "production"`; set back to default for production if wanted).
+Rebuilt as version code 11 again (owner: no bump).
 Before release: test on the phone (rewarded, interstitial, banner, EEA consent form with
 `privacy.ump.debugGeography: "EEA"`: the form now comes from the AdMob account behind Yodo1's app id; if it
 does not show, ask Yodo1 or switch to `consentFlow: "network"`), `app-ads.txt` with Yodo1's lines, Play

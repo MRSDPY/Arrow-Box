@@ -129,6 +129,7 @@
         "assets/js/quality.js",
         "assets/js/platform.js",
         "assets/js/adBanner.js",
+        "assets/js/adLog.js",
         "assets/js/adRewards.js",
         "assets/js/homeScene.js",
         "assets/js/uiFx.js",
