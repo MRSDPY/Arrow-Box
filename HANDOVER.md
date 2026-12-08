@@ -37,9 +37,14 @@ not uploaded yet; the size jump is Yodo1 MAS `full` (all its networks).
 **Ad log (2026-12-08, `assets/js/adLog.js`):** first phone test: rewarded showed the loading cover, then no ad;
 no banner. HSCore hides ad errors in release builds, so `adLog.js` wraps `Capacitor.Plugins.HSAdsYodo1`
 (no HSCore edit) and logs every call / result / error, the consent flags and each game request. On the
-phone: Settings, tap the title ribbon 5 times -> AD LOG (Copy). Also in logcat, tag `TugAds`
-(`capacitor.config.json` `loggingBehavior: "production"`; set back to default for production if wanted).
-Rebuilt as version code 11 again (owner: no bump).
+phone: Settings, tap the title ribbon 5 times -> AD LOG (Copy), logcat tag `TugAds`.
+The log found it: MAS starts fine, every live load fails with `-600001 'ad adapters is null'` while dashboard
+test ads work -> Yodo1 had no live setup for the app. Cause: **app-ads.txt** (Yodo1: mandatory). Owner added
+Yodo1's whole default file (yodo1.com/app-ads.txt) below the existing lines at https://hitsquare.studio/app-ads.txt
+on 2026-12-08 (checked live); Yodo1 verifies within ~24 h or on Mondays. Then reopen the app, no rebuild needed.
+**Final release v11 (2026-12-08):** `adLog.js` is now dev-only (`build.dropScripts`, out of `build.copy`) and the
+console is no longer forwarded in release (`loggingBehavior` removed). To debug ads on a phone again: undo both.
+Signed AAB + APK rebuilt as version code 11 (owner: no bump), not debuggable, no DBG panel, no ad log.
 Before release: test on the phone (rewarded, interstitial, banner, EEA consent form with
 `privacy.ump.debugGeography: "EEA"`: the form now comes from the AdMob account behind Yodo1's app id; if it
 does not show, ask Yodo1 or switch to `consentFlow: "network"`), `app-ads.txt` with Yodo1's lines, Play

@@ -129,7 +129,6 @@
         "assets/js/quality.js",
         "assets/js/platform.js",
         "assets/js/adBanner.js",
-        "assets/js/adLog.js",
         "assets/js/adRewards.js",
         "assets/js/homeScene.js",
         "assets/js/uiFx.js",
@@ -146,8 +145,10 @@
         "assets/js/arrowGame.js",
       ],
       skip: [],
-      /** Dev-only: the DBG panel never ships (it shipped in internal-testing builds up to version code 5). */
-      dropScripts: ["assets/js/debugMenu.js"],
+      /** Dev-only: the DBG panel never ships (it shipped in internal-testing builds up to version code 5).
+       *  adLog.js (ad network log, Settings title x5) is dev-only too: to debug ads on a phone again, remove it
+       *  here, add it back to copy above, and set capacitor.config.json loggingBehavior "production". */
+      dropScripts: ["assets/js/debugMenu.js", "assets/js/adLog.js"],
       /** SFX are 44.1 kHz mono WAVs; 22 kHz keeps them clean and halves their size. */
       shrinkWav: true,
       globalAliases: [],
