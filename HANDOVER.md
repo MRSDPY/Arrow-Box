@@ -32,7 +32,8 @@ HSCore on develop `2001e7a` (Yodo1 + banners). Rewarded, interstitial **and bann
 `HSCore.Ads`; `adBanner.js` is now a thin wrapper on `HSCore.Ads.showBanner/hideBanner` (home + map only,
 CSS `--hs-banner-h`; dev builds show HSCore's grey test strip). `privacy.consentFlow` stays `"hscore"` (our
 Terms popup + Google's form through the AdMob plugin, which stays installed for that only). Web portals are
-unchanged (their own ads, no banner). Compiles (`compileDebugJavaWithJavac`), e2e passes; **no APK built yet**.
+unchanged (their own ads, no banner). e2e passes. **Version code 11 built 2026-12-08** (signed AAB 45 MB + APK 54 MB, `bundleRelease assembleRelease`),
+not uploaded yet; the size jump is Yodo1 MAS `full` (all its networks).
 Before release: test on the phone (rewarded, interstitial, banner, EEA consent form with
 `privacy.ump.debugGeography: "EEA"`: the form now comes from the AdMob account behind Yodo1's app id; if it
 does not show, ask Yodo1 or switch to `consentFlow: "network"`), `app-ads.txt` with Yodo1's lines, Play
