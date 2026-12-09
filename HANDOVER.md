@@ -201,6 +201,7 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `assets/js/viewport.js` | `GameViewport` — sets `body.landscape/portrait/short`, CSS var `--ui`, blocks scroll/zoom/long-press, fires `gameviewport` event |
 | `hscore.config.js` + `HSCore/js/{hscore,platform,ads}.js` + `HSCore/css/hscore.css` | HSCore runtime: platform (Poki/Playgama/Android), ads (rewarded + interstitial), build config. Never edit `HSCore/` |
 | `assets/js/platform.js` | `Platform` — the game's adapter on top of HSCore (adds CrazyGames); every ad goes through `HSCore.Ads` |
+| `assets/js/remoteTuning.js` | `Tuning` — the game's Remote Config values (`game` section of HSCore.Remote) with built-in defaults (§10 Remote Config) |
 | `assets/js/adBanner.js` | `AdBanner` — banner on home + map only, through `HSCore.Ads.showBanner` (Yodo1 in the app) |
 | `assets/js/adRewards.js` | `AdRewards` — Free Coins, Video Chest, Lucky Spin, booster / hard-level video offers, `watch(placement)` |
 | `assets/js/homeScene.js` | `SkyShader` (WebGL animated background on every screen) + `HomeProps` (drifting yarn/buttons/needle on home) |
@@ -656,8 +657,10 @@ out). **Add any new runtime file to `build.copy`**, or the build will miss it.
   - Interstitials: Next Level, Retry, Map-from-win, from level 6 (`minLevel: 6`), no other pacing since
     2026-12-08 (owner). Portals pace their own.
   - Banner (`assets/js/adBanner.js` → `HSCore.Ads.showBanner` / `hideBanner`, `ads.banner`): home + map
-    screens, never in gameplay, once level 6 is finished (`ads.banner.minLevel`); screens lift by HSCore's
-    `--hs-banner-h`. Portals: none (no bridge for it).
+    screens, never in gameplay, once level 6 is finished (`ads.banner.minLevel`); home/map end at HSCore's
+    `--hs-free-bottom` (banner + nav bar) and popups (`.overlay`) get that as bottom padding while
+    `body.hs-banner-bottom` is set (HSCore develop `44f5cee`, banner-safe layout). Ad policy: nothing
+    tappable under the banner. Portals: none (no bridge for it).
   - Rewarded placements (no daily caps since 2026-12-08, `ads.dailyCaps: {}`): `multiplier` (win: needle over ×2/×3/×5 →
     `claimMultiplier`), `continue` (fail: +1 pin free), `booster` (no charges + short of coins → 2 free),
     `coins` (coin-pill "+": 40+ coins), `spin` (Lucky Spin: 1 free a day, more for a video),
@@ -693,6 +696,38 @@ still applies in US states with an age law), `analytics`, `crashlytics`.
   ageUpper: 15 } }`; clear both before release. Events print to the console in dev builds.
 - `tools/e2e.mjs` accepts the Terms popup on first launch. Its L29 360x640 / 844x390 cell-size checks fail
   (13 / 12 px < 15), also before this change.
+
+### Remote Config (HSCore develop `4ec6363`, added 2026-12-09)
+Guide: `HSCore/docs/remote-config.md`. Plugin `@capacitor-firebase/remote-config` 8.4+, `hscore.config.js`
+`remote` (timeoutMs 2000, fetch on every launch in dev and prod: fetchIntervalSec 0; realtime false, so a console change shows at the next launch, never mid-session). ONE Firebase Remote Config parameter **`hscore`** (JSON): HSCore reads `banner`,
+`interstitial`, `dailyCaps` itself; the game reads `game` through **`assets/js/remoteTuning.js`**
+(`Tuning.get(path)`, built-in defaults = the old constants, so no fetch / offline / web / typo = same game).
+A remote value is used only if it has the default's type; numbers clamped (>= 0, levels >= 1, `*Mult` <= 10).
+JSON to paste: `store/firebase/remote-config-prod.json` (= defaults; the parameter's default value) and
+`remote-config-dev.json` (condition "Dev builds": custom signal `hs_env` = `dev`; dev server + *Debug APKs).
+- `game.unlocks` hearts 3, album 11, goldAlbum 81, daily 31, skins 51, holders 61 (level REACHED, i.e.
+  save.level). Album / gold album / daily / skins / holders are **sticky**: `save.seen.unl_<name>` once
+  reached, and on the first launch with Remote Config (`seen.unl_v1`) everything a player had under the
+  built-in levels is marked. So raising a level never takes a feature away from anyone.
+- `game.boosters.<key>` unlock / price / free (`applyTuning()` writes them into BOOSTERS; a booster already
+  received stays, `save.seen[key]`).
+- `game.offline.maxLevel` **20**: Android app (+ dev builds) with no internet (`navigator.onLine`): a level
+  above it does not start, popup `#modalOffline` (Try again; continues by itself on the `online` event).
+  Negative = every level offline, 0 = none. Checked at every level start (Play, Next, Retry, Restart, map
+  node, first launch), never during a level. First launch with no internet ever = built-in 20.
+- `game.features` luckySpin / freeCoins (whole home features, body classes `rc-no-*`). A single rewarded
+  placement off: HSCore `dailyCaps { "<placement>": 0 }` (coins, spin, booster, startBoost, multiplier,
+  continue, daily): the game already hides an offer with 0 left.
+- `game.economy` startCoins (new players), continuePrice + continueStep, levelRewardMult, videoCoinsMult,
+  dailyCoinsMult, chestVideos, chestCoins. `game.ads.bannerMinLevel` 6 (overrides `ads.banner.minLevel`).
+- `game.update` minVersionCode / force: builds below it get `#modalUpdate` (Play Store link; force hides
+  "Later"); never over a level (shown on the next home / map).
+- Analytics: **`offline_level_start`** {level, max_level} at every level started with no internet (Firebase
+  queues it and sends it once online): compare its users with `level_start`'s before lowering
+  offline.maxLevel. `offline_blocked` {level, max_level} when the popup stopped a level. `update_prompt`
+  {action shown/update/later, force}. All need the analytics consent, like every event.
+- Test in the browser: `HSCore.Remote.override({ game: { offline: { maxLevel: 5 } } })`, `Tuning.dump()`,
+  dev panel "Remote values". Offline: DevTools Network "Offline".
 
 ### Release checklist
 1. Build with `HSCore\tools\build.js` (drops the debug menu and adds the portal SDK automatically).

@@ -2,9 +2,9 @@
 // next to the booster tray). Since 2026-12-08 the banner comes from HSCore.Ads (the app's ad network,
 // Yodo1 MAS; hscore.config.js ads.provider / ads.banner), which also waits for HSCore.Privacy.run().
 //
-// HSCore keeps the CSS variable --hs-banner-h at the banner's height (0px when none); the home and
-// map screens move their bottom edge up by that much (index.html), so the banner never covers a
-// button. Web portal builds get no banner (no portal bridge for it); dev builds show HSCore's grey
+// HSCore keeps --hs-free-bottom at banner height + nav bar (just the nav bar when no banner; HSCore
+// 44f5cee). The home and map screens end there and popups centre above it (index.html), so the
+// banner never covers a button (ad policy). Web portal builds get no banner (no portal bridge for it); dev builds show HSCore's grey
 // test strip.
 //
 //   AdBanner.show()   home / map screen became visible

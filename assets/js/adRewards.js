@@ -15,9 +15,13 @@
 (function (global) {
   'use strict';
 
-  const CHEST_GOAL = 3;
-  const CHEST_PRIZE = { coins: 150, boosters: { hint: 1, cut: 1 } };
-  const COINS_PER_AD = (level) => 40 + Math.min(60, Math.floor(level / 5) * 5);
+  // Video Chest goal / coins and the Free Coins amount: Remote Config (assets/js/remoteTuning.js economy.*).
+  // Lucky Spin / Free Coins as a whole: features.luckySpin / freeCoins (body classes rc-no-*, arrowGame applyTuning).
+  const T = (path, fb) => (global.Tuning ? global.Tuning.get(path) : fb);
+  const chestGoal = () => T('economy.chestVideos', 3);
+  const CHEST_BOOSTERS = { hint: 1, cut: 1 };
+  const chestCoins = () => T('economy.chestCoins', 150);
+  const COINS_PER_AD = (level) => Math.round((40 + Math.min(60, Math.floor(level / 5) * 5)) * T('economy.videoCoinsMult', 1));
   const BOOSTER_AD_COUNT = 2;
   // wheel: clockwise from the top; weight = chance
   const WHEEL = [
@@ -155,7 +159,7 @@
           this.st.watched++;
           g.persistSave();
           this.refresh();
-          if (this.st.watched === CHEST_GOAL && !this.st.chest) setTimeout(() => this.chestReadyHint(), 600);
+          if (this.st.watched === chestGoal() && !this.st.chest) setTimeout(() => this.chestReadyHint(), 600);
         } else {
           this.toast(this.left(placement) <= 0 ? 'No more videos for this today' : 'No video available right now');
         }
@@ -187,8 +191,8 @@
       const chestBtn = document.getElementById('btnOfferChest');
       if (spinBtn) spinBtn.classList.toggle('ready', !st.spin);
       if (chestBtn) {
-        chestBtn.classList.toggle('ready', st.watched >= CHEST_GOAL && !st.chest);
-        document.getElementById('obChestLabel').textContent = st.chest ? '✓' : Math.min(st.watched, CHEST_GOAL) + '/' + CHEST_GOAL;
+        chestBtn.classList.toggle('ready', st.watched >= chestGoal() && !st.chest);
+        document.getElementById('obChestLabel').textContent = st.chest ? '✓' : Math.min(st.watched, chestGoal()) + '/' + chestGoal();
       }
       if (document.getElementById('modalCoins').classList.contains('open')) this.renderCoins();
     }
@@ -225,11 +229,11 @@
       $('btnCoinsAd').disabled = left <= 0;
       $('coinsAdLeft').textContent = left === Infinity ? '' : left > 0 ? left + ' left today' : 'Come back tomorrow for more';
       const st = this.st;
-      const k = Math.min(st.watched, CHEST_GOAL);
-      $('chestBar').style.width = (k / CHEST_GOAL) * 100 + '%';
-      $('chestText').textContent = st.chest ? 'Opened! New chest tomorrow' : k >= CHEST_GOAL ? 'Ready to open!' : 'Watch ' + CHEST_GOAL + ' videos today · ' + k + '/' + CHEST_GOAL;
-      $('btnChestOpen').disabled = !(k >= CHEST_GOAL && !st.chest);
-      $('chestArt').classList.toggle('ready', k >= CHEST_GOAL && !st.chest);
+      const k = Math.min(st.watched, chestGoal());
+      $('chestBar').style.width = (k / chestGoal()) * 100 + '%';
+      $('chestText').textContent = st.chest ? 'Opened! New chest tomorrow' : k >= chestGoal() ? 'Ready to open!' : 'Watch ' + chestGoal() + ' videos today · ' + k + '/' + chestGoal();
+      $('btnChestOpen').disabled = !(k >= chestGoal() && !st.chest);
+      $('chestArt').classList.toggle('ready', k >= chestGoal() && !st.chest);
     }
 
     openCoins() {
@@ -260,20 +264,20 @@
 
     openChest() {
       const st = this.st;
-      if (st.watched < CHEST_GOAL || st.chest) return;
+      if (st.watched < chestGoal() || st.chest) return;
       const g = this.game;
       st.chest = true;
-      g.save.coins += CHEST_PRIZE.coins;
-      for (const [k, n] of Object.entries(CHEST_PRIZE.boosters)) g.save.boosters[k] = (g.save.boosters[k] || 0) + n;
+      g.save.coins += chestCoins();
+      for (const [k, n] of Object.entries(CHEST_BOOSTERS)) g.save.boosters[k] = (g.save.boosters[k] || 0) + n;
       g.persistSave();
       if (global.Platform) {
         global.Platform.track('video_chest_opened', { level: g.save.level });
-        global.Platform.earnCoins(CHEST_PRIZE.coins, 'video_chest');
+        global.Platform.earnCoins(chestCoins(), 'video_chest');
       }
       const art = document.getElementById('chestArt');
       art.classList.add('opening');
       setTimeout(() => art.classList.remove('opening'), 900);
-      g.flyCoins(art, CHEST_PRIZE.coins, 10);
+      g.flyCoins(art, chestCoins(), 10);
       g.updateBoosterUI();
       g.sound.play('star3');
       if (global.UiFx) {
@@ -281,7 +285,7 @@
         global.UiFx.starBurst(p.x, p.y, 1.1);
         global.UiFx.sparkles(p.x, p.y, { count: 16, radius: 70, stagger: 0.4 });
       }
-      this.toast('+' + CHEST_PRIZE.coins + ' coins, +1 Hint, +1 Scissors!');
+      this.toast('+' + chestCoins() + ' coins, +1 Hint, +1 Scissors!');
       this.renderCoins();
       this.refresh();
     }
@@ -476,6 +480,6 @@
     }
   }
 
-  AdRewards.CHEST_GOAL = CHEST_GOAL;
+  Object.defineProperty(AdRewards, 'CHEST_GOAL', { get: chestGoal });
   global.AdRewards = AdRewards;
 })(window);

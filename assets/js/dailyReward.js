@@ -9,7 +9,10 @@
 (function (global) {
   'use strict';
 
-  const UNLOCK_LEVEL = 31;
+  // Unlock level and coin multiplier: Remote Config (assets/js/remoteTuning.js unlocks.daily 31, economy.dailyCoinsMult)
+  const T = (path, fb) => (global.Tuning ? global.Tuning.get(path) : fb);
+  const unlockLevel = () => T('unlocks.daily', 31);
+  const coinsOf = (r) => Math.round((r.coins || 0) * T('economy.dailyCoinsMult', 1));
   const REWARDS = [
     { coins: 30 },
     { booster: 'hint', n: 1 },
@@ -36,10 +39,10 @@
       this.claimBtn = document.getElementById('btnDailyClaim');
       this.shownThisSession = false;
       // shown from the start but locked until its level: a tap says what it is (curiosity)
-      this.btn.dataset.lv = UNLOCK_LEVEL;
+      this.btn.dataset.lv = unlockLevel();
       this.btn.addEventListener('click', () => {
         game.sound.play('button');
-        if (!this.unlocked()) { game.showLockTip(this.btn, 'Daily Gift', 'A free gift every day.', UNLOCK_LEVEL); return; }
+        if (!this.unlocked()) { game.showLockTip(this.btn, 'Daily Gift', 'A free gift every day.', unlockLevel()); return; }
         this.open();
       });
       this.claimBtn.addEventListener('click', () => this.claim(1));
@@ -60,7 +63,7 @@
     }
 
     unlocked() {
-      return this.game.save.level >= UNLOCK_LEVEL;
+      return this.game.featureUnlocked ? this.game.featureUnlocked('daily') : this.game.save.level >= unlockLevel();
     }
 
     available() {
@@ -70,6 +73,7 @@
     // home screen shown: update the gift button, auto-open once per session when claimable
     onHome() {
       this.btn.style.display = '';
+      this.btn.dataset.lv = unlockLevel();
       this.btn.classList.toggle('locked', !this.unlocked());
       this.btn.classList.toggle('ready', this.available());
       if (this.available() && !this.shownThisSession) {
@@ -90,7 +94,7 @@
         const tile = document.createElement('div');
         tile.className = 'daily-tile' + (r.big ? ' big' : '') + (done ? ' done' : '') + (cur ? ' current' : '') + (!can && i === st.day ? ' next' : '');
         let art = '';
-        if (r.coins) art += '<img src="assets/UI/Icon-Coin-Button.svg" alt=""><b>' + r.coins + '</b>';
+        if (r.coins) art += '<img src="assets/UI/Icon-Coin-Button.svg" alt=""><b>' + coinsOf(r) + '</b>';
         if (r.booster) art += '<span class="dt-boost dt-' + r.booster + '"><svg class="ico"><use href="' + BOOSTER_ICON[r.booster] + '"/></svg></span><b>' + BOOSTER_NAME[r.booster] + '</b>';
         tile.innerHTML = '<div class="dt-day">DAY ' + (i + 1) + '</div><div class="dt-art">' + art + '</div>' + (done ? '<i class="dt-check">✓</i>' : '');
         this.grid.appendChild(tile);
@@ -121,7 +125,7 @@
       const g = this.game;
       const st = this.state;
       const base = REWARDS[st.day];
-      const r = Object.assign({}, base, { coins: (base.coins || 0) * mult, n: (base.n || 0) * mult });
+      const r = Object.assign({}, base, { coins: coinsOf(base) * mult, n: (base.n || 0) * mult });
       const tile = this.grid.children[st.day];
       if (r.coins) g.save.coins += r.coins;
       if (r.booster) g.save.boosters[r.booster] = (g.save.boosters[r.booster] || 0) + r.n;
@@ -156,7 +160,7 @@
     }
   }
 
-  DailyReward.UNLOCK_LEVEL = UNLOCK_LEVEL;
+  Object.defineProperty(DailyReward, 'UNLOCK_LEVEL', { get: unlockLevel });
   DailyReward.REWARDS = REWARDS;
   global.DailyReward = DailyReward;
 })(window);

@@ -370,6 +370,7 @@
         this.game.sound.play('bonk', 0.4);
         return;
       }
+      if (!this.game.canStartLevel(lv, () => this.game.transition(() => this.game.startLevel(lv), null, 'LEVEL ' + lv))) return;
       this.game.sound.play('button');
       this.game.transition(() => this.game.startLevel(lv), e, 'LEVEL ' + lv);
     }

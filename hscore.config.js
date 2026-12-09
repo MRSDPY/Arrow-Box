@@ -3,7 +3,7 @@
  *
  * Builds:
  *     S:\AndroidDev\node\node.exe HSCore\tools\build.js all      (or poki | crazygames | playgama | android)
- * HSCore runtime modules loaded by index.html: hscore, platform, privacy, analytics, crashlytics, ads
+ * HSCore runtime modules loaded by index.html: hscore, platform, privacy, analytics, crashlytics, remoteconfig, ads
  * (+ hscore.css). The game talks to them through assets/js/platform.js (window.Platform), which also
  * adds CrazyGames. Save, i18n, screens etc. stay the game's own.
  *
@@ -38,7 +38,8 @@
     ads: {
       provider: "yodo1",
       /** Banner (HSCore.Ads.showBanner, via assets/js/adBanner.js): home + map screens only, never in play.
-       *  minLevel (read by the game, not HSCore): only once the player has finished this level, like interstitials. */
+       *  minLevel (read by the game, not HSCore): only once the player has finished this level, like interstitials.
+       *  Remote Config game.ads.bannerMinLevel overrides it (assets/js/remoteTuning.js). */
       banner: { enabled: true, position: "bottom", minLevel: 6 },
       /** Yodo1 MAS (HSCore/plugins/ads-yodo1). Placements are optional MAS placement ids. */
       yodo1: {
@@ -106,6 +107,23 @@
      *  consent "analytics" = same answer as analytics. */
     crashlytics: { enabled: true, consent: "analytics", jsErrors: true, breadcrumbs: true, maxReports: 20 },
 
+    /**
+     * Firebase Remote Config (HSCore/js/remoteconfig.js; app only). Guide: HSCore/docs/remote-config.md
+     * ONE JSON parameter "hscore": banner / interstitial / dailyCaps (HSCore) + "game" (assets/js/remoteTuning.js:
+     * unlock levels, booster prices, offline play, feature switches, economy, update prompt). The game's
+     * defaults live in remoteTuning.js, so defaults here stay empty. Dev builds (dev server, *Debug APKs)
+     * read the console's "Dev builds" value (custom signal hs_env = "dev").
+     */
+    remote: {
+      enabled: true, param: "hscore", signal: "hs_env",
+      timeoutMs: 2000,           // boot waits at most this long (fetch runs during the splash, cache applies at once)
+      fetchIntervalSec: 0,       // fetch on every app launch, dev and prod (owner, 2026-12-09; Firebase advises 12 h)
+      realtime: false,           // no live updates while the game runs: new values only at the next launch (owner, 2026-12-09)
+      waitForPrivacy: false,
+      defaults: { game: {} },
+      debug: null,
+    },
+
     platforms: {
       poki: { sdk: "https://game-cdn.poki.com/scripts/v2/poki-sdk.js", zip: true },
       crazygames: { sdk: "https://sdk.crazygames.com/crazygames-sdk-v3.js", zip: true },
@@ -123,6 +141,7 @@
         "HSCore/js/privacy.js",
         "HSCore/js/analytics.js",
         "HSCore/js/crashlytics.js",
+        "HSCore/js/remoteconfig.js",
         "HSCore/js/ads.js",
         "HSCore/css/hscore.css",
         "assets/Audio/AB",
@@ -136,6 +155,7 @@
         "assets/js/quality.js",
         "assets/js/platform.js",
         "assets/js/adBanner.js",
+        "assets/js/remoteTuning.js",
         "assets/js/adRewards.js",
         "assets/js/homeScene.js",
         "assets/js/uiFx.js",

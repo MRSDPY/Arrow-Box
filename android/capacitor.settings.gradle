@@ -11,6 +11,9 @@ project(':capacitor-firebase-analytics').projectDir = new File('../node_modules/
 include ':capacitor-firebase-crashlytics'
 project(':capacitor-firebase-crashlytics').projectDir = new File('../node_modules/@capacitor-firebase/crashlytics/android')
 
+include ':capacitor-firebase-remote-config'
+project(':capacitor-firebase-remote-config').projectDir = new File('../node_modules/@capacitor-firebase/remote-config/android')
+
 include ':capacitor-app'
 project(':capacitor-app').projectDir = new File('../node_modules/@capacitor/app/android')
 
@@ -26,8 +29,8 @@ project(':capacitor-screen-orientation').projectDir = new File('../node_modules/
 include ':capacitor-status-bar'
 project(':capacitor-status-bar').projectDir = new File('../node_modules/@capacitor/status-bar/android')
 
-include ':hscore-age-signals'
-project(':hscore-age-signals').projectDir = new File('../HSCore/plugins/age-signals/android')
-
 include ':hscore-ads-yodo1'
 project(':hscore-ads-yodo1').projectDir = new File('../HSCore/plugins/ads-yodo1/android')
+
+include ':hscore-age-signals'
+project(':hscore-age-signals').projectDir = new File('../HSCore/plugins/age-signals/android')

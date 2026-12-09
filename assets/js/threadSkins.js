@@ -8,8 +8,10 @@
 (function (global) {
   'use strict';
 
-  const UNLOCK_LEVEL = 51;
-  const HOLDER_UNLOCK = 61;
+  // Unlock levels: Remote Config (assets/js/remoteTuning.js unlocks.skins 51, unlocks.holders 61)
+  const T = (path, fb) => (global.Tuning ? global.Tuning.get(path) : fb);
+  const unlockLevel = () => T('unlocks.skins', 51);
+  const holderLevel = () => T('unlocks.holders', 61);
   const HOLDERS = [
     { key: 'classic', name: 'Classic Box', price: 0, color: 'blue' },
     { key: 'wood', name: 'Wood Crate', price: 300, color: 'orange' },
@@ -32,10 +34,10 @@
       this.modal = document.getElementById('modalSkins');
       this.grid = document.getElementById('skinsGrid');
       // shown from the start but locked until its level: a tap says what it is (curiosity)
-      this.btn.dataset.lv = UNLOCK_LEVEL;
+      this.btn.dataset.lv = unlockLevel();
       this.btn.addEventListener('click', () => {
         game.sound.play('button');
-        if (!this.unlocked()) { game.showLockTip(this.btn, 'Spool Shop', 'New looks for your threads and holders.', UNLOCK_LEVEL); return; }
+        if (!this.unlocked()) { game.showLockTip(this.btn, 'Spool Shop', 'New looks for your threads and holders.', unlockLevel()); return; }
         this.open();
       });
       document.getElementById('btnSkinsClose').addEventListener('click', () => { game.sound.play('button'); this.close(); });
@@ -55,11 +57,11 @@
     }
 
     holdersUnlocked() {
-      return this.game.save.level >= HOLDER_UNLOCK;
+      return this.game.featureUnlocked ? this.game.featureUnlocked('holders') : this.game.save.level >= holderLevel();
     }
 
     unlocked() {
-      return this.game.save.level >= UNLOCK_LEVEL;
+      return this.game.featureUnlocked ? this.game.featureUnlocked('skins') : this.game.save.level >= unlockLevel();
     }
 
     apply() {
@@ -70,6 +72,7 @@
 
     onHome() {
       this.btn.style.display = '';
+      this.btn.dataset.lv = unlockLevel();
       this.btn.classList.toggle('locked', !this.unlocked());
       // first time the shop unlocks: little "new" dot until opened
       this.btn.classList.toggle('ready', this.unlocked() && (!this.game.save.seen.skins || (this.holdersUnlocked() && !this.game.save.seen.holderSkins)));
@@ -99,7 +102,7 @@
         btn.className = 'skin-btn press' + (on ? ' on' : owned ? '' : ' buy');
         btn.dataset.skin = kind + ':' + sk.key;
         btn.disabled = !!locked;
-        btn.innerHTML = locked ? 'Lv' + HOLDER_UNLOCK : on ? 'EQUIPPED' : owned ? 'USE' : '<img src="assets/UI/Icon-Coin-Button.svg" alt="">' + sk.price;
+        btn.innerHTML = locked ? 'Lv' + holderLevel() : on ? 'EQUIPPED' : owned ? 'USE' : '<img src="assets/UI/Icon-Coin-Button.svg" alt="">' + sk.price;
         el.appendChild(btn);
         this.grid.appendChild(el);
         if (kind === 'thread') global.ArrowRenderer.drawRopeSample(cv, sk.key, sk.color);
@@ -177,9 +180,9 @@
     }
   }
 
-  ThreadSkins.UNLOCK_LEVEL = UNLOCK_LEVEL;
+  Object.defineProperty(ThreadSkins, 'UNLOCK_LEVEL', { get: unlockLevel });
   ThreadSkins.SKINS = SKINS;
   ThreadSkins.HOLDERS = HOLDERS;
-  ThreadSkins.HOLDER_UNLOCK = HOLDER_UNLOCK;
+  Object.defineProperty(ThreadSkins, 'HOLDER_UNLOCK', { get: holderLevel });
   global.ThreadSkins = ThreadSkins;
 })(window);

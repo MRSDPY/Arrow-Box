@@ -8,8 +8,10 @@
 (function (global) {
   'use strict';
 
-  const ALBUM_LEVEL = 11;
-  const GOLD_LEVEL = 81;
+  // Unlock levels: Remote Config (assets/js/remoteTuning.js unlocks.album 11, unlocks.goldAlbum 81)
+  const T = (path, fb) => (global.Tuning ? global.Tuning.get(path) : fb);
+  const albumLevel = () => T('unlocks.album', 11);
+  const goldLevel = () => T('unlocks.goldAlbum', 81);
   const PAGE_REWARD = 100;
   const GOLD_STEP = 10;
   const GOLD_REWARD = 60;
@@ -25,10 +27,10 @@
       this.claimBtn = document.getElementById('btnAlbumClaim');
       this.page = 0;
       // shown from the start but locked until its level: a tap says what it is (curiosity)
-      this.btn.dataset.lv = ALBUM_LEVEL;
+      this.btn.dataset.lv = albumLevel();
       this.btn.addEventListener('click', () => {
         game.sound.play('button');
-        if (!this.unlocked()) { game.showLockTip(this.btn, 'Picture Album', 'Keep every picture you make.', ALBUM_LEVEL); return; }
+        if (!this.unlocked()) { game.showLockTip(this.btn, 'Picture Album', 'Keep every picture you make.', albumLevel()); return; }
         this.open();
       });
       document.getElementById('btnAlbumClose').addEventListener('click', () => { game.sound.play('button'); this.close(); });
@@ -46,8 +48,8 @@
 
     worlds() { return (global.LevelMap && global.LevelMap.WORLDS) || []; }
     perWorld() { return (global.LevelMap && global.LevelMap.PER_WORLD) || 10; }
-    unlocked() { return this.game.save.level >= ALBUM_LEVEL; }
-    goldUnlocked() { return this.game.save.level >= GOLD_LEVEL; }
+    unlocked() { return this.game.featureUnlocked ? this.game.featureUnlocked('album') : this.game.save.level >= albumLevel(); }
+    goldUnlocked() { return this.game.featureUnlocked ? this.game.featureUnlocked('goldAlbum') : this.game.save.level >= goldLevel(); }
     done(n) { return this.game.save.level > n; }
     golden(n) { return this.done(n) && (this.game.save.stars[n] || 0) >= 3; }
     pageCount() { return this.worlds().length + (this.goldUnlocked() ? 1 : 0); }
@@ -74,6 +76,7 @@
 
     onHome() {
       this.btn.style.display = '';
+      this.btn.dataset.lv = albumLevel();
       this.btn.classList.toggle('locked', !this.unlocked());
       this.btn.classList.toggle('ready', this.unlocked() && this.claimable());
     }
@@ -186,7 +189,7 @@
     }
   }
 
-  AlbumBook.ALBUM_LEVEL = ALBUM_LEVEL;
-  AlbumBook.GOLD_LEVEL = GOLD_LEVEL;
+  Object.defineProperty(AlbumBook, 'ALBUM_LEVEL', { get: albumLevel });
+  Object.defineProperty(AlbumBook, 'GOLD_LEVEL', { get: goldLevel });
   global.AlbumBook = AlbumBook;
 })(window);

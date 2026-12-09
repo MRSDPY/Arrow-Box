@@ -15,15 +15,22 @@
     magnet: { unlock: 41, price: 90, free: 2, icon: '🧲', name: 'Magnet', text: 'Fills the first holder with ropes of its color. It can take blocked ropes too.' },
     shuffle: { unlock: 71, price: 80, free: 2, icon: '🔀', name: 'Shuffle', text: 'Mixes up the colors of the ropes on the board. You can always still win after it.' }
   };
-  // Hearts: from HEART_LEVEL on, tapping a blocked rope costs a heart; out of hearts = level failed.
+  // Booster unlock / price / free charges, the hearts level, start coins, continue price and the level
+  // reward can come from Remote Config (assets/js/remoteTuning.js, defaults there = the values above);
+  // applyTuning() writes them into BOOSTERS.
+  // Hearts: from the hearts level (Tuning unlocks.hearts, 3) on, tapping a blocked rope costs a heart.
   const MAX_HEARTS = 3;
-  const HEART_LEVEL = 3;
-  const START_COINS = 100;
-  const CONTINUE_PRICE = 60;
   const MAX_EXTRA_SPOOLS = 3;
+  const T = (path, fb) => (global.Tuning ? global.Tuning.get(path) : fb);
+  const heartLevel = () => T('unlocks.hearts', 3);
+  const startCoins = () => T('economy.startCoins', 100);
+  const continuePrice = (n) => T('economy.continuePrice', 60) + n * T('economy.continueStep', 30);
   function levelReward(level) {
-    return 10 + Math.floor(level / 3) * 2;
+    return Math.round((10 + Math.floor(level / 3) * 2) * T('economy.levelRewardMult', 1));
   }
+  // Album / daily gift / skin shop / holder skins: once a player reached a feature it stays open, even if
+  // Remote Config raises its level later (save.seen['unl_' + name]).
+  const STICKY = ['album', 'goldAlbum', 'daily', 'skins', 'holders'];
 
   class ArrowBoxGame {
     constructor() {
@@ -32,6 +39,8 @@
       this.sound = new global.AudioEngine();
 
       this.save = this.loadSave();
+      this.migrateUnlocks();
+      this.applyTuning();
       this.sound.sfxEnabled = this.save.sfx;
       this.sound.musicEnabled = this.save.music;
 
@@ -69,6 +78,7 @@
       }
       this.adRewards = global.AdRewards ? new global.AdRewards(this) : null;
       this.bindUI();
+      this.bindRemoteUI();
       this.bindInput();
       this.bindButtonFx();
       this.updateSettingsUI();
@@ -127,6 +137,129 @@
       requestAnimationFrame(this.loop);
     }
 
+    // ---------------------------------------------------------------- Remote Config (remoteTuning.js)
+    // Players who already had a feature under the built-in levels keep it, whatever the remote levels
+    // say later (once, on the first launch of a version with Remote Config).
+    migrateUnlocks() {
+      const seen = this.save.seen;
+      if (seen.unl_v1) return;
+      const D = global.Tuning ? global.Tuning.DEFAULTS.unlocks : null;
+      if (D) STICKY.forEach((n) => { if (this.save.level >= D[n]) seen['unl_' + n] = true; });
+      seen.unl_v1 = true;
+    }
+
+    // Album / daily gift / skin shop / holder skins / gold album: open from Tuning unlocks.<name>, and open
+    // for good once reached (a raised remote level never takes a feature away).
+    featureUnlocked(name) {
+      const key = 'unl_' + name;
+      if (this.save.seen[key]) return true;
+      if (this.save.level >= T('unlocks.' + name, 1)) { this.save.seen[key] = true; return true; }
+      return false;
+    }
+
+    // Booster unlock / price / free charges into BOOSTERS, and whole features on / off.
+    applyTuning() {
+      Object.keys(BOOSTERS).forEach((k) => {
+        ['unlock', 'price', 'free'].forEach((f) => { BOOSTERS[k][f] = T('boosters.' + k + '.' + f, BOOSTERS[k][f]); });
+      });
+      ['luckySpin', 'freeCoins'].forEach((f) => document.body.classList.toggle('rc-no-' + f, T('features.' + f, true) === false));
+    }
+
+    bindRemoteUI() {
+      const $ = (id) => document.getElementById(id);
+      $('btnOfflineRetry').addEventListener('click', () => { this.sound.play('button'); this.retryOffline(); });
+      $('btnOfflineClose').addEventListener('click', () => { this.sound.play('button'); this.closeOffline(); });
+      // back online while the popup is up: carry on by itself
+      global.addEventListener('online', () => { if ($('modalOffline').classList.contains('open')) this.retryOffline(); });
+      $('btnUpdateNow').addEventListener('click', () => {
+        this.sound.play('button');
+        const url = 'https://play.google.com/store/apps/details?id=' + encodeURIComponent((global.HSCore && global.HSCore.config.appId) || 'com.hitsquare.tugspool');
+        if (this.platform) this.platform.track('update_prompt', { action: 'update', force: !!this.updateForce });
+        const P = global.HSCore && global.HSCore.Privacy;
+        if (P && P.openUrl) P.openUrl(url); else global.open(url, '_blank');
+        if (!this.updateForce) $('modalUpdate').classList.remove('open');
+      });
+      $('btnUpdateLater').addEventListener('click', () => {
+        this.sound.play('button');
+        if (this.platform) this.platform.track('update_prompt', { action: 'later', force: false });
+        $('modalUpdate').classList.remove('open');
+      });
+      if (global.Tuning) global.Tuning.onChange(() => this.onTuningChanged());
+    }
+
+    // New remote values while the game runs (fetch finished after boot, or a live update in dev builds).
+    onTuningChanged() {
+      this.applyTuning();
+      this.updateBoosterUI();
+      this.syncBanner();
+      if (this.screen === 'home') {
+        if (this.daily) this.daily.onHome();
+        if (this.skins) this.skins.onHome();
+        if (this.album) this.album.onHome();
+        if (this.adRewards) this.adRewards.refresh();
+      }
+      this.checkUpdate();
+    }
+
+    // Offline play (Tuning offline.maxLevel: negative = every level, 0 = none): Android app, and dev
+    // builds to test it. Web portals need the internet to load anyway.
+    offlineGateOn() {
+      const P = global.HSCore && global.HSCore.Platform;
+      return !!P && (P.name === 'android' || !P.release);
+    }
+    isOffline() { return typeof navigator !== 'undefined' && navigator.onLine === false; }
+
+    // true = the level may start now. Otherwise the "No internet" popup opens; retry() runs once online.
+    canStartLevel(level, retry) {
+      if (!this.offlineGateOn() || !this.isOffline()) return true;
+      const max = T('offline.maxLevel', -1);
+      if (max < 0 || level <= max) return true;
+      this.offlineRetry = retry || null;
+      const t = document.getElementById('offlineText');
+      t.textContent = max > 0
+        ? 'Levels 1 to ' + max + ' work offline. Connect to the internet to play level ' + level + '.'
+        : 'Connect to the internet to play.';
+      document.getElementById('modalOffline').classList.add('open');
+      this.sound.play('popup');
+      if (this.platform) this.platform.track('offline_blocked', { level, max_level: max });
+      return false;
+    }
+
+    retryOffline() {
+      if (this.isOffline()) {
+        const card = document.querySelector('#modalOffline .modal-card');
+        card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+        return;
+      }
+      const fn = this.offlineRetry;
+      this.closeOffline();
+      if (fn) fn();
+    }
+
+    closeOffline() {
+      this.offlineRetry = null;
+      document.getElementById('modalOffline').classList.remove('open');
+    }
+
+    // Update prompt (Tuning update.minVersionCode / force): Android app (and dev builds), never over a level.
+    checkUpdate() {
+      const HS = global.HSCore;
+      if (!HS || !HS.Platform || !(HS.Platform.name === 'android' || !HS.Platform.release)) return;
+      const cur = HS.config.versionCode | 0;
+      const min = T('update.minVersionCode', 0);
+      if (!(cur > 0 && min > cur)) return;
+      if (this.screen === 'game') { this.updatePending = true; return; }
+      this.updatePending = false;
+      this.updateForce = T('update.force', false);
+      const m = document.getElementById('modalUpdate');
+      document.getElementById('btnUpdateLater').style.display = this.updateForce ? 'none' : '';
+      if (m.classList.contains('open') || (this.updateShown && !this.updateForce)) return;
+      this.updateShown = true;
+      m.classList.add('open');
+      this.sound.play('popup');
+      if (this.platform) this.platform.track('update_prompt', { action: 'shown', force: this.updateForce, min_version: min });
+    }
+
     loadSave() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -137,7 +270,7 @@
             sfx: parsed.sfx !== false,
             music: parsed.music !== false,
             haptics: parsed.haptics !== false,
-            coins: typeof parsed.coins === 'number' ? parsed.coins : START_COINS,
+            coins: typeof parsed.coins === 'number' ? parsed.coins : startCoins(),
             boosters: Object.assign({ hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0, shuffle: 0 }, parsed.boosters || {}),
             seen: Object.assign({}, parsed.seen || {}),
             stars: Object.assign({}, parsed.stars || {}),
@@ -157,7 +290,7 @@
         // unreadable save (storage blocked / corrupt JSON): the game starts fresh, so report it
         if (global.Platform && typeof global.Platform.reportError === 'function') global.Platform.reportError(e, 'save_load');
       }
-      return { level: 1, sfx: true, music: true, haptics: true, coins: START_COINS, boosters: { hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0, shuffle: 0 }, seen: {}, stars: {} };
+      return { level: 1, sfx: true, music: true, haptics: true, coins: startCoins(), boosters: { hint: 0, cut: 0, spool: 0, reveal: 0, magnet: 0, shuffle: 0 }, seen: {}, stars: {} };
     }
 
     persistSave() {
@@ -174,6 +307,7 @@
       const $ = (id) => document.getElementById(id);
 
       const play = (e) => {
+        if (!this.canStartLevel(this.save.level, () => play())) return;
         this.sound.play('button');
         this.sound.startMusic();
         this.transition(() => this.startLevel(this.save.level), e, 'LEVEL ' + this.save.level);
@@ -199,6 +333,7 @@
       });
 
       $('btnRestart').addEventListener('click', (e) => {
+        if (this.state && !this.canStartLevel(this.state.level, () => $('btnRestart').click())) return;
         this.sound.play('button');
         this.trackQuit('restart');
         $('modalSettings').classList.remove('open');
@@ -309,6 +444,7 @@
       $('btnNextLevel').addEventListener('click', (e) => {
         this.sound.play('button');
         const next = this.state ? this.state.level + 1 : this.save.level;
+        if (!this.canStartLevel(next, () => $('btnNextLevel').click())) return;
         this.transition(async () => {
           this.closeWin();
           if (this.platform) await this.platform.commercialBreak(next - 1);
@@ -329,6 +465,7 @@
       ['toggleSfx', 'toggleMusic', 'toggleHaptics'].forEach((id) => $(id).addEventListener('change', () => this.sound.play('toggle')));
 
       $('btnRetry').addEventListener('click', (e) => {
+        if (this.state && !this.canStartLevel(this.state.level, () => $('btnRetry').click())) return;
         this.sound.play('button');
         this.stopCountdown();
         this.transition(async () => {
@@ -874,7 +1011,7 @@
     continueAfterFail(free) {
       const s = this.state;
       if (!s || s.status !== 'lost') return;
-      const price = free ? 0 : CONTINUE_PRICE + s.continues * 30;
+      const price = free ? 0 : continuePrice(s.continues);
       if (this.save.coins < price) return;
       if (!free) this.sound.play('button');
       this.stopCountdown();
@@ -905,7 +1042,7 @@
       const mech = global.GameMechanics ? global.GameMechanics.newIn(this.levelDef, this.save.seen) : [];
       this.unlockQueue = mech.map((k) => ({ mech: k })).concat(
         Object.keys(BOOSTERS).filter((k) => level >= BOOSTERS[k].unlock && !this.save.seen[k]).map((k) => ({ booster: k })));
-      if (level >= HEART_LEVEL && !this.save.seen.hearts) this.unlockQueue.push({ hearts: true });
+      if (level >= heartLevel() && !this.save.seen.hearts) this.unlockQueue.push({ hearts: true });
       this.showNextUnlock();
     }
 
@@ -994,6 +1131,7 @@
       if (name !== this.screen && this.platform) this.platform.screen(name);
       this.hideLockTip();
       this.screen = name;
+      if (this.updatePending && name !== 'game') setTimeout(() => this.checkUpdate(), 400);
       document.getElementById('screenHome').classList.toggle('active', name === 'home');
       document.getElementById('screenGame').classList.toggle('active', name === 'game');
       document.getElementById('screenMap').classList.toggle('active', name === 'map');
@@ -1029,12 +1167,12 @@
     }
 
     // Banner: home + map screens only, never while playing, and only once the player has finished
-    // ads.banner.minLevel (6, the same point where interstitials start). save.level = highest level unlocked.
+    // Tuning ads.bannerMinLevel (6, the same point where interstitials start). save.level = highest level unlocked.
     syncBanner() {
       if (!global.AdBanner) return;
       const B = (global.HSCore && global.HSCore.config && global.HSCore.config.ads && global.HSCore.config.ads.banner) || {};
       const finished = (this.save.level || 1) - 1;
-      const reached = finished >= (Number(B.minLevel) || 0);
+      const reached = finished >= T('ads.bannerMinLevel', Number(B.minLevel) || 0);
       if (reached && (this.screen === 'home' || this.screen === 'map')) global.AdBanner.show();
       else global.AdBanner.hide();
     }
@@ -1096,7 +1234,7 @@
         pulleyMap: global.ArrowSolver ? global.ArrowSolver.pulleyMap(def.pulleys) : new Map(),
         baseDock: def.dockSize,
         continues: 0,
-        heartsOn: def.level >= HEART_LEVEL,
+        heartsOn: def.level >= heartLevel(),
         hearts: MAX_HEARTS,
         failReason: null,
         mode: null,
@@ -1159,6 +1297,9 @@
         this.platform.levelStart(def.level, { difficulty: this.difficulty ? this.difficulty.cls : 'normal', replay: def.level < this.save.level });
         // level 1 teaches the game (there is no separate tutorial)
         if (def.level === 1 && this.save.level === 1) this.platform.tutorialBegin();
+        // How many players play with no internet (Firebase keeps the event and sends it once online):
+        // compare its users with level_start's in Analytics before lowering offline.maxLevel.
+        if (this.offlineGateOn() && this.isOffline()) this.platform.track('offline_level_start', { level: def.level, max_level: T('offline.maxLevel', -1) });
       }
       this.updateHeartsUI();
       this.updateBoosterUI();
@@ -2094,7 +2235,7 @@
       $('failRibbon').textContent = hearts ? 'OUT OF HEARTS!' : 'OUT OF PINS!';
       $('continueAdText').textContent = hearts ? '+3 ❤ FREE' : '+1 PIN FREE';
       $('continueText').textContent = hearts ? '+3 ❤' : '+1 PIN';
-      const price = CONTINUE_PRICE + s.continues * 30;
+      const price = continuePrice(s.continues);
       const room = hearts || s.dock.length < s.baseDock + MAX_EXTRA_SPOOLS;
       const coinOk = this.save.coins >= price && room;
       const adOk = room && !!(this.adRewards && this.adRewards.available() && this.adRewards.left('continue') > 0);
@@ -2599,6 +2740,10 @@
         await ready;
       }
       await privacy();
+      // Remote Config (unlock levels, offline play, prices...): started at page load, so this rarely waits;
+      // at most remote.timeoutMs. Later values still arrive through Tuning.onChange.
+      if (HS && HS.Remote) await HS.Remote.ready();
+      if (global.Tuning) global.Tuning.freeze(); // this session's values; a later fetch counts from the next launch
       const g = new ArrowBoxGame();
       global.arrowBoxGame = g;
       await loaded(g);
@@ -2606,7 +2751,7 @@
       // allows audio without a gesture; browsers/portals keep the first-tap rule
       if (HS && HS.Platform && (HS.Platform.name === 'android' || !HS.Platform.release) && g.sound.autoStart) g.sound.autoStart();
       // very first launch: straight into level 1 (it teaches the game), not the home screen
-      if (g.save.level === 1 && !(g.save.stars[1] > 0)) {
+      if (g.save.level === 1 && !(g.save.stars[1] > 0) && g.canStartLevel(1, () => g.startLevel(1))) {
         try {
           await g.startLevel(1);
           g.sound.startMusic(); // plays from the first tap (browsers need a touch before audio)
@@ -2615,6 +2760,7 @@
           g.showScreen('home');
         }
       }
+      setTimeout(() => g.checkUpdate(), 900); // after the loader faded
       if (boot) {
         if (bar) bar.style.width = '100%';
         boot.classList.add('gone');

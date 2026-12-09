@@ -68,7 +68,7 @@
       </div>
       <h4>Privacy / Firebase (HSCore)</h4>
       <div class="row">
-        <button data-a="pvreset" class="warn">Reset privacy</button><button data-a="pvstate">Privacy state</button>
+        <button data-a="pvreset" class="warn">Reset privacy</button><button data-a="pvstate">Privacy state</button><button data-a="remote">Remote values</button>
         <button data-a="crasherr">Crashlytics: test error</button>
       </div>
       <h4>Level info</h4>
@@ -232,6 +232,7 @@
         case 'pvstate': if (global.HSCore && global.HSCore.Privacy) console.log('[privacy]', global.HSCore.Privacy.state()); break;
         case 'crasherr': if (global.HSCore && global.HSCore.Crashlytics) global.HSCore.Crashlytics.testError(); break;
         case 'reveal': if (s) for (const a of s.arrows) if (a.hidden) { a.hidden = false; a.revealAnim = 1; } break;
+        case 'remote': if (global.Tuning) { const v = global.Tuning.dump(); const R = global.HSCore && global.HSCore.Remote; alert('Remote ' + (R ? R.source() + ' / ' + R.env() : 'off') + '\n' + Object.keys(v).map((k) => k + ' = ' + v[k]).join('\n')); } break;
         case 'coins': game.save.coins += 500; game.persistSave(); game.updateCoinsUI(true); refreshInfo(); break;
         case 'boosters':
           for (const k of Object.keys(game.save.boosters)) game.save.boosters[k] += 5;
