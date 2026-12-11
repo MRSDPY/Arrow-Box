@@ -14,7 +14,7 @@
              the owner's own AdMob app id before that was ca-app-pub-2355136911810440~2596036762). -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-5784311004955543~1631133983" />
+            android:value="ca-app-pub-2355136911810440~2596036762" />
 
         <!-- Firebase Analytics starts OFF; HSCore/js/analytics.js turns it on once HSCore.Privacy.run()
              has checked age + consent (so nothing is collected from a child before the age gate). -->

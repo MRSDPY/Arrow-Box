@@ -1,6 +1,8 @@
 package com.hitsquare.tugspool;
 
+import android.content.pm.ApplicationInfo;
 import android.os.Build;
+import android.util.Log;
 import android.os.Bundle;
 import android.view.Display;
 import android.view.Window;
@@ -13,7 +15,24 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        levelPlayDebugLogs();
         preferSixtyHz();
+    }
+
+    /**
+     * AD DEBUG (2026-12-10): LevelPlay (ironSource) verbose logcat, debuggable builds only (a release
+     * build never turns it on). Through reflection, so the app module needs no LevelPlay dependency and
+     * nothing breaks with another ad network. Logcat: filter on "LevelPlay", "ironSource" or "TugAds".
+     */
+    private void levelPlayDebugLogs() {
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
+        try {
+            Class.forName("com.unity3d.mediation.LevelPlay")
+                .getMethod("setAdaptersDebug", boolean.class).invoke(null, true);
+            Log.i("TugAds", "LevelPlay adapters debug ON");
+        } catch (Throwable t) {
+            Log.w("TugAds", "LevelPlay debug not set: " + t);
+        }
     }
 
     @Override

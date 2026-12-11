@@ -1,8 +1,8 @@
 // Ad log: what the ad network really does, on the phone, in release builds too.
 //
 // HSCore.Ads swallows ad errors in release builds (a failed start-up or load just means "no ad"), so
-// this file records them without changing HSCore: it wraps the app's ad plugin (Yodo1 MAS:
-// Capacitor.Plugins.HSAdsYodo1) and logs every call with its result or error message, plus the
+// this file records them without changing HSCore: it wraps the app's ad plugin (LevelPlay:
+// Capacitor.Plugins.HSAdsIronSource) and logs every call with its result or error message, plus the
 // consent state HSCore hands to the network and each rewarded request from the game.
 //
 // See it: Settings, tap the title ribbon (SETTINGS / PAUSED) 5 times -> "AD LOG" panel (Copy / Clear).

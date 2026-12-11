@@ -1,6 +1,6 @@
 // Banner ad: at the bottom of the home and map screens, never during gameplay (no accidental taps
 // next to the booster tray). Since 2026-12-08 the banner comes from HSCore.Ads (the app's ad network,
-// Yodo1 MAS; hscore.config.js ads.provider / ads.banner), which also waits for HSCore.Privacy.run().
+// Unity LevelPlay since 2026-12-10, Yodo1 MAS before; hscore.config.js ads.provider / ads.banner), which also waits for HSCore.Privacy.run().
 //
 // HSCore keeps --hs-free-bottom at banner height + nav bar (just the nav bar when no banner; HSCore
 // 44f5cee). The home and map screens end there and popups centre above it (index.html), so the

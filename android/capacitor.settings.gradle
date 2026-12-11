@@ -29,8 +29,8 @@ project(':capacitor-screen-orientation').projectDir = new File('../node_modules/
 include ':capacitor-status-bar'
 project(':capacitor-status-bar').projectDir = new File('../node_modules/@capacitor/status-bar/android')
 
-include ':hscore-ads-yodo1'
-project(':hscore-ads-yodo1').projectDir = new File('../HSCore/plugins/ads-yodo1/android')
-
 include ':hscore-age-signals'
 project(':hscore-age-signals').projectDir = new File('../HSCore/plugins/age-signals/android')
+
+include ':hscore-ads-ironsource'
+project(':hscore-ads-ironsource').projectDir = new File('../HSCore/plugins/ads-ironsource/android')

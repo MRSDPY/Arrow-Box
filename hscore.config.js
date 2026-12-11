@@ -19,7 +19,7 @@
      *  change after the first Play Store upload. */
     appId: "com.hitsquare.tugspool",
     version: "1.0.0",
-    versionCode: 11,
+    versionCode: 12,
     /** Web builds: any (desktop portals use the landscape layout). The Android app is locked to portrait in
      *  android/app/src/main/AndroidManifest.xml (MainActivity android:screenOrientation="portrait"). */
     orientation: "any",
@@ -30,25 +30,35 @@
 
     /**
      * Ads (HSCore/js/ads.js; the game calls it through assets/js/platform.js). Guide: HSCore/docs/ads.md
-     * provider "yodo1" (2026-12-08, was AdMob): Yodo1 MAS serves rewarded, interstitial and banner ads in
-     * the Android app. The AndroidManifest APPLICATION_ID is the AdMob app id MAS gave for this app.
+     * provider "ironsource" (2026-12-10; Yodo1 MAS 2026-12-08, AdMob before): Unity LevelPlay serves rewarded,
+     * interstitial and banner ads in the Android app. The AndroidManifest APPLICATION_ID is the owner's own
+     * AdMob app id again (needed by the AdMob plugin for Google's consent form, and by LevelPlay's AdMob adapter).
      * Web portals keep their own ads (Poki / Playgama / CrazyGames); provider only applies to the app.
      * After changing provider: node HSCore/tools/setup.js, npm install, npx cap sync android.
      */
     ads: {
-      provider: "yodo1",
+      provider: "ironsource",
       /** Banner (HSCore.Ads.showBanner, via assets/js/adBanner.js): home + map screens only, never in play.
        *  minLevel (read by the game, not HSCore): only once the player has finished this level, like interstitials.
        *  Remote Config game.ads.bannerMinLevel overrides it (assets/js/remoteTuning.js). */
       banner: { enabled: true, position: "bottom", minLevel: 6 },
-      /** Yodo1 MAS (HSCore/plugins/ads-yodo1). Placements are optional MAS placement ids. */
+      /** Unity LevelPlay / ironSource (HSCore/plugins/ads-ironsource): app key + ad unit ids from the LevelPlay dashboard. */
+      ironsource: {
+        appKeyAndroid: "2a6c220fd",
+        bannerIdAndroid: "aqu44hak7oh67s7r",
+        interstitialIdAndroid: "mgsfiicmuzu06yrs",
+        rewardedIdAndroid: "x5hsm8n95ol630w4",
+        appKeyIos: "", rewardedIdIos: "", interstitialIdIos: "", bannerIdIos: "",
+        testSuite: false, // dev builds: HSCore.Ads.openDebugger() opens the LevelPlay Test Suite
+      },
+      /** Yodo1 MAS (2026-12-08 to 2026-12-10, unused now). Placements are optional MAS placement ids. */
       yodo1: {
         appKeyAndroid: "kQuu3Jfdbd",
         appKeyIos: "",
         rewardedPlacement: "", interstitialPlacement: "", bannerPlacement: "",
       },
       /**
-       * Old AdMob units (until 2026-12-08). Not used for ads any more: provider is "yodo1". The AdMob
+       * Old AdMob units (until 2026-12-08). Not used for ads any more: provider is "ironsource". The AdMob
        * plugin stays installed only for Google's consent form (privacy.consentFlow "hscore").
        */
       admob: {
@@ -69,7 +79,7 @@
       /**
        * Between-level ads (Next Level, Map from the win screen, Retry): only after the player has finished
        * level 6 (owner, 2026-12-08). No other pacing (HSCore df8a7ef: each rule is opt-in), so from then on one
-       * at every break. Poki / Playgama / CrazyGames pace their own; Yodo1's dashboard can cap frequency too.
+       * at every break. Poki / Playgama / CrazyGames pace their own; LevelPlay's dashboard can cap frequency too.
        * Older pacing, to bring back if needed: everyLevels: 2, minGapSec: 75, afterRewardedGapSec: 45.
        */
       interstitial: { enabled: true, minLevel: 6 },

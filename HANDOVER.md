@@ -26,6 +26,20 @@ manifest, real ad units, `ads.admob.testing: false`; the owner's phone is an AdM
 project `tug-and-spool---arrow` (`android/app/google-services.json`). Owner confirmed version 10 on the
 phone (S25 Ultra): smooth, transitions good. How to make a release build: `store/play/PLAY_CONSOLE_SETUP.md` §8.
 
+**Ad network: Unity LevelPlay / ironSource (2026-12-10, replaces Yodo1 MAS).** `hscore.config.js`
+`ads.provider: "ironsource"`, block `ads.ironsource`: app key `2a6c220fd`, banner `aqu44hak7oh67s7r`,
+interstitial `mgsfiicmuzu06yrs`, rewarded `x5hsm8n95ol630w4` (Android only). Plugin `HSCore/plugins/ads-ironsource`
+(LevelPlay SDK 9.8.0; `setup.js` swapped `@hscore/ads-yodo1` for `@hscore/ads-ironsource`). Manifest `APPLICATION_ID`
+is the owner's own AdMob app id again (`ca-app-pub-2355136911810440~2596036762`, Yodo1's id removed): the AdMob
+plugin needs it for Google's consent form (`consentFlow` stays `"hscore"`, LevelPlay has no consent flow of its own).
+No extra mediation adapters yet: only ironSource Ads demand. To add networks turned on in LevelPlay (AdMob, Unity
+Ads, Meta…), add their adapters to `android/app/build.gradle` as LevelPlay's integration page lists them.
+`adLog.js` already knows `HSAdsIronSource`. Still to do: app-ads.txt lines for LevelPlay/ironSource, Play Data
+safety for LevelPlay, a phone test (rewarded, interstitial, banner, `HSCore.Ads.openDebugger()` with
+`testSuite: true` in a dev build), then a new version code. The Yodo1 notes below are history.
+**Version code 12 built 2026-12-11** (LevelPlay, signed AAB 17 MB + APK 21 MB): release again, `adLog.js` back in
+`build.dropScripts` and out of `build.copy`, no console forwarding, no DBG panel. Not uploaded yet.
+
 **Ad network: Yodo1 MAS (2026-12-08, was AdMob).** `hscore.config.js` `ads.provider: "yodo1"`, app key in
 `ads.yodo1`, manifest `APPLICATION_ID` = the AdMob app id MAS gave (`ca-app-pub-5784311004955543~1631133983`).
 HSCore on develop `2001e7a` (Yodo1 + banners). Rewarded, interstitial **and banner** come from Yodo1 through
@@ -86,7 +100,9 @@ Probe: `node tools/perfWin.mjs [--app|--low] [--cpu 4]`. Not built into an APK y
 2. Play Console forms: privacy policy URL, content rating, target audience 13+, **Data safety** (AdMob +
    Firebase Analytics + Crashlytics), then closed testing (12 testers, 14 days) — `store/play/PLAY_CONSOLE_SETUP.md`.
 3. Not decided: CrazyGames build (privacy flow currently runs there too; owner: keep it on for now).
-4. Nice to have: rating prompt (in-app review API), cloud save, favicon, tablet screenshots, promo video,
+4. **In-app purchases (future update, planned 2026-12-11, not built):** `IAP_PLAN.md` (Remove Ads, Starter
+   Pack, Coin Shop, fail-screen Continue pack, then Button Jar / premium skins, then pass / VIP).
+5. Nice to have: rating prompt (in-app review API), cloud save, favicon, tablet screenshots, promo video,
    USPTO check for the name. Performance ideas left: `PERFORMANCE_PLAN.md` Step 4 (adaptive quality).
 
 **Earlier (2026-12-04)** (details in the sections named):
