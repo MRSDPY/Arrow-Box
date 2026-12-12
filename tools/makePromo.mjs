@@ -137,14 +137,20 @@ async function navigate(url) {
 async function listVideos() {
   await navigate(BASE + '/promo/encoder.html');
   await evaluate(fs.readFileSync(path.join(ROOT, 'promo', 'videos.js'), 'utf8'));
-  return evaluate('Object.entries(PromoVideos).map(([k, v]) => [k, v.title, !!v.landscape])');
+  // [id, title, landscape (false | true = 16:9 ad stage | 'native' = the game's own landscape layout), options]
+  return evaluate('Object.entries(PromoVideos).map(([k, v]) => [k, v.title, v.landscape || false, { silent: !!v.silent, bitrate: v.bitrate || null, group: v.group || null, view: v.view || null }])');
 }
 
-async function render(id, landscape) {
-  const land = LANDSCAPE || landscape;
-  VIEW = land ? LANDSCAPE_VIEW : PORTRAIT_VIEW;
+async function render(id, landscape, vo) {
+  vo = vo || {};
+  // 'native': 1920x1080 of the game itself in its landscape layout (CrazyGames previews), no ad stage
+  const native = landscape === 'native';
+  const land = !native && (LANDSCAPE || landscape);
+  VIEW = land || native ? LANDSCAPE_VIEW : PORTRAIT_VIEW;
+  // a video's own CSS size (x 2.5 = output pixels), e.g. view: [432, 648] = 1080x1620 (2:3, CrazyGames portrait)
+  if (vo.view) VIEW = { ...VIEW, width: vo.view[0], height: vo.view[1] };
   await cdp('Emulation.setDeviceMetricsOverride', VIEW);
-  console.log(`\n▶ ${id} (${FPS} fps${DRAFT ? ', draft' : ''}${land ? ', 16:9' : ''})`);
+  console.log(`\n▶ ${id} (${FPS} fps${DRAFT ? ', draft' : ''}${land ? ', 16:9' : native ? ', 16:9 game' : ''}${vo.silent ? ', silent' : ''})`);
   const name = id + (LANDSCAPE && !landscape ? '-16x9' : '');
   const dir = path.join(OUT, name + '-frames');
   fs.rmSync(dir, { recursive: true, force: true });
@@ -211,7 +217,7 @@ async function render(id, landscape) {
     frameUrl: '/promo/out/' + name + '-frames/',
     audio: info.audio.map((e) => ({ ...e, t: e.t - shift })),
     music: info.music.map((m) => ({ ...m, t: Math.max(0, m.t - shift) })),
-    out: 'promo/out/' + name + '.mp4', bitrate: DRAFT ? 8e6 : null
+    out: 'promo/out/' + name + '.mp4', bitrate: DRAFT ? 8e6 : vo.bitrate, silent: !!vo.silent
   };
   const log = await evaluate(`encodePromo(${JSON.stringify(cfg)})`);
   log.forEach((l) => console.log('  ' + l));
@@ -266,15 +272,16 @@ async function main() {
 
     const all = await listVideos();
     if (!ids.length) {
-      console.log('Videos:\n' + all.map(([k, t, l]) => `  ${k.padEnd(22)} ${l ? '[16:9] ' : ''}${t}`).join('\n') + '\n\nnode tools/makePromo.mjs <id>|all|all16x9 [--fps 30] [--draft] [--keep] [--landscape]');
+      console.log('Videos:\n' + all.map(([k, t, l]) => `  ${k.padEnd(22)} ${l ? '[16:9] ' : ''}${t}`).join('\n') + '\n\nnode tools/makePromo.mjs <id>|all|all16x9|crazygames [--fps 30] [--draft] [--keep] [--landscape]');
       return;
     }
-    const list = ids.includes('all') ? all.filter((v) => !v[2]).map(([k]) => k)
-      : ids.includes('all16x9') ? all.filter((v) => v[2]).map(([k]) => k) : ids;
+    const list = ids.includes('all') ? all.filter((v) => !v[2] && !v[3].group).map(([k]) => k)
+      : ids.includes('all16x9') ? all.filter((v) => v[2] === true).map(([k]) => k)
+      : ids.includes('crazygames') ? all.filter((v) => v[3].group === 'crazygames').map(([k]) => k) : ids;
     for (const id of list) {
       const v = all.find(([k]) => k === id);
       if (!v) throw new Error('unknown video ' + id);
-      await render(id, v[2]);
+      await render(id, v[2], v[3]);
     }
   } finally {
     try { ws && ws.close(); } catch (_) {}

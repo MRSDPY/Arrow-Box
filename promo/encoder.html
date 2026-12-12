@@ -202,8 +202,8 @@ const dinf = () => box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1)));
 
 function buildMoov(v, a, vOff, aOff) {
   const vDur = v.chunks.length * v.delta; // in v.timescale
-  const aDur = a.durs.reduce((s, d) => s + d, 0);
-  const movieDur = Math.round(Math.max(vDur / v.timescale, aDur / a.sr) * 1000);
+  const aDur = a ? a.durs.reduce((s, d) => s + d, 0) : 0;
+  const movieDur = Math.round(Math.max(vDur / v.timescale, a ? aDur / a.sr : 0) * 1000);
   const mvhd = full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(movieDur), u32(0x00010000), u16(0x0100), zeros(10), ...MATRIX, zeros(24), u32(3));
   const avc1 = box('avc1', zeros(6), u16(1), zeros(16), u16(v.width), u16(v.height), u32(0x00480000), u32(0x00480000), u32(0), u16(1), zeros(32), u16(0x0018), u16(0xffff), box('avcC', v.avcC));
   const vtrak = box('trak',
@@ -213,6 +213,8 @@ function buildMoov(v, a, vOff, aOff) {
       full('hdlr', 0, 0, u32(0), str('vide'), zeros(12), str('VideoHandler\0')),
       box('minf', full('vmhd', 0, 1, zeros(8)), dinf(),
         stbl(avc1, v.chunks.map(() => v.delta), v.chunks.map((c) => c.data.length), vOff, v.chunks.map((c, i) => (c.key ? i + 1 : 0)).filter(Boolean)))));
+  // silent video (cfg.silent, e.g. CrazyGames previews): no sound track at all
+  if (!a) return box('moov', mvhd, vtrak);
   const dsi = desc(5, a.asc);
   const dcd = desc(4, cat([u8(0x40, 0x15), u8(0, 0, 0), u32(256000), u32(192000), dsi]));
   const esd = desc(3, cat([u16(1), u8(0), dcd, desc(6, u8(2))]));
@@ -229,14 +231,15 @@ function buildMoov(v, a, vOff, aOff) {
 
 function mux(v, a) {
   const ftyp = box('ftyp', str('isom'), u32(512), str('isom'), str('iso2'), str('avc1'), str('mp41'));
-  const zeroV = v.chunks.map(() => 0), zeroA = a.chunks.map(() => 0);
+  const aChunks = a ? a.chunks : [];
+  const zeroV = v.chunks.map(() => 0), zeroA = aChunks.map(() => 0);
   const moovLen = buildMoov(v, a, zeroV, zeroA).length;
   let pos = ftyp.length + moovLen + 8;
   const vOff = v.chunks.map((c) => { const o = pos; pos += c.data.length; return o; });
-  const aOff = a.chunks.map((c) => { const o = pos; pos += c.data.length; return o; });
+  const aOff = aChunks.map((c) => { const o = pos; pos += c.data.length; return o; });
   const moov = buildMoov(v, a, vOff, aOff);
   const mdatLen = pos - ftyp.length - moovLen;
-  return new Blob([ftyp, moov, cat([u32(mdatLen), str('mdat')]), ...v.chunks.map((c) => c.data), ...a.chunks.map((c) => c.data)], { type: 'video/mp4' });
+  return new Blob([ftyp, moov, cat([u32(mdatLen), str('mdat')]), ...v.chunks.map((c) => c.data), ...aChunks.map((c) => c.data)], { type: 'video/mp4' });
 }
 
 // play the written file back: duration, size, and that both tracks decode
@@ -261,16 +264,19 @@ window.verifyPromo = async (url) => {
 window.encodePromo = async (cfg) => {
   log = [];
   const t0 = performance.now();
-  const mix = await mixAudio(cfg);
-  say('audio mixed ' + Math.round(performance.now() - t0) + 'ms');
-  const au = await encodeAudio(mix);
-  say('audio encoded: ' + au.chunks.length + ' frames');
+  let au = null;
+  if (!cfg.silent) {
+    const mix = await mixAudio(cfg);
+    say('audio mixed ' + Math.round(performance.now() - t0) + 'ms');
+    au = await encodeAudio(mix);
+    say('audio encoded: ' + au.chunks.length + ' frames');
+  } else say('silent: no audio track');
   const vi = await encodeVideo(cfg);
   say('video encoded: ' + vi.chunks.length + ' frames in ' + Math.round(performance.now() - t0) + 'ms');
   const timescale = cfg.fps * 1000;
   const blob = mux(
     { chunks: vi.chunks, avcC: vi.avcC, width: cfg.width, height: cfg.height, timescale, delta: 1000 },
-    { chunks: au.chunks, asc: au.asc, sr: SR, durs: au.chunks.map((c) => Math.round(((c.dur || (1024 * 1e6) / SR) * SR) / 1e6)) }
+    au && { chunks: au.chunks, asc: au.asc, sr: SR, durs: au.chunks.map((c) => Math.round(((c.dur || (1024 * 1e6) / SR) * SR) / 1e6)) }
   );
   const res = await fetch('/__save?file=' + encodeURIComponent(cfg.out), { method: 'POST', body: blob });
   say('saved ' + blob.size + ' bytes: ' + res.status);

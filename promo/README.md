@@ -48,6 +48,18 @@ S:\AndroidDev\node\node.exe tools\makePromo.mjs ad-fail-then-win   # one 16:9 ad
 S:\AndroidDev\node\node.exe tools\makePromo.mjs all16x9            # every 16:9 ad
 ```
 
+### CrazyGames preview videos (silent, gameplay only)
+
+CrazyGames needs a landscape AND a portrait preview: 1080p, 15-20 s, max 50 MB, **no sound**, no captions /
+"Play now" / logo intro / end card / mouse cursor, opening like the cover. `cg-landscape` (1920x1080, the game's
+own landscape layout, not the ad stage: `landscape: 'native'`) and `cg-portrait` (1080x1620, 2:3: CrazyGames refuses 9:16) play Octopus
+(level 49, the picture on the covers), show its reveal, then cut to Peacock (level 100) until 18.5 s.
+Options used: `silent: true` (no audio track in the MP4), `bitrate: 12e6` (about 28 MB), `group: 'crazygames'`.
+
+```powershell
+S:\AndroidDev\node\node.exe tools\makePromo.mjs crazygames   # -> promo\out\cg-landscape.mp4 + cg-portrait.mp4
+```
+
 Every video ends on the same end card: app icon, logo, a tagline, a pulsing **PLAY FREE** button that
 the hand taps, and a store line under it.
 

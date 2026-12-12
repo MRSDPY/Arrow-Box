@@ -617,5 +617,41 @@
     }
   };
 
+  // ---------------------------------------------------------------- CrazyGames preview videos
+  // CrazyGames rules (docs.crazygames.com/requirements/game-covers): 15-20 s (cut at 20), max 50 MB,
+  // NO sound, no "Play now" / promo text, no logo intro or black screen, no black bars, no mouse cursor,
+  // landscape AND portrait 1080p, the opening frame should look like the cover. So: pure gameplay from
+  // the first frame, no captions and no end card; the same level as the covers (Octopus) so the video
+  // opens like the cover and ends on the picture. Render: node tools/makePromo.mjs crazygames
+  async function crazyPreview(D) {
+    const LV = 49; // Octopus, the picture on the CrazyGames covers
+    const T = 18.5; // total length in seconds (inside 15-20)
+    await D.level(LV, { banner: false, reveal: true });
+    D.meta.level = LV;
+    await D.rec(null);
+    const t0 = performance.now() / 1000;
+    const elapsed = () => performance.now() / 1000 - t0;
+    // the whole screen from the first frame (no zoom: the HUD stays in view, like the real game)
+    D.handStart();
+    await D.playPlan(Infinity, { speed: 1.2, move: 0.22, gap: 0.08, maxTime: 9.5 });
+    // still playing after ~9.5 s: one quick cut so the reveal always fits
+    if (D.game().state.status === 'playing' && D.ropes().length > 7) await D.jumpCut(6);
+    await D.finish({ speed: 1.3, move: 0.2 });
+    D.showHand(false);
+    await D.wait(2.6); // the picture reveal (the game's own win animation)
+    // then straight into a big colourful board, played until the planned length (no still ending)
+    D.flash('#fff', 0.28);
+    await D.level(100, { banner: false, reveal: true }); // Peacock, 6 colours
+    D.showHand(true);
+    await D.playPlan(Infinity, { speed: 1.3, move: 0.2, gap: 0.06, maxTime: Math.max(0.5, T - elapsed()) });
+    while (elapsed() < T) await D.wait(1 / 30);
+    D.stopRecording();
+  }
+  V['cg-landscape'] = { title: 'CrazyGames preview 16:9 (silent, gameplay only)', group: 'crazygames',
+    landscape: 'native', silent: true, bitrate: 12e6, run: crazyPreview };
+  // CrazyGames wants portrait as 2:3 (1080x1620), not 9:16: the game lays itself out for that screen
+  V['cg-portrait'] = { title: 'CrazyGames preview 2:3 (silent, gameplay only)', group: 'crazygames',
+    view: [432, 648], silent: true, bitrate: 12e6, run: crazyPreview };
+
   global.PromoVideos = V;
 })(window);

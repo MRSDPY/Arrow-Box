@@ -8,6 +8,9 @@ corner stays empty for CrazyGames' label).
 Form answers: engine HTML5 · desktop + mobile · progress save "LocalStorage (APS)" · tools: Claude ·
 Google Play link + downloads · Marketing creatives URL: optional (Drive folder with `promo/out/*.mp4` + covers).
 
+Preview videos (required): `promo/out/cg-landscape.mp4` (1920x1080) and `promo/out/cg-portrait.mp4` (1080x1620, 2:3),
+silent, 18.5 s, gameplay only. Re-render: `S:\AndroidDev\node\node.exe tools\makePromo.mjs crazygames` (see `promo/README.md`).
+
 ## Description
 
 Tug & Spool is a relaxing arrow puzzle with a twist: every arrow is a rope!
