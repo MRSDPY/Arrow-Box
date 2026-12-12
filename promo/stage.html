@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!--
+  16:9 stage for landscape ad videos (tools/makePromo.mjs, videos with landscape: true or --landscape).
+  The real game runs unchanged in a portrait iframe (432 x 768, shown at full height in the middle);
+  the director (promo/director.js, inside the game frame) puts the side captions, the brand panel
+  and the end card on #pdStage here. Both pages share one virtual clock (promo/vclock.js).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Tug &amp; Spool promo stage</title>
+<style>
+  @font-face { font-family: 'Fredoka'; src: url('../assets/Fonts/Fredoka-Medium.ttf') format('truetype'); font-weight: 500; }
+  @font-face { font-family: 'Fredoka'; src: url('../assets/Fonts/Fredoka-SemiBold.ttf') format('truetype'); font-weight: 600; }
+  @font-face { font-family: 'Fredoka'; src: url('../assets/Fonts/Fredoka-Bold.ttf') format('truetype'); font-weight: 700; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Fredoka', sans-serif; }
+  body {
+    background:
+      radial-gradient(circle at 20% 15%, rgba(255,255,255,0.16) 0 2px, transparent 3px) 0 0 / 30px 30px,
+      radial-gradient(circle at 70% 60%, rgba(255,255,255,0.10) 0 2px, transparent 3px) 0 0 / 30px 30px,
+      radial-gradient(ellipse at 50% 40%, #4FA6FF 0%, #2E7FE8 45%, #1A4FB0 100%);
+  }
+  /* game column: 432 x 768 CSS px scaled to the full 432 px stage height */
+  #gameBox { position: absolute; top: 0; left: 50%; width: 243px; height: 432px; margin-left: -121.5px; overflow: hidden;
+    box-shadow: 0 0 0 3px rgba(255,255,255,0.85), 0 0 40px rgba(6, 20, 60, 0.55); }
+  #game { width: 432px; height: 768px; border: 0; display: block; transform: scale(0.5625); transform-origin: 0 0; }
+  #pdStage { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }
+  #sprites { position: absolute; width: 0; height: 0; overflow: hidden; }
+</style>
+</head>
+<body>
+<div id="gameBox"><iframe id="game" scrolling="no"></iframe></div>
+<div id="pdStage"></div>
+<div id="sprites"></div>
+<script>
+  // the game frame gets the same ?promo= query (vclock.js only runs on promo pages)
+  document.getElementById('game').src = '../index.html' + location.search;
+</script>
+</body>
+</html>

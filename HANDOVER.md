@@ -111,6 +111,10 @@ Probe: `node tools/perfWin.mjs [--app|--low] [--cpu 4]`. Not built into an APK y
   has its own "Continue?" row; missing `Platform` methods become no-ops (a stale cached file once made
   tapped ropes vanish).
 
+**Marketing (2026-12-05):** `MARKETING_PLAN.md` (hooks, free channels, ads). Hook / ad videos are rendered from
+the real game by `tools/makePromo.mjs` (`promo/README.md`): 6 vertical 1080x1920 60 fps MP4s with game audio in
+`promo/out/` (git-ignored). `promo/` is dev-only, never copied into builds.
+
 **Open items, in order:**
 1. GDPR: no longer through AdMob's message (custom consent popup since 2026-12-11, see the top). Make sure
    AdMob / Google bidding is OFF in the LevelPlay dashboard; test the popup on a phone (EU time zone / VPN).

@@ -248,30 +248,36 @@ Full description (Google indexes it; aim for the key phrase 2–4 times, no keyw
 Play's metadata policy treats as spam):
 
 ```
-Tug & Spool is a relaxing arrow puzzle with a twist: every arrow is a rope.
+Tug & Spool is a relaxing arrow puzzle with a twist: every arrow is a rope. Tap a rope, pull it free, and wind it onto its spool to reveal a hand-stitched picture.
 
-Tap a rope and, if nothing blocks its way, it slides off the board and winds onto the spool of the same color. Plan your moves: only a few spools are open at a time, and ropes without a match wait on the pins. Fill the pins and the level is lost, so think before you tug!
+If you like arrow escape games, untangle puzzles, or yarn and thread sort games, this cozy brain teaser is for you.
 
-Clear the board and the shape reveals a hand-stitched picture for your album.
+HOW IT WORKS
+Tap a rope arrow and it slides off the board in the direction it points, if nothing blocks the way. It winds onto the spool of the same color. Only a few spools are open at a time, and ropes without a match wait on the pins. Fill the pins and the level is lost, so plan every tug! Blocked ropes bump and spring back, so look for a free rope first.
 
-HOW TO PLAY
-• Tap a rope arrow to pull it in the direction it points
-• Blocked? It bumps and springs back, no penalty
-• Match ropes to the spool of their color
-• Clear every rope to reveal the picture
+Clear the whole board and the shape turns into a picture for your album.
 
-FEATURES
-• 100 hand-made levels across 10 worlds, from easy to brain-twisting
-• A fresh take on the classic arrow puzzle and arrow escape games
-• Collect pictures in your album: hearts, cats, rockets and more
+WHY YOU'LL LOVE THIS ARROW PUZZLE
+• 100 hand-made levels across 10 worlds, from gentle warm-ups to brain-twisting challenges
+• Simple one-tap controls that anyone can learn in seconds
+• Satisfying rope, spool and thread animations with a calm sewing theme
+• Collect pictures in your album: hearts, cats, foxes, penguins, peacocks and more
+• New mechanics as you go: scissors, thimbles, pincushions, gift boxes and a sewing machine
 • Helpful boosters: Hint, Scissors, extra Pin, Reveal, Magnet and Shuffle
-• Earn coins by playing, daily rewards and new thread skins
-• Calm sewing theme with satisfying rope and spool animations
+• Earn coins just by playing, plus daily rewards, lucky spin and new thread skins
 
-If you like arrow puzzles, untangle games or yarn and thread sort puzzles, pull the first rope and see what picture is hiding inside!
+A PUZZLE FOR EVERY MOOD
+Short on time? Clear a quick level while you wait. Want to unwind? Settle in and untangle your way through a whole world. Every level is a small logic puzzle: look at the board, find the free rope, and think a few moves ahead.
+
+FOR FANS OF
+Arrow puzzles, tap puzzles, escape puzzles, rope and knot games, untangle games, yarn and thread sort puzzles, pixel art and picture reveal games.
+
+Pull the first rope and see what picture is hiding inside. Download Tug & Spool and start your arrow puzzle adventure today!
 ```
-("arrow puzzle" ×3, "arrow" ×6, ~1168 of 4,000 chars.) Verify before publishing: level/world count,
-and that every listed feature is in the release build.
+("arrow puzzle" x4, ~1842 of 4,000 chars; expanded 2026-12-05 from a ~1,170 char draft because Play indexes the full description.)
+Verify before publishing: level/world count, that every listed mechanic and booster is in the release build, and that
+"Blocked ropes bump and spring back" is accurate (on heart levels a bump costs a heart, so the old "no penalty" claim was dropped).
+Add localized descriptions for the approved locales.
 
 ### App Store
 
