@@ -30,15 +30,32 @@ phone (S25 Ultra): smooth, transitions good. How to make a release build: `store
 `ads.provider: "ironsource"`, block `ads.ironsource`: app key `2a6c220fd`, banner `aqu44hak7oh67s7r`,
 interstitial `mgsfiicmuzu06yrs`, rewarded `x5hsm8n95ol630w4` (Android only). Plugin `HSCore/plugins/ads-ironsource`
 (LevelPlay SDK 9.8.0; `setup.js` swapped `@hscore/ads-yodo1` for `@hscore/ads-ironsource`). Manifest `APPLICATION_ID`
-is the owner's own AdMob app id again (`ca-app-pub-2355136911810440~2596036762`, Yodo1's id removed): the AdMob
-plugin needs it for Google's consent form (`consentFlow` stays `"hscore"`, LevelPlay has no consent flow of its own).
-No extra mediation adapters yet: only ironSource Ads demand. To add networks turned on in LevelPlay (AdMob, Unity
-Ads, Meta…), add their adapters to `android/app/build.gradle` as LevelPlay's integration page lists them.
+is the owner's own AdMob app id (`ca-app-pub-2355136911810440~2596036762`); unused since the custom consent flow
+below (no Google Mobile Ads SDK in the app any more), harmless to keep.
+Owner turned on **Unity Ads** and **Meta Audience Network** as mediated networks in the LevelPlay dashboard
+(2026-12-11). Both are named in the consent popup (`privacy.custom.networks`). Their adapters are **not** in
+`android/app/build.gradle` yet (owner: not now); without them LevelPlay serves only ironSource Ads demand.
+When added: take the versions from LevelPlay's integration page for SDK 9.8.0, plus app-ads.txt lines + Data safety.
+
+**Own GDPR consent popup (2026-12-11, HSCore develop `e0a018a`).** AdMob and Yodo1 were never approved, so the
+game serves **no Google ads** and asks for consent itself: `privacy.consentFlow: "custom"`, `privacy.custom`
+(regions auto = EEA/UK/CH by time zone + locale, version 1, renewDays 365, declined "contextual" = Reject still
+shows ads, just not personalized), `ads.childProvider: "none"`. `setup.js` removed `@capacitor-community/admob`
+(and `cap sync` the native module). The popup is `assets/js/consentPopup.js` (`HSCore.Privacy.setConsentUI`, drawn
+in HSCore's card so it gets the craft theme; CSS `.tug-consent` in `index.html`): what is collected, ad partner
+(HSCore names ironSource from `ads.provider`) + privacy policy links, Accept / Reject side by side and equal. HSCore's
+"Help us improve" analytics card follows it. Settings > Privacy > "Privacy settings" reopens it with "Your choice
+now". The answer goes to LevelPlay as `hasConsent` / `doNotSell`. Tested in the browser with
+`privacy.ump.debugGeography: "EEA"` (forces the region in this mode; keep `""` for release).
+**Rules that keep this legal (Google's policy):** never add an AdMob / Google Ad Manager adapter and keep **AdMob /
+Google bidding OFF in the LevelPlay dashboard**; adding any mediated network = list it in `privacy.custom.networks`
+(name + privacyUrl) and raise `privacy.custom.version` (everyone is asked again). Expect lower EEA revenue.
 `adLog.js` already knows `HSAdsIronSource`. Still to do: app-ads.txt lines for LevelPlay/ironSource, Play Data
 safety for LevelPlay, a phone test (rewarded, interstitial, banner, `HSCore.Ads.openDebugger()` with
 `testSuite: true` in a dev build), then a new version code. The Yodo1 notes below are history.
 **Version code 12 built 2026-12-11** (LevelPlay, signed AAB 17 MB + APK 21 MB): release again, `adLog.js` back in
-`build.dropScripts` and out of `build.copy`, no console forwarding, no DBG panel. Not uploaded yet.
+`build.dropScripts` and out of `build.copy`, no console forwarding, no DBG panel. **Rebuilt 2026-12-11 (still version
+code 12)** with the custom consent popup and no AdMob plugin: signed AAB 12 MB + APK 12 MB. Not uploaded yet.
 
 **Ad network: Yodo1 MAS (2026-12-08, was AdMob).** `hscore.config.js` `ads.provider: "yodo1"`, app key in
 `ads.yodo1`, manifest `APPLICATION_ID` = the AdMob app id MAS gave (`ca-app-pub-5784311004955543~1631133983`).
@@ -95,8 +112,8 @@ Probe: `node tools/perfWin.mjs [--app|--low] [--cpu 4]`. Not built into an APK y
   tapped ropes vanish).
 
 **Open items, in order:**
-1. AdMob > Privacy & messaging: publish the **European regulations** (GDPR) message (+ US states).
-   Test with a VPN to an EU country (see §10).
+1. GDPR: no longer through AdMob's message (custom consent popup since 2026-12-11, see the top). Make sure
+   AdMob / Google bidding is OFF in the LevelPlay dashboard; test the popup on a phone (EU time zone / VPN).
 2. Play Console forms: privacy policy URL, content rating, target audience 13+, **Data safety** (AdMob +
    Firebase Analytics + Crashlytics), then closed testing (12 testers, 14 days) — `store/play/PLAY_CONSOLE_SETUP.md`.
 3. Not decided: CrazyGames build (privacy flow currently runs there too; owner: keep it on for now).

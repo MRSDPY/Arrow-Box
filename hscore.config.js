@@ -38,6 +38,8 @@
      */
     ads: {
       provider: "ironsource",
+      /** consentFlow "custom" needs it: no AdMob fallback for children (audience "general" has none anyway). */
+      childProvider: "none",
       /** Banner (HSCore.Ads.showBanner, via assets/js/adBanner.js): home + map screens only, never in play.
        *  minLevel (read by the game, not HSCore): only once the player has finished this level, like interstitials.
        *  Remote Config game.ads.bannerMinLevel overrides it (assets/js/remoteTuning.js). */
@@ -58,8 +60,8 @@
         rewardedPlacement: "", interstitialPlacement: "", bannerPlacement: "",
       },
       /**
-       * Old AdMob units (until 2026-12-08). Not used for ads any more: provider is "ironsource". The AdMob
-       * plugin stays installed only for Google's consent form (privacy.consentFlow "hscore").
+       * Old AdMob units (until 2026-12-08). Not used: provider is "ironsource" and, since 2026-12-11,
+       * privacy.consentFlow is "custom" (no Google ads at all), so setup.js removes the AdMob plugin.
        */
       admob: {
         testing: false,
@@ -106,7 +108,27 @@
       childAge: 13,
       consentAge: 16,
       askAnalytics: true,
-      /** Testing only (dev builds): debugGeography "EEA" = simulated consent form. Keep empty for release. */
+      /**
+       * "custom" (2026-12-11): our own GDPR popup (assets/js/consentPopup.js, HSCore.Privacy.setConsentUI). Allowed
+       * only because the game serves NO Google ads: LevelPlay with no AdMob / Google adapter in
+       * android/app/build.gradle and AdMob / Google bidding OFF in the LevelPlay dashboard. Guide: HSCore/docs/ads.md
+       * "Your own consent popup". Adding a mediated network: list it in custom.networks and raise custom.version.
+       */
+      consentFlow: "custom",
+      custom: {
+        regions: "auto",        // EEA / UK / CH by time zone + locale
+        version: 1,             // raise by 1 to ask everyone again (new ad network...)
+        renewDays: 365,
+        declined: "contextual", // Reject = ads that are not personalized
+        // ironSource is named by HSCore (ads.provider). Mediated networks turned on in the LevelPlay dashboard
+        // (2026-12-11): listed so the popup names them. Adding one after release: list it AND raise version.
+        networks: [
+          { name: "Unity Ads", privacyUrl: "https://unity.com/legal/game-player-and-app-user-privacy-policy" },
+          { name: "Meta Audience Network", privacyUrl: "https://www.facebook.com/privacy/policy/" },
+        ],
+        doNotSellSetting: true, // Settings > Privacy: "Do not sell or share my info" outside GDPR regions
+      },
+      /** Testing only (dev builds): debugGeography "EEA" / "NOT_EEA" forces the region. Keep empty for release. */
       ump: { debugGeography: "", testDeviceIds: [] },
     },
 
@@ -165,6 +187,7 @@
         "assets/js/quality.js",
         "assets/js/platform.js",
         "assets/js/adBanner.js",
+        "assets/js/consentPopup.js",
         "assets/js/remoteTuning.js",
         "assets/js/adRewards.js",
         "assets/js/homeScene.js",

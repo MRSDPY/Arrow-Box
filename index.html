@@ -845,6 +845,17 @@
     }
     .hs-pv-btn.is-primary { background: linear-gradient(180deg, #5AF0AE, #1DC07B); color: #FFFFFF; box-shadow: 0 5px 0 #138F5B; }
     .hs-pv-btn.is-secondary { background: linear-gradient(180deg, #FFF7E6, #EAD7B4); color: #7A4A1C; text-shadow: none; box-shadow: 0 5px 0 #B98A52; outline-color: rgba(150,100,50,0.45); }
+    /* our GDPR card (assets/js/consentPopup.js): Accept / Reject side by side, same size and style */
+    .tug-consent .hs-pv-card { width: min(100%, 360px); }
+    .tug-consent .hs-pv-text { text-align: left; font-size: 15px; line-height: 1.4; }
+    .tug-consent .hs-pv-text p { margin: 0 0 8px; }
+    .tug-consent .tc-list { margin: 0 0 8px; padding-left: 22px; color: #5E3410; font-weight: 600; }
+    .tug-consent .tc-list li { margin: 2px 0; }
+    .tug-consent .tc-list li::marker { color: #1DC07B; }
+    .tug-consent .tc-now { padding: 6px 10px; border: 2px dashed #E0BE8A; border-radius: 12px; background: #FFFDF7; color: #5E3410; font-weight: 600; }
+    .tug-consent .tc-links { font-size: 13px; }
+    .tug-consent .hs-pv-actions { flex-direction: row; }
+    .tug-consent .hs-pv-actions .hs-pv-btn { flex: 1 1 0; min-width: 0; }
     .hs-pv-btn.is-danger { background: linear-gradient(180deg, #FF8A9E, #EE3E5E); box-shadow: 0 5px 0 #A8183A; text-shadow: 0 2px 0 rgba(110,0,30,0.45); }
     .reward-line { background: linear-gradient(180deg, #FFF4D6, #FFDF94); border: 2px solid #D69A3C; box-shadow: 0 3px 0 #B9740C; }
 
@@ -1566,6 +1577,7 @@
   <script src="assets/js/remoteTuning.js"></script>
   <script src="assets/js/platform.js"></script>
   <script src="assets/js/adBanner.js"></script>
+  <script src="assets/js/consentPopup.js"></script>
   <script src="assets/js/adLog.js"></script>
   <script src="assets/js/homeScene.js"></script>
   <script src="assets/js/uiFx.js"></script>
