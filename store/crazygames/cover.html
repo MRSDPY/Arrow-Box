@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<!--
+  CrazyGames cover images. One page, three layouts: cover.html?f=landscape (1920x1080), ?f=portrait (800x1200),
+  ?f=square (800x800). Rendered by tools/crazyCovers.mjs (headless Edge/Chrome, needs the dev server on :8080).
+  Same art as the Play feature graphic (store/play/feature.html): logo from index.html, a real board
+  (store/play/raw/feature-octopus.png), the picture it reveals drawn by ArrowRenderer.
+  CrazyGames puts a label in the TOP-LEFT corner ("Show label zone"): keep that corner empty.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: 'Fredoka'; src: url('../../assets/Fonts/Fredoka-Bold.ttf') format('truetype'); font-weight: 700; }
+  html, body { margin: 0; overflow: hidden; }
+  body {
+    position: relative; font-family: 'Fredoka', sans-serif;
+    background:
+      radial-gradient(circle at var(--gx) var(--gy), rgba(255, 240, 200, 0.42), rgba(255,255,255,0) 36%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0 3px, transparent 3px 11px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 3px, transparent 3px 11px),
+      radial-gradient(ellipse at 60% 40%, #5AAEFF 0%, #2E6BE3 50%, #16237C 100%);
+  }
+  .abs { position: absolute; }
+  .dots { inset: 0; background: radial-gradient(circle, rgba(255,255,255,0.10) 0 4px, transparent 5px) 0 0 / 64px 64px; }
+  .rays { width: 2400px; height: 2400px; margin: -1200px 0 0 -1200px;
+    background: repeating-conic-gradient(rgba(255,255,255,0.10) 0deg 8deg, transparent 8deg 16deg);
+    -webkit-mask-image: radial-gradient(circle, #000 0 8%, transparent 42%); mask-image: radial-gradient(circle, #000 0 8%, transparent 42%); }
+  .glow { border-radius: 50%; background: radial-gradient(circle, rgba(255,250,225,0.55), rgba(255,255,255,0) 62%); }
+  .logo { filter: drop-shadow(0 12px 14px rgba(5, 15, 50, 0.45)); }
+  .logo svg { display: block; width: 100%; height: auto; overflow: visible; font-family: 'Fredoka', sans-serif; }
+  .holders { clip-path: inset(9% 0 0 0); filter: drop-shadow(0 10px 12px rgba(5, 15, 50, 0.35)); }
+  .board { filter: drop-shadow(0 20px 24px rgba(5, 15, 50, 0.5)); }
+  .card {
+    box-sizing: border-box; border-radius: 12%; padding: 4.5%;
+    background: linear-gradient(160deg, #F6C987, #E7A85E 55%, #B8763A);
+    box-shadow: 0 10px 0 #8A5326, 0 26px 34px rgba(5, 15, 50, 0.5);
+  }
+  .card > div { width: 100%; height: 100%; box-sizing: border-box; border-radius: 9%; background: #FFF8EA;
+    box-shadow: inset 0 0 0 3px rgba(110,66,30,0.3); outline: 3px dashed #D3A86C; outline-offset: -10px;
+    display: flex; align-items: center; justify-content: center; }
+  .card canvas { width: 80%; height: 80%; }
+  .stars { filter: drop-shadow(0 6px 6px rgba(5, 15, 50, 0.35)); }
+  .rope { overflow: visible; }
+  .sparkle { filter: drop-shadow(0 0 6px rgba(255,255,255,0.8)); }
+</style>
+</head>
+<body>
+  <div class="abs dots"></div>
+  <div class="abs rays" id="rays"></div>
+  <div class="abs glow" id="glow"></div>
+  <img class="abs holders" id="holders" src="../play/raw/feature-holders.png" alt="">
+  <img class="abs board" id="board" src="../play/raw/feature-octopus.png" alt="">
+  <div class="abs card" id="card"><div><canvas id="hero" width="400" height="400"></canvas></div></div>
+
+  <!-- twisted-rope arrow: board -> picture -->
+  <svg class="abs rope" id="rope" viewBox="0 0 200 170">
+    <defs>
+      <linearGradient id="rp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9BC4"/><stop offset="1" stop-color="#E8338A"/></linearGradient>
+      <marker id="head" markerUnits="userSpaceOnUse" markerWidth="90" markerHeight="90" refX="8" refY="30" orient="auto" viewBox="0 0 60 60" overflow="visible">
+        <path d="M4 4 L50 30 L4 56 Z" fill="#E8338A" stroke="#9E1F5E" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M12 14 L36 29 L12 29 Z" fill="#FFFFFF" fill-opacity="0.4"/>
+      </marker>
+    </defs>
+    <g filter="drop-shadow(0 6px 5px rgba(5,15,50,0.4))">
+      <path d="M36 150 C 36 46, 128 6, 150 84" fill="none" stroke="#9E1F5E" stroke-width="26" stroke-linecap="round"/>
+      <path d="M36 150 C 36 46, 128 6, 150 84" fill="none" stroke="url(#rp)" stroke-width="20" stroke-linecap="round"/>
+      <path d="M36 150 C 36 46, 128 6, 150 84" fill="none" stroke="#B5246B" stroke-opacity="0.55" stroke-width="20" stroke-dasharray="5 7"/>
+      <path d="M36 150 C 36 46, 128 6, 150 84" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="4" stroke-dasharray="5 8" transform="translate(-3 -4)"/>
+      <path d="M36 150 C 36 46, 128 6, 150 84" fill="none" stroke="none" marker-end="url(#head)"/>
+    </g>
+  </svg>
+
+  <svg class="abs stars" id="stars" viewBox="0 0 180 60">
+    <defs><linearGradient id="gs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE873"/><stop offset="1" stop-color="#FFA81F"/></linearGradient></defs>
+    <g stroke="#B86A06" stroke-width="3.5" stroke-linejoin="round" fill="url(#gs)">
+      <path transform="translate(34 36) scale(0.85)" d="M0-24 7-8 24-7 11 4 15 21 0 12-15 21-11 4-24-7-7-8Z"/>
+      <path transform="translate(90 28) scale(1.15)" d="M0-24 7-8 24-7 11 4 15 21 0 12-15 21-11 4-24-7-7-8Z"/>
+      <path transform="translate(146 36) scale(0.85)" d="M0-24 7-8 24-7 11 4 15 21 0 12-15 21-11 4-24-7-7-8Z"/>
+    </g>
+  </svg>
+  <svg class="abs sparkle" id="sp1" viewBox="-10 -10 20 20"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#FFF"/></svg>
+  <svg class="abs sparkle" id="sp2" viewBox="-10 -10 20 20"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#FFF7C2"/></svg>
+  <svg class="abs sparkle" id="sp3" viewBox="-10 -10 20 20"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#FFF"/></svg>
+
+  <div id="logo" class="abs logo"></div>
+
+<script src="../../assets/js/arrowColors.js"></script>
+<script src="../../assets/js/arrowRenderer.js"></script>
+<script>
+  // [left, top, width, rotate°] per element; height follows the image. Label zone = top-left corner.
+  const LAYOUTS = {
+    landscape: { w: 1920, h: 1080, gx: '72%', gy: '40%', rays: [1380, 440],
+      glow: [1000, 40, 760, 760],
+      holders: [180, 250, 520, -3], board: [150, 340, 720, -5],
+      card: [1180, 170, 460, 460, 6], rope: [770, 120, 420, 357], stars: [1440, 70, 260, 6],
+      logo: [1010, 700, 840], sp: [[1700, 520, 44], [930, 860, 36], [120, 900, 30]] },
+    portrait: { w: 800, h: 1200, gx: '50%', gy: '62%', rays: [400, 720],
+      glow: [60, 360, 680, 680],
+      holders: [150, 360, 340, -3], board: [90, 430, 470, -5],
+      card: [480, 760, 270, 270, 7], rope: [420, 560, 220, 187], stars: [80, 900, 220, -6],
+      logo: [50, 140, 700], sp: [[720, 1080, 30], [60, 1090, 26], [700, 420, 24]] },
+    square: { w: 800, h: 800, gx: '62%', gy: '40%', rays: [520, 320],
+      glow: [220, 0, 600, 600],
+      holders: [330, 40, 300, -3], board: [300, 100, 430, -5],
+      card: [50, 270, 240, 240, -6], rope: [130, 160, 200, 170, true], stars: null,
+      logo: [60, 590, 680], sp: [[740, 520, 26], [30, 560, 22], [740, 60, 22]] }
+  };
+  const f = new URLSearchParams(location.search).get('f') || 'landscape';
+  const L = LAYOUTS[f];
+  const $ = (id) => document.getElementById(id);
+  document.documentElement.style.width = document.body.style.width = L.w + 'px';
+  document.documentElement.style.height = document.body.style.height = L.h + 'px';
+  document.body.style.setProperty('--gx', L.gx); document.body.style.setProperty('--gy', L.gy);
+  const place = (el, [x, y, w, r]) => Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', transform: r ? `rotate(${r}deg)` : '' });
+  Object.assign($('rays').style, { left: L.rays[0] + 'px', top: L.rays[1] + 'px' });
+  Object.assign($('glow').style, { left: L.glow[0] + 'px', top: L.glow[1] + 'px', width: L.glow[2] + 'px', height: L.glow[3] + 'px' });
+  place($('holders'), L.holders); place($('board'), L.board); place($('logo'), L.logo);
+  if (L.stars) place($('stars'), L.stars); else $('stars').style.display = 'none';
+  const c = L.card; place($('card'), [c[0], c[1], c[2], c[4]]); $('card').style.height = c[3] + 'px';
+  Object.assign($('rope').style, { left: L.rope[0] + 'px', top: L.rope[1] + 'px', width: L.rope[2] + 'px', height: L.rope[3] + 'px', transform: L.rope[4] ? 'scaleX(-1)' : '' }); // true = mirrored (points left)
+  L.sp.forEach(([x, y, w], i) => place($('sp' + (i + 1)), [x, y, w]));
+
+  const logo = fetch('../../index.html').then((r) => r.text()).then((html) => {
+    const svg = new DOMParser().parseFromString(html, 'text/html').querySelector('.logo-svg');
+    svg.removeAttribute('class');
+    $('logo').appendChild(document.importNode(svg, true));
+  });
+  const pics = fetch('../../assets/Data/levels.json').then((r) => r.text()).then((t) => {
+    const levels = JSON.parse(t.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')).levels;
+    const h = levels.find((l) => l.name === 'Octopus');
+    ArrowRenderer.drawPicture($('hero'), h.mask, h.art);
+  });
+  const imgs = Promise.all([...document.images].map((i) => i.decode()));
+  window.coverReady = Promise.all([logo, pics, imgs]).then(() => document.fonts.ready);
+</script>
+</body>
+</html>

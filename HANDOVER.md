@@ -116,7 +116,8 @@ Probe: `node tools/perfWin.mjs [--app|--low] [--cpu 4]`. Not built into an APK y
    AdMob / Google bidding is OFF in the LevelPlay dashboard; test the popup on a phone (EU time zone / VPN).
 2. Play Console forms: privacy policy URL, content rating, target audience 13+, **Data safety** (AdMob +
    Firebase Analytics + Crashlytics), then closed testing (12 testers, 14 days) — `store/play/PLAY_CONSOLE_SETUP.md`.
-3. Not decided: CrazyGames build (privacy flow currently runs there too; owner: keep it on for now).
+3. CrazyGames (2026-12-12, Poki declined early access): privacy flow OFF in the crazygames build
+   (`hscore.config.js` `privacy.enabled`), CrazyGames handles consent. Zip: `dist/tugspool-crazygames.zip`.
 4. **In-app purchases (future update, planned 2026-12-11, not built):** `IAP_PLAN.md` (Remove Ads, Starter
    Pack, Coin Shop, fail-screen Continue pack, then Button Jar / premium skins, then pass / VIP).
 5. Nice to have: rating prompt (in-app review API), cloud save, favicon, tablet screenshots, promo video,
@@ -713,7 +714,7 @@ still applies in US states with an age law), `analytics`, `crashlytics`.
 - Boot (`arrowGame.js` end): `HSCore.Platform.whenReady` -> `HSCore.Privacy.run()` -> `new ArrowBoxGame()`.
   First launch shows Terms of Use; EEA/UK adds Google's consent form + "Help us improve" question. Ads
   (HSCore.Ads and `adBanner.js`) wait for run() and get the child / under-16 flags. Skipped on Poki/Playgama;
-  **CrazyGames is not skipped yet** (decide before a CrazyGames release).
+  CrazyGames: off through `privacy.enabled` in `hscore.config.js` (2026-12-12).
 - Settings (home only, app + dev builds): "Privacy" row -> `#modalPrivacy` = `HSCore.Privacy.mountSettings`
   rows + the game's own **Delete my data** (`deleteMyData()`: HSCore only wipes `tugspool_*` keys, our save
   key is `arrow_box_puzzle_save_v1`).

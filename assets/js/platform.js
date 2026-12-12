@@ -44,9 +44,10 @@
         sdk.ad.requestAd(type, {
           adStarted: () => emitMute(true),
           adFinished: () => { emitMute(false); finish(true); },
-          adError: () => { emitMute(false); finish(false); }
+          // e.g. { code: 'adCooldown' | 'adblock' | 'unfilled' | 'other' }: logged so the CrazyGames preview shows why
+          adError: (err) => { console.warn('[CrazyGames ad] ' + type + ' error', err); emitMute(false); finish(false); }
         });
-      } catch (_) { finish(false); }
+      } catch (e) { console.warn('[CrazyGames ad] ' + type + ' request failed', e); finish(false); }
     });
     return {
       showRewarded: () => request('rewarded'),

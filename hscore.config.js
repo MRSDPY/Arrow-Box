@@ -96,10 +96,12 @@
      * Guide: HSCore/docs/analytics-and-privacy.md. audience "general" = Play Console target age
      * 13-15, 16-17, 18+ (no children): no year-of-birth popup; Google Play Age Signals still applies
      * where a US state law makes Play share ages. Teens under 16 in the EEA get no analytics.
-     * TODO before a CrazyGames release: privacy.js only skips Poki / Playgama, so the crazygames
-     * build would show the Terms popup too (decide then).
+     * CrazyGames (decided 2026-12-12): privacy.js only skips Poki / Playgama itself, so `enabled` is
+     * false in the crazygames build (CrazyGames handles consent; no Terms / GDPR popup there).
+     * HSCORE_BUILD is set by build.js in <head> before this file loads.
      */
     privacy: {
+      enabled: !(root.HSCORE_BUILD && root.HSCORE_BUILD.platform === "crazygames"),
       termsUrl: "https://hitsquare.studio/terms-of-use/",
       privacyUrl: "https://hitsquare.studio/privacy-policy/",
       /** Raise by 1 when the terms change: everyone is asked to accept again. */
