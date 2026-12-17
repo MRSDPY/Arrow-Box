@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<!--
+  Copy-paste sheet for Play Console > Monetize with Play > Products > One-time products.
+  Open in a browser (dev server: http://localhost:8080/store/play/iap/products.html, or double-click the file).
+  Source of truth for ids: hscore.config.js billing.products. Item amounts: assets/js/iapStore.js + Remote Config game.iap.*.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tug & Spool — Play Console products</title>
+<style>
+  :root { --ink: #1f2430; --soft: #5b6372; --line: #e3e6ec; --bg: #f6f7f9; --card: #fff; --accent: #2e74e8; --ok: #1a9e63; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; }
+  .sub { color: var(--soft); margin: 0 0 18px; }
+  .note { background: #fff8e1; border: 1px solid #f1d78a; border-radius: 10px; padding: 12px 14px; margin: 14px 0; }
+  .note b { color: #7a5500; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 14px 0; display: grid; grid-template-columns: 96px 1fr; gap: 16px; }
+  .card img { width: 96px; height: 96px; border-radius: 18px; }
+  .card h3 { margin: 0 0 8px; font-size: 17px; }
+  .card h3 small { font-weight: 500; color: var(--soft); font-size: 13px; margin-left: 6px; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--soft); font-weight: 600; font-size: 13px; }
+  td.k { width: 210px; color: var(--soft); font-size: 13px; padding-top: 9px; }
+  .step { font-size: 12px; font-weight: 700; letter-spacing: .6px; color: var(--accent); text-transform: uppercase; padding-top: 14px; border-top: 0; }
+  .v { display: flex; align-items: flex-start; gap: 8px; }
+  .v span { flex: 1; }
+  code { font: 13.5px ui-monospace, Consolas, monospace; background: #f0f2f6; padding: 1px 6px; border-radius: 5px; }
+  button.cp { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 3px 9px; font: 600 12px system-ui, sans-serif; color: var(--accent); cursor: pointer; }
+  button.cp:hover { background: #eef4ff; }
+  button.cp.done { color: var(--ok); border-color: #b9e6cf; background: #eefaf3; }
+  .fixed { color: var(--soft); font-size: 13.5px; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .price-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+  .price-wrap table { min-width: 900px; }
+  .price-wrap th, .price-wrap td { white-space: nowrap; padding: 8px 10px; }
+  .price-wrap td .v { gap: 6px; align-items: center; }
+  .tier { font-size: 12px; color: var(--soft); }
+  tr.tierhead td { background: #f3f6fb; font-weight: 700; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tug &amp; Spool — Play Console one-time products</h1>
+  <p class="sub">Monetize with Play › Products › One-time products › <b>Create one-time product</b>. One card per product. Every value has a Copy button.</p>
+
+  <div class="note">
+    <b>Important for the game code:</b> give each product <b>exactly one</b> purchase option, type <b>Buy</b>, and keep
+    <b>“Backwards compatible”</b> switched ON for it (Play turns it on for the first option). The game's billing plugin reads that option.
+    Leave <b>“Allow users to purchase more than one … in a single transaction”</b> unchecked, and choose <b>Digital content</b>.
+  </div>
+
+  <div id="cards"></div>
+
+  <h2>Prices by country</h2>
+  <p class="sub">Set the <b>US price</b> first and let Play convert every country (Availability and pricing › set price › Play converts).
+    Then open the countries below and replace Play's converted price with the local price. These countries earn far less per person, and
+    Google recommends sub-dollar, local prices there. Tier 1 (US, UK, EU, Canada, Australia, Japan, Korea, Gulf countries…) keeps Play's conversion.</p>
+  <div class="price-wrap"><table id="prices"></table></div>
+  <p class="sub" style="margin-top:10px">Local prices are about <b>40%</b> of the US price for India, Southeast Asia, Pakistan and Egypt, and about <b>60%</b>
+    for Brazil, Mexico and Turkey, rounded to normal local price points. Exchange rates move: Play shows the USD equivalent next to each
+    price, so check it is roughly 0.4× / 0.6× of the US price. Later, test prices with Firebase A/B Testing and Play's price experiments.</p>
+</main>
+
+<script>
+  const P = [
+    { id: 'remove_ads', img: 'remove_ads.png', name: 'Remove Ads', kind: 'kept (not consumed)', usd: '2.99',
+      tags: ['no-ads', 'remove-ads', 'premium'],
+      desc: 'Removes the banner and the ads between levels for good. Bonus videos stay optional, so you can still get free coins. Includes 500 coins and the exclusive Golden thread.' },
+    { id: 'remove_ads_bundle', img: 'remove_ads_bundle.png', name: 'No Ads + Starter Kit', kind: 'kept (not consumed)', usd: '3.99',
+      tags: ['no-ads', 'bundle', 'best-deal'],
+      desc: 'Removes the banner and the ads between levels for good, plus 1,500 coins, 5 Hints, 3 Scissors, 3 Extra Pins and the exclusive Golden and Pearl threads.' },
+    { id: 'starter_pack', img: 'starter_pack.png', name: 'Starter Pack', kind: 'kept (one per player)', usd: '1.99',
+      tags: ['starter', 'bundle', 'new-player'],
+      desc: 'A one-time pack for new players: 1,000 coins, 5 Hints, 3 Scissors, 3 Extra Pins and the exclusive Pearl thread. It can only be bought once.' },
+    { id: 'coins_300', img: 'coins_300.png', name: '300 Coins', kind: 'consumable', usd: '0.99',
+      tags: ['coins', 'currency'],
+      desc: 'A pouch of 300 coins to spend on boosters, continues and new thread and holder looks in Tug & Spool.' },
+    { id: 'coins_1000', img: 'coins_1000.png', name: '1,000 Coins', kind: 'consumable', usd: '2.99',
+      tags: ['coins', 'currency'],
+      desc: 'A stack of 1,000 coins, 10% bonus included. Spend them on boosters, continues and new thread and holder looks in Tug & Spool.' },
+    { id: 'coins_1800', img: 'coins_1800.png', name: '1,800 Coins', kind: 'consumable', usd: '4.99',
+      tags: ['coins', 'currency'],
+      desc: 'A pile of 1,800 coins, 20% bonus included. Spend them on boosters, continues and new thread and holder looks in Tug & Spool.' },
+    { id: 'coins_4000', img: 'coins_4000.png', name: '4,000 Coins', kind: 'consumable', usd: '9.99',
+      tags: ['coins', 'currency', 'most-popular'],
+      desc: 'A chest of 4,000 coins, 33% bonus included: our most popular pack. Spend them on boosters, continues and new thread and holder looks in Tug & Spool.' }
+  ];
+  // local prices (number only, as typed into Play Console), same order as P
+  const ORDER = ['remove_ads', 'remove_ads_bundle', 'starter_pack', 'coins_300', 'coins_1000', 'coins_1800', 'coins_4000'];
+  const COUNTRIES = [
+    { tier: 'Tier 3 · about 40% of the US price' },
+    { c: 'India', cur: 'INR ₹', p: ['99', '139', '69', '39', '99', '179', '349'] },
+    { c: 'Indonesia', cur: 'IDR Rp', p: ['20000', '27000', '13000', '7000', '20000', '33000', '66000'] },
+    { c: 'Philippines', cur: 'PHP ₱', p: ['69', '95', '49', '25', '69', '119', '229'] },
+    { c: 'Vietnam', cur: 'VND ₫', p: ['29000', '39000', '19000', '10000', '29000', '49000', '99000'] },
+    { c: 'Pakistan', cur: 'PKR Rs', p: ['330', '440', '220', '110', '330', '550', '1100'] },
+    { c: 'Egypt', cur: 'EGP E£', p: ['59.99', '79.99', '39.99', '19.99', '59.99', '99.99', '199.99'] },
+    { tier: 'Tier 2 · about 60% of the US price' },
+    { c: 'Brazil', cur: 'BRL R$', p: ['9.99', '13.99', '6.99', '3.49', '9.99', '16.99', '32.99'] },
+    { c: 'Mexico', cur: 'MXN $', p: ['35', '45', '22', '12', '35', '55', '109'] },
+    { c: 'Turkey', cur: 'TRY ₺', p: ['74.99', '99.99', '49.99', '24.99', '74.99', '124.99', '249.99'] }
+  ];
+
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const cp = (text) => `<button class="cp" data-copy="${esc(text).replace(/"/g, '&quot;')}">Copy</button>`;
+  const row = (k, v, raw) => `<tr><td class="k">${k}</td><td><div class="v"><span>${v}</span>${raw == null ? '' : cp(raw)}</div></td></tr>`;
+  const fixed = (k, v) => `<tr><td class="k">${k}</td><td class="fixed">${v}</td></tr>`;
+  const step = (t) => `<tr><td class="step" colspan="2">${t}</td></tr>`;
+  const optId = (id) => id.replace(/_/g, '-') + '-buy';
+
+  document.getElementById('cards').innerHTML = P.map((p, i) => `
+    <div class="card">
+      <img src="${p.img}" alt="">
+      <div>
+        <h3>${i + 1}. ${esc(p.name)} <small>${p.kind} · US$${p.usd}</small></h3>
+        <table>
+          ${step('Page 1 · Product details')}
+          ${row('Product ID', `<code>${p.id}</code>`, p.id)}
+          ${row('Tags (add one by one)', `<span class="tags">${p.tags.map((t) => `<code>${t}</code> ${cp(t)}`).join(' ')}</span>`)}
+          ${row('Name', esc(p.name), p.name)}
+          ${row('Description', esc(p.desc) + ` <span class="tier">(${p.desc.length}/200)</span>`, p.desc)}
+          ${fixed('Icon', `Upload <code>store/play/iap/${p.img}</code>`)}
+          ${fixed('Product tax category', 'Digital app sales')}
+          ${fixed('Age rating', "Same as the app's rating")}
+          ${fixed('Payment location restriction', 'None')}
+          ${step('Page 2 · Purchase option')}
+          ${row('Purchase option ID', `<code>${optId(p.id)}</code>`, optId(p.id))}
+          ${fixed('Purchase type', 'Buy')}
+          ${row('Tags', `<span class="tags">${p.tags.map((t) => `<code>${t}</code> ${cp(t)}`).join(' ')}</span>`)}
+          ${fixed('Quantities and limits', 'Leave unchecked')}
+          ${fixed('Digital content or service', 'Digital content')}
+          ${fixed('Backwards compatible', 'ON (keep it on)')}
+          ${step('Availability and pricing')}
+          ${row('Price (United States, USD)', `<b>US$${p.usd}</b>`, p.usd)}
+          ${fixed('Countries', 'All countries / regions, then local prices from the table below, then Activate')}
+        </table>
+      </div>
+    </div>`).join('');
+
+  const names = ORDER.map((id) => P.find((p) => p.id === id).name);
+  let html = '<tr><th>Country</th><th>Currency</th>' + names.map((n) => `<th>${esc(n)}</th>`).join('') + '</tr>';
+  html += '<tr class="tierhead"><td colspan="9">Tier 1 · US price, Play converts the rest</td></tr>';
+  html += '<tr><td>United States</td><td>USD $</td>' + ORDER.map((id) => { const u = P.find((p) => p.id === id).usd; return `<td><div class="v"><span>${u}</span>${cp(u)}</div></td>`; }).join('') + '</tr>';
+  for (const r of COUNTRIES) {
+    if (r.tier) { html += `<tr class="tierhead"><td colspan="9">${r.tier}</td></tr>`; continue; }
+    html += `<tr><td>${r.c}</td><td>${r.cur}</td>` + r.p.map((v) => `<td><div class="v"><span>${v}</span>${cp(v)}</div></td>`).join('') + '</tr>';
+  }
+  document.getElementById('prices').innerHTML = html;
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('button.cp');
+    if (!b) return;
+    const text = b.dataset.copy;
+    try { await navigator.clipboard.writeText(text); }
+    catch (_) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+    b.textContent = 'Copied'; b.classList.add('done');
+    setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 1200);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<!--
+  Play Console in-app product icons (512 x 512 PNG, no text: Google's rule). One page, ?id=<product id>.
+  Rendered by store/play/iap/render.ps1 with headless Edge -> store/play/iap/<id>.png.
+  Google shows them inside a mask (circle / rounded shape): the art stays in the middle ~380 px.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: 'Fredoka'; src: url('../../../assets/Fonts/Fredoka-Bold.ttf') format('truetype'); font-weight: 700; }
+  html, body { margin: 0; width: 512px; height: 512px; overflow: hidden; font-family: 'Fredoka', sans-serif; }
+  body {
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 46%, rgba(255, 244, 205, 0.55), rgba(255,255,255,0) 42%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0 3px, transparent 3px 11px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 3px, transparent 3px 11px),
+      radial-gradient(ellipse at 50% 42%, #63B6FF 0%, #2E74E8 55%, #1A2D8C 100%);
+  }
+  body.gold {
+    background:
+      radial-gradient(circle at 50% 46%, rgba(255, 250, 220, 0.6), rgba(255,255,255,0) 42%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 3px, transparent 3px 11px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 3px, transparent 3px 11px),
+      radial-gradient(ellipse at 50% 42%, #FFD86A 0%, #F59E1B 55%, #B4550A 100%);
+  }
+  body.purple {
+    background:
+      radial-gradient(circle at 50% 46%, rgba(255, 235, 250, 0.5), rgba(255,255,255,0) 42%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0 3px, transparent 3px 11px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 3px, transparent 3px 11px),
+      radial-gradient(ellipse at 50% 42%, #C99BFF 0%, #8452EE 55%, #3E1E92 100%);
+  }
+  .rays { position: absolute; left: 50%; top: 48%; width: 900px; height: 900px; margin: -450px 0 0 -450px;
+    background: repeating-conic-gradient(rgba(255,255,255,0.13) 0deg 9deg, transparent 9deg 18deg);
+    -webkit-mask-image: radial-gradient(circle, #000 0 10%, transparent 45%); mask-image: radial-gradient(circle, #000 0 10%, transparent 45%); }
+  .a { position: absolute; }
+  .coin { position: absolute; width: 120px; height: 120px; filter: drop-shadow(0 6px 4px rgba(10, 20, 60, 0.35)); }
+  .shadow { position: absolute; left: 50%; border-radius: 50%; background: rgba(10, 20, 70, 0.28); filter: blur(6px); }
+  svg { overflow: visible; }
+  .glint { position: absolute; width: 44px; height: 44px; }
+</style>
+</head>
+<body>
+<div class="rays"></div>
+<div id="art"></div>
+<script>
+  const COIN = '../../../assets/UI/Icon-Coin-Button.svg';
+  const coin = (x, y, s, rot) => `<img class="coin" src="${COIN}" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;transform:rotate(${rot || 0}deg)">`;
+  const glint = (x, y, s) => `<svg class="glint" viewBox="0 0 40 40" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px"><path d="M20 0C21 13 27 19 40 20 27 21 21 27 20 40 19 27 13 21 0 20 13 19 19 13 20 0z" fill="#FFFFFF"/></svg>`;
+  const shadow = (w, top) => `<div class="shadow" style="width:${w}px;height:${Math.round(w * 0.16)}px;margin-left:-${w / 2}px;top:${top}px"></div>`;
+
+  // ad screen with a play button, crossed out (no letters)
+  const noAds = (x, y, s) => `<svg class="a" viewBox="0 0 200 200" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;filter:drop-shadow(0 10px 8px rgba(10,20,60,0.35))">
+      <rect x="22" y="40" width="156" height="112" rx="22" fill="#5E3410"/>
+      <rect x="22" y="34" width="156" height="112" rx="22" fill="#FFFDF7" stroke="#5E3410" stroke-width="8"/>
+      <rect x="38" y="50" width="124" height="80" rx="12" fill="#7FC8FF"/>
+      <path d="M38 104l30-26 24 20 22-16 48 40v-4a12 12 0 0 1-12 12H50a12 12 0 0 1-12-12z" fill="#2ED8A3"/>
+      <circle cx="100" cy="90" r="24" fill="#FFFFFF" stroke="#5E3410" stroke-width="6"/>
+      <path d="M93 78v24l20-12z" fill="#EE3E5E"/>
+      <rect x="80" y="152" width="40" height="12" rx="4" fill="#5E3410"/>
+      <rect x="60" y="162" width="80" height="12" rx="6" fill="#5E3410"/>
+      <circle cx="100" cy="100" r="86" fill="none" stroke="#7A0E26" stroke-width="26" opacity="0.35" transform="translate(0 5)"/>
+      <circle cx="100" cy="100" r="86" fill="none" stroke="#EE3E5E" stroke-width="22"/>
+      <path d="M40 160L160 40" stroke="#7A0E26" stroke-width="26" stroke-linecap="round" opacity="0.35" transform="translate(0 5)"/>
+      <path d="M40 160L160 40" stroke="#EE3E5E" stroke-width="22" stroke-linecap="round"/>
+      <path d="M48 70a60 60 0 0 1 24-26" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" fill="none" opacity="0.7"/>
+    </svg>`;
+
+  // the game's own No Ads art (iapStore.js NO_ADS_ART): an "AD" card crossed out in red, drawn big
+  const adCard = (x, y, s) => `<svg class="a" viewBox="0 0 200 200" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;filter:drop-shadow(0 12px 9px rgba(10,20,60,0.38))">
+      <rect x="18" y="52" width="164" height="108" rx="30" fill="#5E3410"/>
+      <rect x="18" y="44" width="164" height="108" rx="30" fill="#FFFFFF" stroke="#5E3410" stroke-width="10"/>
+      <rect x="32" y="56" width="136" height="84" rx="20" fill="none" stroke="#E7CFA6" stroke-width="4" stroke-dasharray="8 7"/>
+      <path d="M38 76c6-12 18-18 34-20" stroke="#EAF4FF" stroke-width="7" stroke-linecap="round" fill="none"/>
+      <text x="100" y="124" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="74" fill="#5E3410" letter-spacing="2">AD</text>
+      <path d="M40 178L160 22" stroke="#7A0E26" stroke-width="24" stroke-linecap="round" opacity="0.35" transform="translate(0 6)"/>
+      <path d="M40 178L160 22" stroke="#EE3E5E" stroke-width="20" stroke-linecap="round"/>
+      <path d="M128 52l12-16" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
+    </svg>`;
+
+  // gift box (the game's starter pack gift), bigger
+  const gift = (x, y, s) => `<svg class="a" viewBox="0 0 200 200" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;filter:drop-shadow(0 10px 8px rgba(10,20,60,0.35))">
+      <rect x="30" y="86" width="140" height="100" rx="14" fill="#FF6B8A" stroke="#5E3410" stroke-width="8"/>
+      <rect x="36" y="94" width="128" height="26" fill="#E8476B" opacity="0.6"/>
+      <rect x="18" y="58" width="164" height="40" rx="12" fill="#FF8FA8" stroke="#5E3410" stroke-width="8"/>
+      <rect x="86" y="58" width="28" height="128" fill="#FFD23F" stroke="#5E3410" stroke-width="7"/>
+      <path d="M100 58c-14-34-52-36-48-12 3 16 30 16 48 12z" fill="#FFD23F" stroke="#5E3410" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M100 58c14-34 52-36 48-12-3 16-30 16-48 12z" fill="#FFD23F" stroke="#5E3410" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M40 68h40" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
+      <path d="M44 100v40" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.45"/>
+    </svg>`;
+
+  // booster ball like the in-game tray (colored ring + white line icon)
+  const SYM = {
+    bulb: '<path d="M9 18h6M10 21.5h4"/><path d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.6V16h6v-.1c0-.6.3-1.2.8-1.6A6.5 6.5 0 0 0 12 2.5z"/>',
+    scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12"/>',
+    spool: '<rect x="5" y="2.5" width="14" height="3.5" rx="1.5"/><rect x="5" y="18" width="14" height="3.5" rx="1.5"/><path d="M7.5 6v12M16.5 6v12M7.5 9l9 2M7.5 12.5l9 2M7.5 16l9-1"/>'
+  };
+  const COL = { bulb: ['#FFE066', '#F5B700', '#B98500'], scissors: ['#FF8FA8', '#EE3E5E', '#A8183A'], spool: ['#7FC2FF', '#2E8BFF', '#1663C7'] };
+  const booster = (k, x, y, s) => {
+    const [hi, mid, edge] = COL[k];
+    return `<svg class="a" viewBox="0 0 100 100" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;filter:drop-shadow(0 6px 5px rgba(10,20,60,0.35))">
+      <defs><radialGradient id="g${k}" cx="40%" cy="30%" r="75%"><stop offset="0" stop-color="${hi}"/><stop offset="1" stop-color="${mid}"/></radialGradient></defs>
+      <circle cx="50" cy="54" r="44" fill="${edge}"/><circle cx="50" cy="48" r="44" fill="url(#g${k})" stroke="#FFFFFF" stroke-width="5"/>
+      <path d="M24 32a32 32 0 0 1 22-14" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.55"/>
+      <g transform="translate(20 18) scale(2.5)" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${SYM[k]}</g>
+    </svg>`;
+  };
+
+  // treasure chest overflowing with coins: lid (behind), coin heap, body (front)
+  const lid = (x, y, w) => `<svg class="a" viewBox="0 0 200 90" style="left:${x}px;top:${y}px;width:${w}px;height:${w * 0.45}px;filter:drop-shadow(0 6px 5px rgba(10,20,60,0.3))">
+      <path d="M10 84V40C10 14 50 6 100 6s90 8 90 34v44z" fill="#D99A55" stroke="#5E3410" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M60 12v72M140 12v72" stroke="#5E3410" stroke-opacity="0.35" stroke-width="6"/>
+      <path d="M22 44c4-16 30-26 60-28" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round" fill="none"/>
+    </svg>`;
+  const body = (x, y, w) => `<svg class="a" viewBox="0 0 200 120" style="left:${x}px;top:${y}px;width:${w}px;height:${w * 0.6}px;filter:drop-shadow(0 10px 8px rgba(10,20,60,0.35))">
+      <rect x="6" y="6" width="188" height="108" rx="14" fill="#B8763A" stroke="#5E3410" stroke-width="8"/>
+      <path d="M6 40h188M60 10v100M140 10v100" stroke="#5E3410" stroke-opacity="0.35" stroke-width="6"/>
+      <rect x="84" y="24" width="32" height="40" rx="7" fill="#FFD23F" stroke="#5E3410" stroke-width="7"/>
+      <circle cx="100" cy="42" r="5" fill="#5E3410"/>
+    </svg>`;
+
+  // ---- Remove Ads variants (owner did not like the crossed-out screen) ----
+  // A: a phone whose ad banner is being snipped off by the game's pink scissors
+  const phoneSnip = (x, y, s) => `<svg class="a" viewBox="0 0 220 220" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;filter:drop-shadow(0 10px 8px rgba(10,20,60,0.35))">
+      <rect x="52" y="14" width="116" height="196" rx="22" fill="#5E3410"/>
+      <rect x="52" y="8" width="116" height="196" rx="22" fill="#2B2F45" stroke="#5E3410" stroke-width="7"/>
+      <rect x="62" y="22" width="96" height="140" rx="10" fill="#7FC8FF"/>
+      <rect x="72" y="36" width="76" height="70" rx="8" fill="#FFFDF7" stroke="#D3A86C" stroke-width="3" stroke-dasharray="5 4"/>
+      <path d="M84 58h30a8 8 0 0 1 0 16H96a8 8 0 0 0 0 16h30" fill="none" stroke="#FF6B8A" stroke-width="7" stroke-linecap="round"/>
+      <path d="M126 90l8-6v12z" fill="#FF6B8A"/>
+      <circle cx="84" cy="124" r="9" fill="#FFC531" stroke="#FFFFFF" stroke-width="3"/><circle cx="110" cy="124" r="9" fill="#EE3E5E" stroke="#FFFFFF" stroke-width="3"/><circle cx="136" cy="124" r="9" fill="#2E8BFF" stroke="#FFFFFF" stroke-width="3"/>
+      <g transform="translate(20 154) rotate(-10)">
+        <rect x="0" y="0" width="120" height="30" rx="6" fill="#B0B8C8" stroke="#5E3410" stroke-width="5"/>
+        <rect x="10" y="9" width="40" height="12" rx="3" fill="#8A93A6"/><rect x="58" y="9" width="50" height="5" rx="2" fill="#8A93A6"/><rect x="58" y="17" width="34" height="5" rx="2" fill="#8A93A6"/>
+      </g>
+      <path d="M136 152l14 -2" stroke="#5E3410" stroke-width="4" stroke-dasharray="4 4"/>
+      <g transform="translate(150 118) rotate(28)">
+        <circle cx="10" cy="10" r="13" fill="#FFFFFF" stroke="#EE3E5E" stroke-width="8"/>
+        <circle cx="10" cy="50" r="13" fill="#FFFFFF" stroke="#EE3E5E" stroke-width="8"/>
+        <path d="M20 18L58 44M20 42L58 16" stroke="#5E3410" stroke-width="10" stroke-linecap="round"/>
+        <path d="M20 18L58 44M20 42L58 16" stroke="#E8EEF6" stroke-width="5" stroke-linecap="round"/>
+      </g>
+    </svg>`;
+  // B: golden shield, stitched with pink thread, white check
+  const shield = (x, y, s) => `<svg class="a" viewBox="0 0 200 220" style="left:${x}px;top:${y}px;width:${s}px;height:${s * 1.1}px;filter:drop-shadow(0 12px 9px rgba(10,20,60,0.38))">
+      <defs><linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE98A"/><stop offset="0.5" stop-color="#F7BE34"/><stop offset="1" stop-color="#D98A0A"/></linearGradient>
+      <linearGradient id="shi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8FA8"/><stop offset="1" stop-color="#E8355C"/></linearGradient></defs>
+      <path d="M100 16l76 26v56c0 52-34 90-76 108-42-18-76-56-76-108V42z" fill="#9A5A00" transform="translate(0 6)"/>
+      <path d="M100 10l76 26v56c0 52-34 90-76 108-42-18-76-56-76-108V36z" fill="url(#sh)" stroke="#5E3410" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M100 32l56 19v42c0 40-25 70-56 84-31-14-56-44-56-84V51z" fill="url(#shi)"/>
+      <path d="M100 26l62 21v46c0 44-28 76-62 91-34-15-62-47-62-91V47z" fill="none" stroke="#FFF6D2" stroke-width="4" stroke-dasharray="9 7" stroke-linecap="round"/>
+      <path d="M68 100l24 24 44-50" fill="none" stroke="#7A0E26" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 5)" opacity="0.4"/>
+      <path d="M68 100l24 24 44-50" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M60 52c8-6 22-12 36-14" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.6"/>
+    </svg>`;
+  // C: happy phone with the game on screen and a green "done" badge (no ads, just the game)
+  const phoneHappy = (x, y, s) => `<svg class="a" viewBox="0 0 220 220" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;filter:drop-shadow(0 10px 8px rgba(10,20,60,0.35))">
+      <rect x="46" y="14" width="128" height="200" rx="24" fill="#5E3410"/>
+      <rect x="46" y="8" width="128" height="200" rx="24" fill="#2B2F45" stroke="#5E3410" stroke-width="7"/>
+      <rect x="57" y="22" width="106" height="172" rx="12" fill="#7FC8FF"/>
+      <rect x="66" y="34" width="38" height="28" rx="6" fill="#FFC531" stroke="#B98500" stroke-width="3"/><rect x="116" y="34" width="38" height="28" rx="6" fill="#2E8BFF" stroke="#1663C7" stroke-width="3"/>
+      <rect x="64" y="74" width="92" height="96" rx="10" fill="#FFFDF7" stroke="#D3A86C" stroke-width="3" stroke-dasharray="5 4"/>
+      <path d="M76 92h40" stroke="#FF6B8A" stroke-width="8" stroke-linecap="round"/><path d="M116 92l-8-6v12z" fill="#FF6B8A"/>
+      <path d="M140 88v40" stroke="#2ED8A3" stroke-width="8" stroke-linecap="round"/><path d="M140 128l-6-8h12z" fill="#2ED8A3"/>
+      <path d="M80 112v34h26" fill="none" stroke="#B58CFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M118 154h24" stroke="#FFC531" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="168" cy="168" r="38" fill="#138F5B" transform="translate(0 5)"/>
+      <circle cx="168" cy="168" r="38" fill="#1DC07B" stroke="#FFFFFF" stroke-width="7"/>
+      <path d="M150 168l12 12 24-26" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+
+  const P = {
+    remove_ads_a: { bg: 'purple', html: shadow(320, 440) + phoneSnip(36, 30, 440) + glint(400, 70, 40) + glint(70, 110, 28) },
+    remove_ads_b: { bg: 'purple', html: shadow(300, 446) + shield(106, 40, 300) + glint(404, 92, 42) + glint(84, 340, 30) + glint(120, 70, 26) },
+    remove_ads_c: { bg: 'purple', html: shadow(320, 446) + phoneHappy(46, 40, 420) + glint(84, 96, 34) + glint(420, 120, 30) },
+    remove_ads: { bg: 'purple', html: shadow(320, 430) + adCard(66, 56, 380) + glint(404, 96, 40) + glint(86, 372, 28) },
+    remove_ads_bundle: { bg: 'purple', html: shadow(360, 440) + gift(220, 172, 250) + coin(96, 318, 112, -12) + coin(168, 348, 96, 10) + adCard(40, 46, 270) + glint(420, 150, 36) + glint(70, 300, 26) },
+    starter_pack: { bg: '', html: shadow(340, 440) + gift(116, 104, 280) + booster('bulb', 56, 296, 120) + booster('scissors', 196, 330, 120) + booster('spool', 336, 296, 120) + coin(370, 92, 96, 14) + coin(52, 110, 82, -10) + glint(300, 70, 36) },
+    coins_300: { bg: 'gold', html: shadow(280, 410) + coin(150, 112, 170, -14) + coin(250, 150, 160, 12) + coin(176, 220, 190, 0) + glint(372, 118, 40) },
+    coins_1000: { bg: 'gold', html: shadow(340, 420) + coin(90, 230, 150, -12) + coin(272, 230, 150, 12) + coin(130, 150, 150, -6) + coin(234, 150, 150, 8) + coin(180, 78, 156, 0) + coin(178, 232, 160, 0) + glint(388, 108, 40) + glint(88, 140, 28) },
+    coins_1800: { bg: 'gold', html: shadow(380, 432) + coin(52, 270, 140, -14) + coin(320, 270, 140, 14) + coin(140, 280, 140, 4) + coin(234, 286, 140, -6) + coin(96, 186, 140, -8) + coin(276, 186, 140, 10) + coin(186, 190, 140, 0) + coin(140, 98, 140, -4) + coin(232, 98, 140, 6) + coin(184, 22, 146, 0) + glint(410, 96, 42) + glint(70, 140, 30) },
+    coins_4000: { bg: 'gold', html: shadow(380, 446) + lid(106, 120, 300) + coin(110, 168, 110, -14) + coin(290, 168, 110, 14) + coin(170, 132, 116, -4) + coin(230, 150, 112, 8) + coin(150, 200, 104, 10) + coin(256, 204, 104, -10) + coin(202, 196, 108, 0) + body(96, 262, 320) + coin(56, 356, 90, -18) + coin(370, 360, 88, 16) + glint(410, 96, 44) + glint(84, 110, 32) + glint(250, 62, 28) },
+  };
+  const id = new URLSearchParams(location.search).get('id') || 'remove_ads';
+  const p = P[id];
+  document.body.className = p.bg;
+  document.getElementById('art').innerHTML = p.html;
+</script>
+</body>
+</html>

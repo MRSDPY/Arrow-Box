@@ -1,6 +1,6 @@
 # Tug & Spool — In-App Purchase Plan (future update)
 
-Status: **planned, not built** (written 2026-12-11). Nothing here is in the game yet. This is the agreed
+Status: **phase 1 built 2026-12-17** (`assets/js/iapStore.js`, see HANDOVER.md); Hard Level Kit (D) and phases 2-3 not built. Written 2026-12-11. This is the agreed
 direction for a later update; read `HANDOVER.md` first for the game's systems (coins, boosters, hearts,
 skins, ads, Remote Config).
 

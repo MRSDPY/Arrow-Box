@@ -18,6 +18,8 @@
 //   tutorialBegin/Complete, reportError(err, where)   analytics + crash reports (HSCore)
 (function (global) {
   'use strict';
+  // level_<n>_completed / level_<n>_failed only up to this level (Firebase: 500 event names per app)
+  const LEVEL_EVENTS_MAX = 150;
 
   const HS = global.HSCore || null;
   const listeners = { mute: [] };
@@ -142,7 +144,7 @@
     hasRewarded() {
       if (!HS || !HS.Ads) return false;
       if (document.body.classList.contains('hs-no-rewarded')) return false;
-      const network = HS.Ads.network ? HS.Ads.network() : null; // "ironsource" in the app, null in a browser
+      const network = HS.Ads.network ? HS.Ads.network() : null; // "admob" in the app, null in a browser
       return !!(HS.AdBridge || network || !HS.Platform.release);
     },
 
@@ -178,11 +180,32 @@
     track(name, params) {
       try { if (HS && HS.Analytics) HS.Analytics.log(name, params); } catch (_) {}
     },
+    // Firebase user properties: only values that changed are sent, and only once the player allowed analytics
+    // (HSCore's setUserProperty itself does not wait for consent). Unsent values go out at the next call.
+    setUserProps(props) {
+      const up = this._userProps || (this._userProps = { want: {}, sent: {} });
+      Object.assign(up.want, props || {});
+      try {
+        const A = HS && HS.Analytics;
+        if (!A || !A.active || !A.active()) return;
+        for (const k of Object.keys(up.want)) {
+          if (up.sent[k] === up.want[k]) continue;
+          A.setUserProperty(k, up.want[k]);
+          up.sent[k] = up.want[k];
+        }
+      } catch (_) {}
+    },
     levelStart(level, extra) {
       try { if (HS && HS.Analytics) HS.Analytics.levelStart(level, extra); } catch (_) {}
     },
     levelEnd(level, success, extra) {
       try { if (HS && HS.Analytics) HS.Analytics.levelEnd(level, success, extra); } catch (_) {}
+      // One event NAME per level (owner, 2026-12-17): level_12_completed / level_12_failed, so each level shows
+      // as its own row in Firebase > Events with no custom-dimension setup. Firebase keeps at most 500 distinct
+      // event names per app, so only levels 1..LEVEL_EVENTS_MAX get them (2 names each); every level still
+      // sends level_end { level_name, success } above.
+      const n = level | 0;
+      if (n >= 1 && n <= LEVEL_EVENTS_MAX) this.track('level_' + n + (success ? '_completed' : '_failed'), extra);
     },
     // Coins in / out: Firebase's recommended events (earn_virtual_currency / spend_virtual_currency),
     // plus where the coins came from.

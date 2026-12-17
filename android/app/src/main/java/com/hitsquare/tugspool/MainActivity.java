@@ -15,6 +15,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Keep the screen on while the game is in front (owner, 2026-12-17). Android drops the flag by
+        // itself when the app goes to the background, so the phone still sleeps normally outside the game.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         levelPlayDebugLogs();
         preferSixtyHz();
     }

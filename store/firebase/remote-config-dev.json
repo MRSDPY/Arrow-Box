@@ -13,13 +13,20 @@
       "shuffle": { "unlock": 71, "price": 80, "free": 2 }
     },
     "offline": { "maxLevel": 20 },
-    "features": { "luckySpin": true, "freeCoins": true },
+    "features": { "luckySpin": true, "freeCoins": true, "iap": true },
     "economy": {
       "startCoins": 100, "continuePrice": 60, "continueStep": 30,
       "levelRewardMult": 1, "videoCoinsMult": 1, "dailyCoinsMult": 1,
       "chestVideos": 3, "chestCoins": 150
     },
     "ads": { "bannerMinLevel": 6 },
+    "iap": {
+      "noAdsLevel": 6, "starterLevel": 9, "starterHours": 48,
+      "starterCoins": 1000, "starterBoosters": { "hint": 5, "cut": 3, "spool": 3 },
+      "noAdsCoins": 500,
+      "coins": { "coins_300": 300, "coins_1000": 1000, "coins_1800": 1800, "coins_4000": 4000 },
+      "noAdsPopupEvery": 3
+    },
     "update": { "minVersionCode": 0, "force": false }
   }
 }

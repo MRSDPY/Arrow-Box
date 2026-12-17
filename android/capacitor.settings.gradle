@@ -29,5 +29,8 @@ project(':capacitor-status-bar').projectDir = new File('../node_modules/@capacit
 include ':hscore-age-signals'
 project(':hscore-age-signals').projectDir = new File('../HSCore/plugins/age-signals/android')
 
-include ':hscore-ads-ironsource'
-project(':hscore-ads-ironsource').projectDir = new File('../HSCore/plugins/ads-ironsource/android')
+include ':capacitor-community-admob'
+project(':capacitor-community-admob').projectDir = new File('../node_modules/@capacitor-community/admob/android')
+
+include ':hscore-billing'
+project(':hscore-billing').projectDir = new File('../HSCore/plugins/billing/android')

@@ -260,7 +260,46 @@
 
   // Mutates st. Returns 'box' | 'dock' | null (illegal). A stitched pair moves as one: A then B,
   // and only if both find a spool (otherwise st is untouched).
+  // Chameleon dead end (same rule as ArrowBoxGame.settleStuckChameleon): when no open holder can be
+  // finished any more, a parked chameleon in disguise settles on its true color and joins its holder.
+  function settleStuck(model, st) {
+    if (!model.hasCham) return;
+    for (let guard = 0; guard < 8; guard++) {
+      const cl = st.cl | 0;
+      const k = st.dock.findIndex((d) => d.indexOf('~') > 0 && chamShows(d, cl) !== trueColor(d));
+      if (k < 0) return;
+      if (st.left > 0 && st.boxes.some((b) => b && b.lk > 0)) return;
+      const open = st.boxes.filter((b) => b && !(b.lk > 0) && b.f < b.cap);
+      if (!open.length) return;
+      const finishable = (b) => {
+        let have = 0;
+        for (let i = 0; i < model.n; i++) if (!st.removed[i] && (model.colors[i] === b.c || model.colors[i] === RAINBOW)) have++;
+        for (const d of st.dock) if (d === b.c || d === RAINBOW || (d.indexOf('~') > 0 && chamShows(d, cl) === b.c)) have++;
+        return have >= b.cap - b.f;
+      };
+      if (open.some(finishable)) return;
+      let moved = false;
+      for (let q = 0; q < st.dock.length && !moved; q++) {
+        const d = st.dock[q];
+        if (d.indexOf('~') < 0 || chamShows(d, cl) === trueColor(d)) continue;
+        const slot = st.boxes.findIndex((b) => b && !(b.lk > 0) && b.f < b.cap && b.c === trueColor(d));
+        if (slot < 0) continue;
+        st.dock.splice(q, 1);
+        st.boxes[slot].f++;
+        if (st.boxes[slot].f >= st.boxes[slot].cap) completeSlot(model, st, slot);
+        moved = true;
+      }
+      if (!moved) return;
+    }
+  }
+
   function applyMove(model, st, i, dockSize) {
+    const r = applyMoveRaw(model, st, i, dockSize);
+    if (r) settleStuck(model, st);
+    return r;
+  }
+
+  function applyMoveRaw(model, st, i, dockSize) {
     const j = model.pair ? model.pair[i] : -1;
     if (j < 0 || st.removed[j]) return applySingle(model, st, i, dockSize);
     const nx = cloneState(st);
@@ -272,7 +311,7 @@
     const done = nx._defer;
     delete nx._defer;
     for (const slot of done) if (nx.boxes[slot] && nx.boxes[slot].f >= nx.boxes[slot].cap) completeSlot(model, nx, slot);
-    st.removed = nx.removed; st.boxes = nx.boxes; st.qi = nx.qi; st.dock = nx.dock; st.left = nx.left;
+    st.removed = nx.removed; st.boxes = nx.boxes; st.qi = nx.qi; st.dock = nx.dock; st.left = nx.left; st.cl = nx.cl;
     return r1 === 'box' && r2 === 'box' ? 'box' : 'dock';
   }
 

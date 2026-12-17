@@ -26,6 +26,59 @@ manifest, real ad units, `ads.admob.testing: false`; the owner's phone is an AdM
 project `tug-and-spool---arrow` (`android/app/google-services.json`). Owner confirmed version 10 on the
 phone (S25 Ultra): smooth, transitions good. How to make a release build: `store/play/PLAY_CONSOLE_SETUP.md` §8.
 
+**Analytics additions (2026-12-17).** `level_<n>_completed` / `level_<n>_failed` (levels 1-150 only, Firebase allows
+500 event names; `platform.js` LEVEL_EVENTS_MAX) next to `level_end`. Level events carry `attempt` (+ `first_try` on
+wins; `save.tries[level]`, every start / restart / retry counts). New events: `fail_choice` {choice coins | video |
+paid_pack | retry}, `insufficient_coins` {item, price, coins}, `app_background` {screen, level, status, seconds, popup}.
+User properties (`arrowGame.syncUserProps`, sent by `Platform.setUserProps` only after analytics consent, only
+changes): `max_level` (1-10, 11-20 ... 200+), `is_payer`, `has_no_ads`, `video_watcher` (none / some / regular / heavy,
+`save.stats.videos`), `coin_balance` (low <100 / mid <500 / high). Firebase console setup: register them as custom
+definitions, retention, AdMob + Play links: `FIREBASE_ANALYTICS_SETUP.md`.
+
+**Android back button + exit popup (2026-12-17).** `assets/js/exitPopup.js` on `HSCore.Native.onBack` (now loads
+`HSCore/js/native.js`): Back closes the open popup (offer popups only once their close button has faded in), resumes from
+pause, pauses a level, map -> home, and on home opens "LEAVING?" (Keep playing / Exit game -> `exitApp`). Ignored while
+an ad plays or an HSCore card is open. Android app only; `ExitPopup.open()` to see it in a browser. Event `exit_prompt`
+{choice shown | stay | exit}.
+
+**Chameleon dead-end fix (2026-12-17).** A parked chameleon in disguise only flips when a holder clears; if no open
+holder could be finished any more without it (e.g. the last holder needs exactly that rope), the level used to sit
+stuck with free pins and no fail screen. Now it settles on its true color and joins its holder (toast "The Chameleon
+settles on ..."): `ArrowBoxGame.settleStuckChameleon` (from `checkWinOrLose`) and the same rule in
+`ArrowSolver.settleStuck`. Also fixed: the solver lost the flip count when a stitched pair cleared a holder.
+All 14 chameleon levels (71-100) still solve.
+
+**In-app purchases, IAP_PLAN.md phase 1 (2026-12-17, not on a phone yet).** Through HSCore's `HSCore.Billing`
+(`HSCore/js/billing.js` + plugin `@hscore/billing`, guide `HSCore/docs/billing.md`); game side
+`assets/js/iapStore.js` (`game.iap`). Products in `hscore.config.js` `billing.products` (create them in Play Console
+with the same ids): `remove_ads` $2.99 and `remove_ads_bundle` $4.99 (non-consumable, removeAds: no interstitials /
+banner, rewarded stays, +500 coins + exclusive **Golden** thread; the bundle also has the Starter Kit),
+`starter_pack` $1.99 (non-consumable: 1,000 coins, Hint 5, Scissors 3, +1 Pin 3, exclusive **Pearl** thread; offered
+once on home after level 8 or the first fail, real 48 h timer, never again once bought / expired / the player paid),
+`coins_300/1000/1800/4000` (consumable, $0.99-$9.99). Where: coin pill "+" = COIN SHOP (free video + chest on top,
+packs below), home NO ADS button (from level 6) + Starter badge with timer, fail screen "300 + CONTINUE" (only when
+short of coins; `coins_300`), home Settings: Remove Ads + Restore Purchases, the No Ads popup opens by itself after
+the first interstitial a player sees (then at most once every `game.iap.noAdsPopupEvery` sessions, 3; pauses a level
+behind it), premium cards in the Spool Shop. Amounts: Remote Config `game.iap.*`;
+kill switch `game.features.iap`. Console JSON with every value: `store/firebase/remote-config-{dev,prod}.json`. Items are given only in `onPurchase`; `save.iap` is copied back in `loadSave`.
+Web portals: Billing unavailable, so nothing shows. Analytics: `iap_offer_shown`, `iap_offer_tapped`, `iap_purchase`.
+Tested in the browser with the simulated store (every product, banner off after No Ads, continue pack).
+**Screen stays on** while the app is in front (`MainActivity` FLAG_KEEP_SCREEN_ON).
+**To do:** Play Console payments profile, upload a build with billing, create + activate the 7 products, license
+testers, Data safety: Financial info > Purchase history.
+
+**Ad network: Google AdMob again (2026-12-17, replaces LevelPlay + the custom consent popup).** New AdMob
+account: `hscore.config.js` `ads.provider: "admob"`, `ads.admob` = app id `ca-app-pub-5105615199034003~8748050564`
+(manifest `APPLICATION_ID`), banner `.../7056684627`, interstitial `.../9732545315`, rewarded `.../6797416902`.
+GDPR is **Google's consent form (UMP)** again: `privacy.consentFlow: "hscore"` (Terms popup + Google's form through
+`@capacitor-community/admob` + "Help us improve"); `privacy.custom`, `ads.childProvider: "none"` and
+`assets/js/consentPopup.js` (+ its `.tug-consent` CSS) are gone. `setup.js` swapped `@hscore/ads-ironsource` for
+`@capacitor-community/admob` (8.5.1); `cap sync` done, `assembleDebug` builds. **To do before release:** publish
+the GDPR message in AdMob > Privacy & messaging for this app, add this account's line to app-ads.txt
+(`google.com, pub-5105615199034003, DIRECT, f08c47fec0942fa0`), Play Data safety for AdMob, phone test
+(`privacy.ump.debugGeography: "EEA"` in a dev build), new version code. The LevelPlay / custom-popup notes below
+are history.
+
 **Ad network: Unity LevelPlay / ironSource (2026-12-10, replaces Yodo1 MAS).** `hscore.config.js`
 `ads.provider: "ironsource"`, block `ads.ironsource`: app key `2a6c220fd`, banner `aqu44hak7oh67s7r`,
 interstitial `mgsfiicmuzu06yrs`, rewarded `x5hsm8n95ol630w4` (Android only). Plugin `HSCore/plugins/ads-ironsource`

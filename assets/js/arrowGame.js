@@ -77,6 +77,10 @@
         this.platform.setHaptics(this.save.haptics !== false);
       }
       this.adRewards = global.AdRewards ? new global.AdRewards(this) : null;
+      // in-app purchases (assets/js/iapStore.js, HSCore.Billing): hidden where there is no store
+      this.iap = global.IapStore ? new global.IapStore(this) : null;
+      // Android back button: closes popups / pauses / goes home, and on the home screen asks "Leave the game?"
+      if (global.ExitPopup) global.ExitPopup.init(this);
       this.bindUI();
       this.bindRemoteUI();
       this.bindInput();
@@ -102,6 +106,7 @@
       // Pause + mute while the tab/app is hidden (required by portals, saves battery on mobile)
       document.addEventListener('visibilitychange', () => {
         this.hidden = document.hidden;
+        if (this.hidden) this.trackBackground();
         this.sound.setMuted(this.hidden || this.adMuted);
         if (!this.hidden) this.lastTime = performance.now();
       });
@@ -283,7 +288,12 @@
               ? {
                 owned: Array.from(new Set(['classic'].concat(parsed.skins.owned))), equip: parsed.skins.equip || 'classic',
                 holderOwned: Array.from(new Set(['classic'].concat(parsed.skins.holderOwned || []))), holder: parsed.skins.holder || 'classic'
-              } : null
+              } : null,
+            // in-app purchases (iapStore.js normalizes it): items given, Starter Pack timer, offer pacing
+            iap: parsed.iap && typeof parsed.iap === 'object' ? parsed.iap : null,
+            // analytics: attempts per level ({ "12": 3 }) and lifetime rewarded videos (user property video_watcher)
+            tries: parsed.tries && typeof parsed.tries === 'object' ? Object.assign({}, parsed.tries) : {},
+            stats: { videos: (parsed.stats && parsed.stats.videos) | 0 }
           };
         }
       } catch (e) {
@@ -468,6 +478,7 @@
         if (this.state && !this.canStartLevel(this.state.level, () => $('btnRetry').click())) return;
         this.sound.play('button');
         this.stopCountdown();
+        if (this.state && this.state.status === 'lost') this.trackFailChoice('retry');
         this.transition(async () => {
           $('overlayFail').classList.remove('open');
           if (this.platform) await this.platform.commercialBreak(this.state.level);
@@ -755,6 +766,7 @@
       $('pauseActions').style.display = inGame ? 'flex' : 'none';
       // Privacy (consent, terms, delete my data): home Settings only, in the app and dev builds
       $('btnPrivacy').style.display = !inGame && this.privacyAvailable() ? '' : 'none';
+      if (this.iap) this.iap.syncSettings(inGame); // Remove Ads / Restore Purchases rows: home Settings only
       $('btnResume').style.display = inGame ? 'block' : 'none';
       $('modalSettings').classList.add('open');
       this.sound.setMuffled(true);
@@ -857,6 +869,7 @@
         return;
       }
       if (!this.canAfford(key)) {
+        this.trackShortCoins('booster_' + key, BOOSTERS[key].price);
         if (!(this.adRewards && this.adRewards.offerBooster(key))) s.toast = { text: 'Not enough coins', t: 1.4 };
         return;
       }
@@ -1023,6 +1036,8 @@
         this.platform.track('level_continue', { level: s.level, reason: s.failReason || 'pins', paid: free ? 'ad' : 'coins', count: s.continues });
       }
       this.updateCoinsUI(true);
+      this.trackFailChoice(free ? 'video' : this.failChoiceIap ? 'paid_pack' : 'coins');
+      this.failChoiceIap = false;
       document.getElementById('overlayFail').classList.remove('open');
       s.status = 'playing';
       if (this.platform) this.platform.gameplayStart();
@@ -1161,6 +1176,8 @@
       if (name !== 'game' && this.platform) this.platform.gameplayStop();
       this.syncBanner();
       if (name === 'home' && this.adRewards) this.adRewards.refresh();
+      if (name === 'home' && this.iap) this.iap.onHome();
+      this.syncUserProps();
       if (name === 'game') {
         this.renderer.resize();
       }
@@ -1209,9 +1226,15 @@
         activeBoxes.push(this.newBox(queue.shift(), locks.shift(), caps.shift()));
       }
       const n = def.dockSize;
+      // analytics: this is attempt N at this level (restart / retry count too), kept in the save
+      if (!this.save.tries || typeof this.save.tries !== 'object') this.save.tries = {};
+      const attempt = (this.save.tries[def.level] | 0) + 1;
+      this.save.tries[def.level] = attempt;
+      this.persistSave();
 
       this.state = {
         level: def.level,
+        attempt,
         rows: def.rows,
         cols: def.cols,
         arrows: def.arrows.map((a) => ({
@@ -1294,7 +1317,7 @@
       if (this.platform) {
         this.platform.gameplayStart();
         this.platform.levelStarted(def.level);
-        this.platform.levelStart(def.level, { difficulty: this.difficulty ? this.difficulty.cls : 'normal', replay: def.level < this.save.level });
+        this.platform.levelStart(def.level, { difficulty: this.difficulty ? this.difficulty.cls : 'normal', replay: def.level < this.save.level, attempt: this.state.attempt });
         // level 1 teaches the game (there is no separate tutorial)
         if (def.level === 1 && this.save.level === 1) this.platform.tutorialBegin();
         // How many players play with no internet (Firebase keeps the event and sends it once online):
@@ -1824,6 +1847,55 @@
       });
     }
 
+    // ------------------------------------------------------------ analytics helpers (Firebase through platform.js)
+    // Fail screen: what the player did (coins / video / paid_pack / retry). Closing the app there shows up as
+    // app_background { popup: 'overlayFail' }.
+    trackFailChoice(choice) {
+      const s = this.state;
+      if (!this.platform || !s) return;
+      this.platform.track('fail_choice', { choice, level: s.level, attempt: s.attempt, reason: s.failReason || 'pins', continues: s.continues });
+    }
+
+    // The player wanted something they could not pay for with coins: the moment the coin shop sells best.
+    trackShortCoins(item, price) {
+      if (!this.platform) return;
+      this.platform.track('insufficient_coins', { item, price, coins: this.save.coins, level: this.state ? this.state.level : this.save.level });
+    }
+
+    // App sent to the background (closed, switched away, phone locked): where players leave.
+    trackBackground() {
+      if (!this.platform) return;
+      const s = this.state;
+      const inLevel = this.screen === 'game' && s;
+      const popup = document.querySelector('.overlay.open');
+      this.platform.track('app_background', {
+        screen: this.screen || 'boot', level: inLevel ? s.level : this.save.level,
+        status: inLevel ? s.status : 'none', seconds: inLevel ? Math.round(s.time) : 0,
+        popup: popup ? popup.id : 'none'
+      });
+    }
+
+    // Firebase user properties (labels on the player, every report can be split by them).
+    // Register each one in Firebase > Custom definitions (user scope). platform.js only sends changes, and only
+    // once the player allowed analytics.
+    syncUserProps() {
+      if (!this.platform || !this.platform.setUserProps) return;
+      const sv = this.save;
+      const lv = sv.level || 1;
+      const lo = Math.floor((lv - 1) / 10) * 10 + 1;
+      const iap = sv.iap || {};
+      const paid = !!iap.paid || Object.keys(iap.given || {}).length > 0;
+      const HS = global.HSCore;
+      const v = (sv.stats && sv.stats.videos) | 0;
+      this.platform.setUserProps({
+        max_level: lv > 200 ? '200+' : lo + '-' + (lo + 9),
+        is_payer: paid ? 'yes' : 'no',
+        has_no_ads: HS && HS.Ads && HS.Ads.noAds && HS.Ads.noAds() ? 'yes' : 'no',
+        video_watcher: v === 0 ? 'none' : v < 10 ? 'some' : v < 50 ? 'regular' : 'heavy',
+        coin_balance: sv.coins < 100 ? 'low' : sv.coins < 500 ? 'mid' : 'high'
+      });
+    }
+
     checkWinOrLose() {
       const s = this.state;
       if (s.status !== 'playing') return;
@@ -1848,9 +1920,11 @@
         if (this.platform) {
           this.platform.levelEnd(s.level, true, {
             stars, moves: s.moves, seconds: Math.round(s.time), boosters_used: s.boostersUsed,
-            continues: s.continues, hearts_left: s.heartsOn ? s.hearts : null, first_clear: firstClear
+            continues: s.continues, hearts_left: s.heartsOn ? s.hearts : null, first_clear: firstClear,
+            attempt: s.attempt, first_try: s.attempt === 1
           });
           this.platform.earnCoins(reward + bonus, 'level_win');
+          this.syncUserProps();
           if (s.level === 1 && firstClear) this.platform.tutorialComplete();
         }
         this.sound.play('win');
@@ -1879,7 +1953,61 @@
         return;
       }
 
+      if (this.settleStuckChameleon()) return;
       this.checkLoseCondition();
+    }
+
+    // Chameleon dead end: a parked chameleon only flips when a holder clears, and its disguise color has no
+    // holder. If no open holder can be finished any more without it (e.g. the last holder needs exactly this
+    // rope), nothing could ever clear, so it settles on its true color and goes to its holder.
+    // ArrowSolver applies the same rule (settleStuck), so hints and level checks agree.
+    // Returns true when it moved a rope (that move calls checkWinOrLose again when it lands).
+    settleStuckChameleon() {
+      const s = this.state;
+      if (!s || s.status !== 'playing') return false;
+      const parked = [];
+      for (let i = 0; i < s.dock.length; i++) {
+        const d = s.dock[i];
+        if (d && d.indexOf('~') > 0 && !s.dockOutgoing[i] && this.entryShows(d) !== this.entryTrue(d)) parked.push(i);
+      }
+      if (!parked.length) return false;
+      // wait until everything has landed: ropes flying, holders filling or clearing, pins busy
+      const busy = s.flyingRopes.length > 0 || s.dockIncoming.some((x) => x) || s.dockOutgoing.some((x) => x) ||
+        s.activeBoxes.some((b) => b && (b.pending > 0 || b.completeTimer >= 0 || b.leaving));
+      if (busy) {
+        clearTimeout(this.chamSettleTimer);
+        const token = this.levelToken;
+        this.chamSettleTimer = setTimeout(() => { if (this.levelToken === token) this.checkWinOrLose(); }, 250);
+        return false;
+      }
+      const board = s.arrows.filter((a) => !a.removing);
+      const open = s.activeBoxes.filter((b) => b && !(b.lock > 0));
+      // a locked holder still opens while ropes leave the board: not a dead end yet
+      if (board.length && s.activeBoxes.some((b) => b && b.lock > 0)) return false;
+      const finishable = (b) => {
+        let have = 0;
+        for (const a of board) if (a.color === b.color || a.color === RAINBOW) have++;
+        for (const d of s.dock) if (d && (d === b.color || d === RAINBOW || (d.indexOf('~') > 0 && this.entryShows(d) === b.color))) have++;
+        return have >= b.cap - b.filled;
+      };
+      if (!open.length || open.some(finishable)) return false;
+      for (const i of parked) {
+        const color = this.entryTrue(s.dock[i]);
+        const boxIdx = this.findOpenBoxIndex(color);
+        if (boxIdx === -1) continue;
+        s.dock[i] = color; // settled: a plain rope of its true color from now on
+        this.transferDockToBox(i, boxIdx);
+        const name = (global.ArrowColors.get(color) || {}).name || color;
+        s.toast = { text: 'The Chameleon settles on ' + String(name).toLowerCase() + '!', t: 1.8 };
+        this.sound.play('sparkle');
+        const pin = this.renderer.layout && this.renderer.layout.dockSlots[i];
+        if (pin && this.fx) {
+          const c = global.ArrowColors.get(color);
+          this.fx.burst('star', pin.x, pin.yBase - pin.sh * 0.5, 8, 200, [c.fill, c.light, '#FFFFFF'], 0.6, 6, 300, 60);
+        }
+        return true;
+      }
+      return false;
     }
 
     checkLoseCondition() {
@@ -1957,7 +2085,8 @@
         const left = s.boxQueue.length + s.activeBoxes.filter((b) => b && !b.leaving).length;
         this.platform.levelEnd(s.level, false, {
           reason: s.failReason || 'pins', moves: s.moves, seconds: Math.round(s.time), boosters_used: s.boostersUsed,
-          continues: s.continues, holders_done: Math.max(0, s.queueTotal - left), holders_total: s.queueTotal
+          continues: s.continues, holders_done: Math.max(0, s.queueTotal - left), holders_total: s.queueTotal,
+          attempt: s.attempt
         });
       }
       this.sound.play('fail');
@@ -2239,7 +2368,11 @@
       const room = hearts || s.dock.length < s.baseDock + MAX_EXTRA_SPOOLS;
       const coinOk = this.save.coins >= price && room;
       const adOk = room && !!(this.adRewards && this.adRewards.available() && this.adRewards.left('continue') > 0);
-      const canContinue = coinOk || adOk;
+      // short of coins: "300 coins + continue" for real money (iapStore.js), only where Play Billing exists
+      const iapOk = this.iap ? this.iap.syncFail(this.save.coins < price, room, hearts) : false;
+      if (room && this.save.coins < price) this.trackShortCoins('continue', price);
+      if (this.iap) this.iap.onFail();
+      const canContinue = coinOk || adOk || iapOk;
       $('continuePrice').textContent = price;
       $('btnContinue').disabled = !coinOk;
       $('btnContinueAd').style.display = adOk ? '' : 'none';
@@ -2272,6 +2405,12 @@
           wrap.classList.add('expired');
         }
       }, 1000);
+    }
+
+    // enough coins for the next continue (iapStore.js continues at once after a coin purchase)
+    canAffordContinue() {
+      const s = this.state;
+      return !!s && this.save.coins >= continuePrice(s.continues);
     }
 
     stopCountdown() {

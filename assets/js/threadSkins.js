@@ -24,7 +24,11 @@
     { key: 'silk', name: 'Silk Satin', price: 300, color: 'purple' },
     { key: 'candy', name: 'Candy Cane', price: 400, color: 'orange' },
     { key: 'wool', name: 'Chunky Wool', price: 500, color: 'mint' },
-    { key: 'glitter', name: 'Glitter Thread', price: 800, color: 'blue' }
+    { key: 'glitter', name: 'Glitter Thread', price: 800, color: 'blue' },
+    // premium: only from in-app purchases (iapStore.js). Not owned: shown only where the store exists,
+    // with a button that opens the offer that contains it.
+    { key: 'golden', name: 'Golden Thread', premium: 'noads', color: 'pink' },
+    { key: 'pearl', name: 'Pearl Thread', premium: 'starter', color: 'purple' }
   ];
 
   class ThreadSkins {
@@ -90,7 +94,7 @@
       };
       const card = (kind, sk, owned, on, locked) => {
         const el = document.createElement('div');
-        el.className = 'skin-card' + (on ? ' on' : '') + (locked ? ' locked' : '');
+        el.className = 'skin-card' + (on ? ' on' : '') + (locked ? ' locked' : '') + (sk.premium ? ' premium' : '');
         const cv = document.createElement('canvas');
         cv.width = 180; cv.height = 70;
         el.appendChild(cv);
@@ -102,14 +106,19 @@
         btn.className = 'skin-btn press' + (on ? ' on' : owned ? '' : ' buy');
         btn.dataset.skin = kind + ':' + sk.key;
         btn.disabled = !!locked;
-        btn.innerHTML = locked ? 'Lv' + holderLevel() : on ? 'EQUIPPED' : owned ? 'USE' : '<img src="assets/UI/Icon-Coin-Button.svg" alt="">' + sk.price;
+        btn.innerHTML = locked ? 'Lv' + holderLevel() : on ? 'EQUIPPED' : owned ? 'USE' : sk.premium ? '★ PACK' : '<img src="assets/UI/Icon-Coin-Button.svg" alt="">' + sk.price;
         el.appendChild(btn);
         this.grid.appendChild(el);
         if (kind === 'thread') global.ArrowRenderer.drawRopeSample(cv, sk.key, sk.color);
         else global.ArrowRenderer.drawHolderSample(cv, sk.key, sk.color);
       };
       section('THREADS');
-      for (const sk of SKINS) card('thread', sk, st.owned.includes(sk.key), st.equip === sk.key, false);
+      const iap = this.game.iap;
+      for (const sk of SKINS) {
+        const owned = st.owned.includes(sk.key);
+        if (sk.premium && !owned && !(iap && iap.available())) continue; // nowhere to buy it here
+        card('thread', sk, owned, st.equip === sk.key, false);
+      }
       section('HOLDERS');
       const lockedH = !this.holdersUnlocked();
       for (const sk of HOLDERS) card('holder', sk, st.holderOwned.includes(sk.key), st.holder === sk.key, lockedH && sk.key !== 'classic');
@@ -152,8 +161,19 @@
       if (!sk) return;
       if ((kind === 'holder' ? st.holder : st.equip) === key) return;
       if (kind === 'holder' && !this.holdersUnlocked() && key !== 'classic') return;
+      if (!owned.includes(key) && sk.premium) {
+        // real-money skin: open the offer that contains it (iapStore.js)
+        const iap = g.iap;
+        if (!iap) return;
+        g.sound.play('button');
+        this.close();
+        if (sk.premium === 'starter' && iap.starterLive()) iap.openStarter('skins');
+        else iap.openNoAds('skins');
+        return;
+      }
       if (!owned.includes(key)) {
         if (g.save.coins < sk.price) {
+          if (g.trackShortCoins) g.trackShortCoins(kind + '_' + key, sk.price);
           g.sound.play('bonk');
           btnEl.classList.remove('shake'); void btnEl.offsetWidth; btnEl.classList.add('shake');
           return;

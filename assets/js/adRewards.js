@@ -112,8 +112,8 @@
       document.querySelectorAll('.coin-pill').forEach((pill) => {
         if (pill.querySelector('.coin-plus')) return;
         const plus = document.createElement('button');
-        plus.className = 'coin-plus hs-btn-ad';
-        plus.setAttribute('aria-label', 'Free coins');
+        plus.className = 'coin-plus'; // hidden by CSS when there is neither a rewarded ad nor a store (has-iap)
+        plus.setAttribute('aria-label', 'Coin shop');
         plus.innerHTML = '<svg class="ico"><use href="#i-plus"/></svg>';
         plus.addEventListener('click', (e) => { e.stopPropagation(); this.sfx(); this.openCoins(); });
         pill.appendChild(plus);
@@ -157,6 +157,10 @@
         g.lastTime = performance.now();
         if (ok) {
           this.st.watched++;
+          // lifetime count for the video_watcher user property (arrowGame.syncUserProps)
+          if (!g.save.stats) g.save.stats = { videos: 0 };
+          g.save.stats.videos = (g.save.stats.videos | 0) + 1;
+          if (g.syncUserProps) g.syncUserProps();
           g.persistSave();
           this.refresh();
           if (this.st.watched === chestGoal() && !this.st.chest) setTimeout(() => this.chestReadyHint(), 600);
@@ -237,7 +241,11 @@
     }
 
     openCoins() {
-      if (!this.available()) return;
+      const iap = this.game.iap;
+      if (!this.available() && !(iap && iap.canOpenCoins())) return;
+      if (iap) iap.refresh(); // paid packs + prices (iapStore.js)
+      const sc = document.querySelector('#modalCoins .pop-scroll');
+      if (sc) sc.scrollTop = 0;
       this.renderCoins();
       this.open('modalCoins');
     }

@@ -32,7 +32,8 @@
     // go online. Negative = every level offline, 0 = none.
     offline: { maxLevel: 20 },
     // Whole features on the home screen. Single rewarded placements: HSCore dailyCaps { "<placement>": 0 }.
-    features: { luckySpin: true, freeCoins: true },
+    // iap false = every paid offer hidden (iapStore.js); purchases already made keep working.
+    features: { luckySpin: true, freeCoins: true, iap: true },
     economy: {
       startCoins: 100,        // new players only
       continuePrice: 60,      // fail screen "continue" in coins, +continueStep for each extra continue
@@ -43,7 +44,18 @@
       chestVideos: 3,         // videos a day to open the Video Chest
       chestCoins: 150         // coins in the Video Chest
     },
-    ads: { bannerMinLevel: 6 }, // banner only after finishing this level (HSCore's banner section has no level gate)
+    ads: { bannerMinLevel: 6 },
+    // In-app purchases (assets/js/iapStore.js). Prices are set in Play Console; these are the amounts given.
+    iap: {
+      noAdsLevel: 6,          // home "NO ADS" button once this level is finished (interstitials start there)
+      starterLevel: 9,        // Starter Pack offered once the player reached this level (or after the first fail)
+      starterHours: 48,       // its real timer; after it the pack never comes back
+      starterCoins: 1000,
+      starterBoosters: { hint: 5, cut: 3, spool: 3 },
+      noAdsCoins: 500,        // sweetener in remove_ads / remove_ads_bundle
+      coins: { coins_300: 300, coins_1000: 1000, coins_1800: 1800, coins_4000: 4000 },
+      noAdsPopupEvery: 3      // No Ads popup after an interstitial: first one ever, then at most once every N sessions
+    }, // banner only after finishing this level (HSCore's banner section has no level gate)
     // Update prompt: builds with versionCode < minVersionCode are asked to update (force = no "Later").
     update: { minVersionCode: 0, force: false }
   };

@@ -18,8 +18,8 @@
     /** Android bundle id = iOS bundle id. FINAL (decided 2026-12-04 after ASO research): it can never
      *  change after the first Play Store upload. */
     appId: "com.hitsquare.tugspool",
-    version: "1.0.0",
-    versionCode: 12,
+    version: "1.0.1",
+    versionCode: 13,
     /** Web builds: any (desktop portals use the landscape layout). The Android app is locked to portrait in
      *  android/app/src/main/AndroidManifest.xml (MainActivity android:screenOrientation="portrait"). */
     orientation: "any",
@@ -30,48 +30,44 @@
 
     /**
      * Ads (HSCore/js/ads.js; the game calls it through assets/js/platform.js). Guide: HSCore/docs/ads.md
-     * provider "ironsource" (2026-12-10; Yodo1 MAS 2026-12-08, AdMob before): Unity LevelPlay serves rewarded,
-     * interstitial and banner ads in the Android app. The AndroidManifest APPLICATION_ID is the owner's own
-     * AdMob app id again (needed by the AdMob plugin for Google's consent form, and by LevelPlay's AdMob adapter).
+     * provider "admob" (2026-12-17; ironSource LevelPlay 2026-12-10, Yodo1 MAS 2026-12-08, AdMob before): Google
+     * AdMob serves rewarded, interstitial and banner ads in the Android app (@capacitor-community/admob). The
+     * AndroidManifest APPLICATION_ID is this account's app id: ca-app-pub-5105615199034003~8748050564.
      * Web portals keep their own ads (Poki / Playgama / CrazyGames); provider only applies to the app.
      * After changing provider: node HSCore/tools/setup.js, npm install, npx cap sync android.
      */
     ads: {
-      provider: "ironsource",
-      /** consentFlow "custom" needs it: no AdMob fallback for children (audience "general" has none anyway). */
-      childProvider: "none",
+      provider: "admob",
       /** Banner (HSCore.Ads.showBanner, via assets/js/adBanner.js): home + map screens only, never in play.
        *  minLevel (read by the game, not HSCore): only once the player has finished this level, like interstitials.
        *  Remote Config game.ads.bannerMinLevel overrides it (assets/js/remoteTuning.js). */
       banner: { enabled: true, position: "bottom", minLevel: 6 },
-      /** Unity LevelPlay / ironSource (HSCore/plugins/ads-ironsource): app key + ad unit ids from the LevelPlay dashboard. */
+      /** Google AdMob (2026-12-17, account ca-app-pub-5105615199034003, app id in the manifest). iOS ids are
+       *  Google's test units (no iOS app yet). testing: true = Google's test ads (dev only); keep false for release. */
+      admob: {
+        testing: false,
+        rewardedIdAndroid: "ca-app-pub-5105615199034003/6797416902",
+        rewardedIdIos: "ca-app-pub-3940256099942544/1712485313",
+        interstitialIdAndroid: "ca-app-pub-5105615199034003/9732545315",
+        interstitialIdIos: "ca-app-pub-3940256099942544/4411468910",
+        /** Banner (assets/js/adBanner.js, Android only): home + map screens, never during play. */
+        bannerIdAndroid: "ca-app-pub-5105615199034003/7056684627",
+        bannerIdIos: "ca-app-pub-3940256099942544/2934735716",
+      },
+      /** Unity LevelPlay / ironSource (2026-12-10 to 2026-12-17, unused now). */
       ironsource: {
         appKeyAndroid: "2a6c220fd",
         bannerIdAndroid: "aqu44hak7oh67s7r",
         interstitialIdAndroid: "mgsfiicmuzu06yrs",
         rewardedIdAndroid: "x5hsm8n95ol630w4",
         appKeyIos: "", rewardedIdIos: "", interstitialIdIos: "", bannerIdIos: "",
-        testSuite: false, // dev builds: HSCore.Ads.openDebugger() opens the LevelPlay Test Suite
+        testSuite: false,
       },
-      /** Yodo1 MAS (2026-12-08 to 2026-12-10, unused now). Placements are optional MAS placement ids. */
+      /** Yodo1 MAS (2026-12-08 to 2026-12-10, unused now). */
       yodo1: {
         appKeyAndroid: "kQuu3Jfdbd",
         appKeyIos: "",
         rewardedPlacement: "", interstitialPlacement: "", bannerPlacement: "",
-      },
-      /**
-       * Old AdMob units (until 2026-12-08). Not used: provider is "ironsource" and, since 2026-12-11,
-       * privacy.consentFlow is "custom" (no Google ads at all), so setup.js removes the AdMob plugin.
-       */
-      admob: {
-        testing: false,
-        rewardedIdAndroid: "ca-app-pub-2355136911810440/7963913517",
-        rewardedIdIos: "ca-app-pub-3940256099942544/1712485313",
-        interstitialIdAndroid: "ca-app-pub-2355136911810440/9276995181",
-        interstitialIdIos: "ca-app-pub-3940256099942544/4411468910",
-        /** Banner (assets/js/adBanner.js, Android only): home + map screens, never during play. */
-        bannerIdAndroid: "ca-app-pub-2355136911810440/5030628411",
-        bannerIdIos: "ca-app-pub-3940256099942544/2934735716",
       },
       mockSeconds: 3,
       mockInterstitialSeconds: 2,
@@ -89,6 +85,26 @@
        *  continue 12, booster 15, daily 1, startBoost 10, chest 3). The free Lucky Spin, the daily gift and the
        *  Video Chest stay once a day: those are game rewards, not ad caps. */
       dailyCaps: {},
+    },
+
+    /**
+     * In-app purchases (HSCore/js/billing.js, guide HSCore/docs/billing.md; game side assets/js/iapStore.js,
+     * plan IAP_PLAN.md phase 1, built 2026-12-17). Ids = Play Console > Monetize with Play > Products > In-app
+     * products (create them with these exact ids and activate them). debugPrice is only for the browser's
+     * simulated store; the app shows Play's localized price. Amounts given: remoteTuning.js iap.*.
+     * Web portals: Billing is unavailable there, so every paid offer stays hidden.
+     */
+    billing: {
+      enabled: true,
+      products: {
+        remove_ads: { type: "nonConsumable", removeAds: true, title: "Remove ads", debugPrice: "$2.99" },
+        remove_ads_bundle: { type: "nonConsumable", removeAds: true, title: "No Ads + Starter Kit", debugPrice: "$3.99" }, // 20% under remove_ads + starter_pack: the popup shows "SAVE 20%"
+        starter_pack: { type: "nonConsumable", title: "Starter Pack", debugPrice: "$1.99" },
+        coins_300: { type: "consumable", title: "300 coins", debugPrice: "$0.99" },
+        coins_1000: { type: "consumable", title: "1,000 coins", debugPrice: "$2.99" },
+        coins_1800: { type: "consumable", title: "1,800 coins", debugPrice: "$4.99" },
+        coins_4000: { type: "consumable", title: "4,000 coins", debugPrice: "$9.99" },
+      },
     },
 
     /**
@@ -111,25 +127,11 @@
       consentAge: 16,
       askAnalytics: true,
       /**
-       * "custom" (2026-12-11): our own GDPR popup (assets/js/consentPopup.js, HSCore.Privacy.setConsentUI). Allowed
-       * only because the game serves NO Google ads: LevelPlay with no AdMob / Google adapter in
-       * android/app/build.gradle and AdMob / Google bidding OFF in the LevelPlay dashboard. Guide: HSCore/docs/ads.md
-       * "Your own consent popup". Adding a mediated network: list it in custom.networks and raise custom.version.
+       * "hscore" (2026-12-17, was our own "custom" popup): Google's certified consent form (UMP) through the AdMob
+       * plugin, from the GDPR message published in AdMob > Privacy & messaging. Settings > Privacy > "Privacy
+       * settings" reopens Google's form in GDPR regions.
        */
-      consentFlow: "custom",
-      custom: {
-        regions: "auto",        // EEA / UK / CH by time zone + locale
-        version: 1,             // raise by 1 to ask everyone again (new ad network...)
-        renewDays: 365,
-        declined: "contextual", // Reject = ads that are not personalized
-        // ironSource is named by HSCore (ads.provider). Mediated networks turned on in the LevelPlay dashboard
-        // (2026-12-11): listed so the popup names them. Adding one after release: list it AND raise version.
-        networks: [
-          { name: "Unity Ads", privacyUrl: "https://unity.com/legal/game-player-and-app-user-privacy-policy" },
-          { name: "Meta Audience Network", privacyUrl: "https://www.facebook.com/privacy/policy/" },
-        ],
-        doNotSellSetting: true, // Settings > Privacy: "Do not sell or share my info" outside GDPR regions
-      },
+      consentFlow: "hscore",
       /** Testing only (dev builds): debugGeography "EEA" / "NOT_EEA" forces the region. Keep empty for release. */
       ump: { debugGeography: "", testDeviceIds: [] },
     },
@@ -172,11 +174,13 @@
         "hscore.config.js",
         "HSCore/js/hscore.js",
         "HSCore/js/platform.js",
+        "HSCore/js/native.js",
         "HSCore/js/privacy.js",
         "HSCore/js/analytics.js",
         "HSCore/js/crashlytics.js",
         "HSCore/js/remoteconfig.js",
         "HSCore/js/ads.js",
+        "HSCore/js/billing.js",
         "HSCore/css/hscore.css",
         "assets/Audio/AB",
         "assets/Data/levels.json",
@@ -189,9 +193,10 @@
         "assets/js/quality.js",
         "assets/js/platform.js",
         "assets/js/adBanner.js",
-        "assets/js/consentPopup.js",
         "assets/js/remoteTuning.js",
         "assets/js/adRewards.js",
+        "assets/js/iapStore.js",
+        "assets/js/exitPopup.js",
         "assets/js/homeScene.js",
         "assets/js/uiFx.js",
         "assets/js/fxParticles.js",

@@ -30,7 +30,7 @@
     return ((state.cleared | 0) + (p | 0)) % 2 === 0 ? t : alt;
   }
 
-  // thread skin (cosmetic rope surface): classic | silk | candy | wool | glitter
+  // thread skin (cosmetic rope surface): classic | silk | candy | wool | glitter | golden (No Ads) | pearl (Starter Pack)
   let currentSkin = 'classic';
   // holder skin (cosmetic box finish): classic | wood | velvet | gingham | gold
   let currentHolderSkin = 'classic';
@@ -285,6 +285,30 @@
       ctx.strokeStyle = c.light; ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(1.4, w * 0.16); ctx.stroke();
       traceSub(ctx, path, s0, s1, 0, hw * 0.3);
       ctx.strokeStyle = c.dark; ctx.globalAlpha = 0.3; ctx.lineWidth = Math.max(1.2, w * 0.14); ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (skin === 'golden') {
+      // Golden Thread (No Ads purchase): gold wire wound round the rope + a warm gold sheen; rope color stays
+      ctx.beginPath();
+      along(Math.max(5, w * 0.7), 0, (p, nx, ny) => {
+        const a = hw * 0.72, b = hw * 0.42;
+        ctx.moveTo(p.x + nx * a - p.tx * b, p.y + ny * a - p.ty * b);
+        ctx.lineTo(p.x - nx * a + p.tx * b, p.y - ny * a + p.ty * b);
+      });
+      ctx.strokeStyle = '#8A5A00'; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(2, w * 0.2); ctx.stroke();
+      ctx.strokeStyle = '#FFD54A'; ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1.3, w * 0.12); ctx.stroke();
+      traceSub(ctx, path, s0, s1, 0, -hw * 0.34);
+      ctx.strokeStyle = '#FFF3B0'; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(1, w * 0.09); ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (skin === 'pearl') {
+      // Pearl Thread (Starter Pack): a string of small pearls down the middle of the rope
+      along(Math.max(6, w * 0.85), 0, (p) => {
+        const r = Math.max(1.4, hw * 0.34);
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFF8F0'; ctx.globalAlpha = 0.95; ctx.fill();
+        ctx.lineWidth = Math.max(0.8, w * 0.05); ctx.strokeStyle = c.dark; ctx.globalAlpha = 0.45; ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x - r * 0.35, p.y - r * 0.35, r * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF'; ctx.globalAlpha = 1; ctx.fill();
+      });
       ctx.globalAlpha = 1;
     } else if (skin === 'candy') {
       // candy cane: bold white diagonal bands
