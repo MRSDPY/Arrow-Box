@@ -4,4 +4,6 @@
     <string name="title_activity_main">Tug &amp; Spool</string>
     <string name="package_name">com.hitsquare.tugspool</string>
     <string name="custom_url_scheme">com.hitsquare.tugspool</string>
+    <string name="facebook_app_id" translatable="false">1492518182212035</string>
+    <string name="facebook_client_token" translatable="false">8e1d03ad9830b93f7b15f2cf310535fb</string>
 </resources>

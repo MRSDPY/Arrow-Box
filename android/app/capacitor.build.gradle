@@ -20,6 +20,7 @@ dependencies {
     implementation project(':hscore-age-signals')
     implementation project(':capacitor-community-admob')
     implementation project(':hscore-billing')
+    implementation project(':hscore-meta')
 
 }
 

@@ -8,12 +8,12 @@
   // Boosters unlock as the player progresses; each unlock comes with free charges.
   // With no charges left a booster can be bought with coins.
   const BOOSTERS = {
-    hint: { unlock: 1, price: 25, free: 3, icon: '💡', name: 'Hint', text: 'Shows a rope you can pull now.' },
-    cut: { unlock: 4, price: 50, free: 2, icon: '✂️', name: 'Scissors', text: 'Cuts any rope free, even a blocked one.' },
-    spool: { unlock: 7, price: 70, free: 2, icon: '🧵', name: '+1 Pin', text: 'Adds one more pin to the dock, so one more rope can wait there.' },
-    reveal: { unlock: 12, price: 35, free: 2, icon: '👁️', name: 'Reveal', text: 'Shows the color of every "?" rope.' },
-    magnet: { unlock: 41, price: 90, free: 2, icon: '🧲', name: 'Magnet', text: 'Fills the first holder with ropes of its color. It can take blocked ropes too.' },
-    shuffle: { unlock: 71, price: 80, free: 2, icon: '🔀', name: 'Shuffle', text: 'Mixes up the colors of the ropes on the board. You can always still win after it.' }
+    hint: { unlock: 1, price: 25, free: 3, icon: '💡', name: 'Hint', text: 'Shows a rope you can pull now.', tip: 'Stuck? Tap it to see a thread you can pull' },
+    cut: { unlock: 4, price: 50, free: 2, icon: '✂️', name: 'Scissors', text: 'Cuts any rope free, even a blocked one.', tip: 'Tap it, then tap any blocked thread' },
+    spool: { unlock: 7, price: 70, free: 2, icon: '🧵', name: '+1 Pin', text: 'Adds one more pin to the dock, so one more rope can wait there.', tip: 'Pins almost full? Tap it for one more pin' },
+    reveal: { unlock: 12, price: 35, free: 2, icon: '👁️', name: 'Reveal', text: 'Shows the color of every "?" rope.', tip: 'Tap it to see the color of every "?" thread' },
+    magnet: { unlock: 41, price: 90, free: 2, icon: '🧲', name: 'Magnet', text: 'Fills the first holder with ropes of its color. It can take blocked ropes too.', tip: 'Tap it to fill a holder in one go' },
+    shuffle: { unlock: 71, price: 80, free: 2, icon: '🔀', name: 'Shuffle', text: 'Mixes up the colors of the ropes on the board. You can always still win after it.', tip: 'Tap it to mix up the thread colors' }
   };
   // Booster unlock / price / free charges, the hearts level, start coins, continue price and the level
   // reward can come from Remote Config (assets/js/remoteTuning.js, defaults there = the values above);
@@ -65,6 +65,9 @@
       this.levelMap = global.LevelMap ? new global.LevelMap(this) : null;
       this.splitTitle();
       this.boosterInfo = BOOSTERS;
+      // in-game tips: level 1 walk-through, first rope on a pin, new boosters, "Stuck? Try a Hint" (coach.js)
+      this.coach = global.GameCoach ? new global.GameCoach(document.getElementById('screenGame')) : null;
+      this.boosterTips = [];
       this.platform = global.Platform || null;
       // Optional adapter calls (haptics, analytics, crash reports) must never break gameplay: if a
       // platform.js without them is loaded (an old cached copy in a dev browser), they become no-ops.
@@ -367,7 +370,11 @@
           }, 120);
         }
         if (this.unlockQueue && this.unlockQueue.length) this.showNextUnlock();
-        else this.showLevelBanner();
+        else {
+          const bannerNow = this.state && !this.state.bannerShown;
+          this.showLevelBanner();
+          this.showBoosterTip(bannerNow ? (this.transitioning ? 2900 : 2200) : 350);
+        }
       });
 
       $('btnHeartsOk').addEventListener('click', () => {
@@ -864,6 +871,7 @@
       const s = this.state;
       if (!s || s.status !== 'playing') return;
       this.sound.play('button');
+      if (this.coach && (this.coach.current === 'booster-' + key || (key === 'hint' && this.coach.current === 'nudge'))) this.coach.hide();
       if (!this.isUnlocked(key)) {
         s.toast = { text: BOOSTERS[key].name + ' unlocks at level ' + BOOSTERS[key].unlock, t: 1.6 };
         return;
@@ -1055,8 +1063,10 @@
     // Queue intro popups shown before play: new level mechanics first, then new boosters
     queueUnlocks(level) {
       const mech = global.GameMechanics ? global.GameMechanics.newIn(this.levelDef, this.save.seen) : [];
+      // level 1 first time: the walk-through comes first, the Hint unlock pops up when it ends
+      const walk = this.tutorialActive();
       this.unlockQueue = mech.map((k) => ({ mech: k })).concat(
-        Object.keys(BOOSTERS).filter((k) => level >= BOOSTERS[k].unlock && !this.save.seen[k]).map((k) => ({ booster: k })));
+        Object.keys(BOOSTERS).filter((k) => !walk && level >= BOOSTERS[k].unlock && !this.save.seen[k]).map((k) => ({ booster: k })));
       if (level >= heartLevel() && !this.save.seen.hearts) this.unlockQueue.push({ hearts: true });
       this.showNextUnlock();
     }
@@ -1113,6 +1123,7 @@
       const cfg = BOOSTERS[key];
       this.save.seen[key] = true;
       this.save.boosters[key] = (this.save.boosters[key] || 0) + cfg.free;
+      this.boosterTips.push(key);
       this.persistSave();
       this.updateBoosterUI();
       const src = document.querySelector('.booster-tray .booster[data-booster="' + key + '"] .b-ring');
@@ -1145,6 +1156,7 @@
     showScreen(name) {
       if (name !== this.screen && this.platform) this.platform.screen(name);
       this.hideLockTip();
+      if (name !== 'game' && this.coach) this.coach.hide();
       this.screen = name;
       if (this.updatePending && name !== 'game') setTimeout(() => this.checkUpdate(), 400);
       document.getElementById('screenHome').classList.toggle('active', name === 'home');
@@ -1326,8 +1338,14 @@
       }
       this.updateHeartsUI();
       this.updateBoosterUI();
+      if (this.coach) this.coach.hide();
+      this.boosterTips = [];
       this.queueUnlocks(def.level);
       if (!this.introOpen()) this.showLevelBanner();
+      if (this.tutorialActive()) {
+        const token = this.levelToken;
+        setTimeout(() => { if (this.levelToken === token) this.startTutorial(); }, this.transitioning ? 2300 : 1600);
+      }
     }
 
     bindInput() {
@@ -1407,6 +1425,8 @@
         a.bonk.button = blocked.button || null;
         a.bonk.costHeart = !!s.heartsOn;
         if (a !== arrow) { this.startBonk(arrow, cell * 0.12, null); this.stitchTug(arrow); }
+        s.badTaps = (s.badTaps | 0) + 1;
+        if (s.tut === 'tap') this.coachTapStep(true);
         return;
       }
       s.moves++;
@@ -1494,6 +1514,10 @@
       const s = this.state;
       const cell = this.renderer.layout.grid.cellSize;
       s.hintArrowId = null;
+      s.idleT = 0;
+      s.badTaps = 0;
+      if (this.coach && this.coach.current === 'nudge') this.coach.hide('nudge');
+      if (s.tut === 'tap') this.tutorialHolders();
 
       const layout = this.renderer.layout;
       const live = this.liveColor(arrow);
@@ -1755,6 +1779,7 @@
       s.dockWind[dockIdx] = 1;
       s.dockPop[dockIdx] = 1;
       this.sound.play('dock');
+      this.coachFirstPin();
       const pin = this.renderer.layout.dockSlots[dockIdx];
       if (this.fx) {
         const c = global.ArrowColors.get(this.entryShows(colorId));
@@ -2463,6 +2488,180 @@
       }
     }
 
+    // ------------------------------------------------------------ coach (assets/js/coach.js)
+    // canvas layout point -> viewport point (the canvas reaches into the side margins by renderer.ox)
+    viewPt(x, y) {
+      const r = this.canvas.getBoundingClientRect();
+      return { x: r.left + (this.renderer.ox || 0) + x, y: r.top + y };
+    }
+
+    coachArrowAt(id) {
+      return () => {
+        const s = this.state, L = this.renderer.layout;
+        const a = s && L && s.arrows.find((q) => q.id === id && !q.removing);
+        if (!a) return null;
+        const [r, c] = a.cells[Math.floor((a.cells.length - 1) / 2)];
+        const p = this.renderer.cellCenter(r, c);
+        return this.viewPt(p.x, p.y);
+      };
+    }
+
+    coachHoldersAt() {
+      return () => {
+        const s = this.state, L = this.renderer.layout;
+        if (!s || !L) return null;
+        const rs = L.boxRects.filter((_, i) => s.activeBoxes[i]);
+        if (!rs.length) return null;
+        const x0 = Math.min(...rs.map((r) => r.x)), x1 = Math.max(...rs.map((r) => r.x + r.w));
+        const y0 = Math.min(...rs.map((r) => r.y)), y1 = Math.max(...rs.map((r) => r.y + r.h));
+        const p = this.viewPt(x0, y0);
+        return { x: p.x, y: p.y, w: x1 - x0, h: y1 - y0 };
+      };
+    }
+
+    coachDockAt() {
+      return () => {
+        const L = this.renderer.layout;
+        if (!L || !L.dockSlots.length) return null;
+        const top = Math.min(...L.dockSlots.map((d) => d.yBase - d.sh));
+        const sh = L.shelf;
+        const p = this.viewPt(sh.x, top);
+        return { x: p.x, y: p.y, w: sh.w, h: sh.y + sh.h - top };
+      };
+    }
+
+    coachBoosterAt(key) {
+      return () => {
+        const el = document.querySelector('.booster-tray .booster[data-booster="' + key + '"] .b-ring');
+        if (!el || !el.offsetParent) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      };
+    }
+
+    // Level 1, first time: tap a thread -> what holders do -> what the pins are for -> Hint unlock.
+    // New players never saw a rule before (owner, 2026-12-19: they did not get holders and pins).
+    tutorialActive() {
+      return !!(this.coach && this.state && this.state.level === 1 && this.save.level <= 1 && !this.save.seen.tut1);
+    }
+
+    startTutorial() {
+      const s = this.state;
+      if (!this.tutorialActive() || s.status !== 'playing' || s.tut) return;
+      if (this.introOpen()) { setTimeout(() => this.startTutorial(), 500); return; }
+      s.tut = 'tap';
+      this.coachTapStep(false);
+    }
+
+    coachTapStep(blocked) {
+      const s = this.state;
+      const live = s.arrows.filter((q) => !q.removing && !q.bonk);
+      const a = live.find((q) => this.canLaunch(q) && this.allToBoxes(q)) || live.find((q) => !this.findBlocker(q));
+      if (!a) return;
+      s.hintArrowId = a.id;
+      this.coach.show({
+        id: 'tut-tap', at: this.coachArrowAt(a.id), side: 'above',
+        bubbleBottom: () => { const L = this.renderer.layout; return L ? this.viewPt(0, L.board.y + 4).y : 0; },
+        title: blocked ? 'That thread is blocked!' : 'Tap a thread',
+        text: blocked ? 'Tap one with a clear path to the edge, like this one' : 'It slides out if nothing is in front of its arrow'
+      });
+    }
+
+    tutorialHolders() {
+      const s = this.state, token = this.levelToken;
+      s.tut = 'holder';
+      this.coach.hide('tut-tap');
+      setTimeout(() => {
+        if (this.levelToken !== token || s.status !== 'playing') return this.finishTutorial();
+        this.coach.show({
+          id: 'tut-holder', at: this.coachHoldersAt(), hand: false, frame: true, side: 'below', ttl: 4,
+          title: 'Same color, same holder', text: 'Each thread winds onto its color. Fill all 3 spools to clear it!',
+          onHide: () => this.tutorialPins(token)
+        });
+      }, 500);
+    }
+
+    tutorialPins(token) {
+      const s = this.state;
+      if (this.levelToken !== token || !s || s.status !== 'playing') return this.finishTutorial();
+      s.tut = 'pins';
+      this.coach.show({
+        id: 'tut-pins', at: this.coachDockAt(), hand: false, frame: true, side: 'below', ttl: 4.5,
+        title: 'These are spare pins', text: 'A thread with no holder of its color waits here. Don’t fill every pin!',
+        onHide: () => this.finishTutorial()
+      });
+    }
+
+    finishTutorial() {
+      if (this.save.seen.tut1) return;
+      this.save.seen.tut1 = true;
+      this.persistSave();
+      const s = this.state;
+      if (!s || s.level !== 1) return;
+      s.tut = null;
+      // the Hint booster unlock was held back for the walk-through
+      if (s.status === 'playing' && !this.save.seen.hint && !this.introOpen()) {
+        this.unlockQueue = [{ booster: 'hint' }];
+        this.showNextUnlock();
+      }
+    }
+
+    // The first time a rope ever parks on a pin, say why (and that it moves on later)
+    coachFirstPin() {
+      const s = this.state;
+      if (!this.coach || this.save.seen.tut_pin || s.tut || (this.coach.current && this.coach.current !== 'nudge')) return;
+      this.save.seen.tut_pin = true;
+      this.persistSave();
+      this.coach.show({
+        id: 'pin', at: this.coachDockAt(), hand: false, frame: true, side: 'below', ttl: 4.5,
+        title: 'Waiting on a pin', text: 'No holder for this color yet. It jumps over when its holder comes. Don’t fill every pin!'
+      });
+    }
+
+    // After a booster unlock popup: point at the new button with one line on how to use it
+    showBoosterTip(delay) {
+      if (!this.coach || !this.boosterTips.length) return;
+      const token = this.levelToken;
+      setTimeout(() => {
+        const s = this.state;
+        if (this.levelToken !== token || !s || s.status !== 'playing') return;
+        if (this.introOpen() || document.querySelector('.overlay.open')) { this.showBoosterTip(600); return; }
+        const key = this.boosterTips.shift();
+        if (!key) return;
+        const cfg = BOOSTERS[key];
+        this.pulseBooster(key, 5500);
+        this.coach.show({
+          id: 'booster-' + key, at: this.coachBoosterAt(key), ttl: 5.5,
+          title: 'New: ' + cfg.name, text: cfg.tip || cfg.text,
+          onHide: () => { if (this.boosterTips.length) this.showBoosterTip(400); }
+        });
+      }, delay || 0);
+    }
+
+    // "Stuck? Try a Hint": no rope sent for coach.idleSec, or coach.badTaps blocked taps in a row
+    updateNudge(dt) {
+      const s = this.state;
+      const minLevel = T('coach.minLevel', 2), idleSec = T('coach.idleSec', 20);
+      if (s.tut || minLevel <= 0 || s.level < minLevel) return;
+      s.idleT = (s.idleT || 0) + dt;
+      if ((s.nudges | 0) >= T('coach.maxNudges', 2)) return;
+      const idle = idleSec > 0 && s.idleT >= idleSec;
+      const bad = (s.badTaps | 0) >= Math.max(1, T('coach.badTaps', 3));
+      if (!idle && !bad) return;
+      if (document.querySelector('.overlay.open')) { s.idleT = 0; return; }
+      if (s.flyingRopes.length || s.hintArrowId != null || this.coach.current || s.mode === 'cut' || !this.isUnlocked('hint')) return;
+      s.nudges = (s.nudges | 0) + 1;
+      s.idleT = 0;
+      s.badTaps = 0;
+      const n = this.save.boosters.hint || 0;
+      this.pulseBooster('hint', 6000);
+      this.coach.show({
+        id: 'nudge', at: this.coachBoosterAt('hint'), ttl: 6,
+        title: 'Stuck? Try a Hint!', text: n > 0 ? 'It shows a thread you can pull. You have ' + n + '.' : 'It shows a thread you can pull.'
+      });
+      if (this.platform) this.platform.track('hint_nudge', { level: s.level, reason: bad ? 'taps' : 'idle' });
+    }
+
     // ------------------------------------------------------------ juice helpers
     splitTitle() {
       const t = document.querySelector('.game-title');
@@ -2662,6 +2861,10 @@
       }
       if (s.chamFlip > 0) s.chamFlip = Math.max(0, s.chamFlip - dt * 2.5);
       if (s.reveal) s.reveal.t += dt;
+      if (this.coach) {
+        if (s.status === 'playing') this.updateNudge(dt);
+        else if (this.coach.current) this.coach.hide();
+      }
       s.time = (s.time || 0) + dt;
       if (this.fx) this.fx.update(dt * 1000);
       if (s.toast) {

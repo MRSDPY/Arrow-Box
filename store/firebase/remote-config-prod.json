@@ -13,6 +13,7 @@
       "shuffle": { "unlock": 71, "price": 80, "free": 2 }
     },
     "offline": { "maxLevel": 20 },
+    "coach": { "idleSec": 20, "badTaps": 3, "maxNudges": 2, "minLevel": 2 },
     "features": { "luckySpin": true, "freeCoins": true, "iap": true },
     "economy": {
       "startCoins": 100, "continuePrice": 60, "continueStep": 30,

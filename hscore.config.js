@@ -18,8 +18,8 @@
     /** Android bundle id = iOS bundle id. FINAL (decided 2026-12-04 after ASO research): it can never
      *  change after the first Play Store upload. */
     appId: "com.hitsquare.tugspool",
-    version: "1.0.1",
-    versionCode: 13,
+    version: "1.0.2",
+    versionCode: 15,
     /** Web builds: any (desktop portals use the landscape layout). The Android app is locked to portrait in
      *  android/app/src/main/AndroidManifest.xml (MainActivity android:screenOrientation="portrait"). */
     orientation: "any",
@@ -108,6 +108,20 @@
     },
 
     /**
+     * Meta App Events (HSCore/js/meta.js + plugins/meta, Android app only) for Meta install campaigns. Guide:
+     * HSCore/docs/meta.md. The client token ships inside every app, it is not the App Secret (never put that here).
+     * EEA / UK / CH players are measured only if Meta is an ad partner in the AdMob GDPR message and they accept.
+     * level_5_completed is forwarded under its own name, so a campaign can optimize for players who stay.
+     */
+    meta: {
+      appId: "1492518182212035",
+      clientToken: "8e1d03ad9830b93f7b15f2cf310535fb",
+      gdpr: "google",
+      limitedDataUse: false,
+      events: { level_5_completed: true },
+    },
+
+    /**
      * Compliance flow (HSCore/js/privacy.js): HSCore.Privacy.run() at startup (assets/js/arrowGame.js).
      * Guide: HSCore/docs/analytics-and-privacy.md. audience "general" = Play Console target age
      * 13-15, 16-17, 18+ (no children): no year-of-birth popup; Google Play Age Signals still applies
@@ -181,6 +195,7 @@
         "HSCore/js/remoteconfig.js",
         "HSCore/js/ads.js",
         "HSCore/js/billing.js",
+        "HSCore/js/meta.js",
         "HSCore/css/hscore.css",
         "assets/Audio/AB",
         "assets/Data/levels.json",
@@ -197,6 +212,7 @@
         "assets/js/adRewards.js",
         "assets/js/iapStore.js",
         "assets/js/exitPopup.js",
+        "assets/js/coach.js",
         "assets/js/homeScene.js",
         "assets/js/uiFx.js",
         "assets/js/fxParticles.js",

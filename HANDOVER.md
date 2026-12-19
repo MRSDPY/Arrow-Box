@@ -35,6 +35,26 @@ changes): `max_level` (1-10, 11-20 ... 200+), `is_payer`, `has_no_ads`, `video_w
 `save.stats.videos`), `coin_balance` (low <100 / mid <500 / high). Firebase console setup: register them as custom
 definitions, retention, AdMob + Play links: `FIREBASE_ANALYTICS_SETUP.md`.
 
+**Version 1.0.2, code 15 built 2026-12-19** (signed AAB: coach tips + Meta; not uploaded yet).
+
+**Meta App Events for Meta install ads (2026-12-19, debug build tested on the owner's phone: install, tutorial and level events arrive).** HSCore develop `a13d11a`
+(`HSCore/js/meta.js` + plugin `@hscore/meta`, guide `HSCore/docs/meta.md`); config `hscore.config.js` `meta`, Meta app
+"Tug & Spool: Rope Arrow Puzzle" `1492518182212035`. Sends installs / sessions, level achieved, tutorial done, coins
+spent, purchases, and `level_5_completed` (`meta.events`), only after the privacy flow allows it. No ad revenue: AdMob
+is not a source for `HSCore.Ads.onRevenue`. e2e passes. Meta is already an ad partner in the AdMob
+GDPR message. **To do:** Play Data safety + Advertising ID, Meta named in the privacy policy, Play-installed test in Events Manager >
+Test events, check purchases are not counted twice (else `meta.purchases: false`).
+
+**In-game coach / tutorial tips (2026-12-19).** `assets/js/coach.js` (`GameCoach`: pointing hand + linen bubble +
+glowing frame, `pointer-events: none` so it never blocks play; CSS `.coach*` in `index.html`). Driven from the
+"coach" section of `arrowGame.js`: (1) **level 1 walk-through** for new players (`save.seen.tut1`): hand on a free
+thread ("Tap a thread", re-points with "That thread is blocked!" on a wrong tap) -> frame on the holders -> frame on
+the pins; the Hint unlock popup is held back until it ends. (2) **First thread ever on a pin** (`save.seen.tut_pin`):
+frame on the pins, why it waits there. (3) **After every booster unlock popup**: hand on the new button + one line on
+how to use it (`BOOSTERS[key].tip`), hidden when tapped. (4) **"Stuck? Try a Hint!"** nudge: no rope sent for
+`coach.idleSec` (20 s) or `coach.badTaps` (3) blocked taps in a row; max `coach.maxNudges` (2) a level, from
+`coach.minLevel` (2; 0 = off). Remote Config `game.coach.*`; event `hint_nudge` {level, reason idle | taps}.
+
 **Android back button + exit popup (2026-12-17).** `assets/js/exitPopup.js` on `HSCore.Native.onBack` (now loads
 `HSCore/js/native.js`): Back closes the open popup (offer popups only once their close button has faded in), resumes from
 pause, pauses a level, map -> home, and on home opens "LEAVING?" (Keep playing / Exit game -> `exitApp`). Ignored while

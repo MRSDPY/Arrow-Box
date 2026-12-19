@@ -34,3 +34,6 @@ project(':capacitor-community-admob').projectDir = new File('../node_modules/@ca
 
 include ':hscore-billing'
 project(':hscore-billing').projectDir = new File('../HSCore/plugins/billing/android')
+
+include ':hscore-meta'
+project(':hscore-meta').projectDir = new File('../HSCore/plugins/meta/android')

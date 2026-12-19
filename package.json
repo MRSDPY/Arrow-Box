@@ -1,6 +1,6 @@
 {
   "name": "tugspool",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Arrow Box Puzzle",
   "scripts": {
@@ -24,7 +24,8 @@
     "@capacitor/status-bar": "^8.0.4",
     "@hscore/age-signals": "file:HSCore/plugins/age-signals",
     "@capacitor-community/admob": "^8.5.1",
-    "@hscore/billing": "file:HSCore/plugins/billing"
+    "@hscore/billing": "file:HSCore/plugins/billing",
+    "@hscore/meta": "file:HSCore/plugins/meta"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3"

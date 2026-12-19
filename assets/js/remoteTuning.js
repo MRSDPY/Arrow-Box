@@ -31,6 +31,9 @@
     // Android app only: with no internet a level up to maxLevel can start; past it the player is asked to
     // go online. Negative = every level offline, 0 = none.
     offline: { maxLevel: 20 },
+    // In-game coach (assets/js/coach.js): "Stuck? Try a Hint" after idleSec seconds with no rope sent, or after
+    // badTaps blocked taps in a row; at most maxNudges a level, from minLevel (0 = nudge off).
+    coach: { idleSec: 20, badTaps: 3, maxNudges: 2, minLevel: 2 },
     // Whole features on the home screen. Single rewarded placements: HSCore dailyCaps { "<placement>": 0 }.
     // iap false = every paid offer hidden (iapStore.js); purchases already made keep working.
     features: { luckySpin: true, freeCoins: true, iap: true },
