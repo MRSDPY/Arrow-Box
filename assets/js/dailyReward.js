@@ -1,5 +1,5 @@
 // Daily reward: a 7-day calendar of coins and boosters, claimable once per calendar day.
-// Unlocks with World 4 (save.level >= UNLOCK_LEVEL). Missing a day never resets progress
+// Unlocks at level 6 (save.level >= UNLOCK_LEVEL). Missing a day never resets progress
 // (calm game: no streak pressure); after day 7 the calendar starts again at day 1.
 //
 //   save.daily = { day: 0..6 (next tile to claim), last: 'YYYY-MM-DD' | null }
@@ -9,9 +9,9 @@
 (function (global) {
   'use strict';
 
-  // Unlock level and coin multiplier: Remote Config (assets/js/remoteTuning.js unlocks.daily 31, economy.dailyCoinsMult)
+  // Unlock level and coin multiplier: Remote Config (assets/js/remoteTuning.js unlocks.daily 6, economy.dailyCoinsMult)
   const T = (path, fb) => (global.Tuning ? global.Tuning.get(path) : fb);
-  const unlockLevel = () => T('unlocks.daily', 31);
+  const unlockLevel = () => T('unlocks.daily', 6);
   const coinsOf = (r) => Math.round((r.coins || 0) * T('economy.dailyCoinsMult', 1));
   const REWARDS = [
     { coins: 30 },
@@ -76,7 +76,8 @@
       this.btn.dataset.lv = unlockLevel();
       this.btn.classList.toggle('locked', !this.unlocked());
       this.btn.classList.toggle('ready', this.available());
-      if (this.available() && !this.shownThisSession) {
+      // (not while the home guide points at a new button: homeGuide.js)
+      if (this.available() && !this.shownThisSession && !(this.game.guide && this.game.guide.pending())) {
         this.shownThisSession = true;
         setTimeout(() => {
           if (document.getElementById('screenHome').classList.contains('active') && !document.querySelector('.overlay.open')) this.open();

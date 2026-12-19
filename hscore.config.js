@@ -213,6 +213,7 @@
         "assets/js/iapStore.js",
         "assets/js/exitPopup.js",
         "assets/js/coach.js",
+        "assets/js/homeGuide.js",
         "assets/js/homeScene.js",
         "assets/js/uiFx.js",
         "assets/js/fxParticles.js",

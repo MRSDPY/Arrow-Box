@@ -82,6 +82,8 @@
       this.adRewards = global.AdRewards ? new global.AdRewards(this) : null;
       // in-app purchases (assets/js/iapStore.js, HSCore.Billing): hidden where there is no store
       this.iap = global.IapStore ? new global.IapStore(this) : null;
+      // "NEW!" popups + pointing hand for home features, win-screen reminder (homeGuide.js)
+      this.guide = global.HomeGuide ? new global.HomeGuide(this) : null;
       // Android back button: closes popups / pauses / goes home, and on the home screen asks "Leave the game?"
       if (global.ExitPopup) global.ExitPopup.init(this);
       this.bindUI();
@@ -461,6 +463,7 @@
       $('btnNextLevel').addEventListener('click', (e) => {
         this.sound.play('button');
         const next = this.state ? this.state.level + 1 : this.save.level;
+        if (this.guide && this.guide.beforeNextLevel(() => $('btnNextLevel').click())) return;
         if (!this.canStartLevel(next, () => $('btnNextLevel').click())) return;
         this.transition(async () => {
           this.closeWin();
@@ -1161,6 +1164,7 @@
       if (name !== this.screen && this.platform) this.platform.screen(name);
       this.hideLockTip();
       if (name !== 'game' && this.coach) this.coach.hide();
+      if (this.guide) this.guide.leave();
       this.screen = name;
       if (this.updatePending && name !== 'game') setTimeout(() => this.checkUpdate(), 400);
       document.getElementById('screenHome').classList.toggle('active', name === 'home');
@@ -1193,6 +1197,7 @@
       this.syncBanner();
       if (name === 'home' && this.adRewards) this.adRewards.refresh();
       if (name === 'home' && this.iap) this.iap.onHome();
+      if (name === 'home' && this.guide) this.guide.onHome();
       this.syncUserProps();
       if (name === 'game') {
         this.renderer.resize();
@@ -2149,6 +2154,7 @@
       this.winBase = reward;
       const starEls = $('winStars').querySelectorAll('svg');
       starEls.forEach((el) => el.classList.remove('on'));
+      if (this.guide) this.guide.onWin();
       $('overlayWin').classList.add('open');
       $('hudCoinPill').classList.add('raised');
       this.sound.play('popup');

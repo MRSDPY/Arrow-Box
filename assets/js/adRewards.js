@@ -6,7 +6,7 @@
 //   Video Chest  watch 3 videos in a day (any placement) and open a chest: coins + boosters
 //   Lucky Spin   prize wheel: 1 free spin a day, more spins for a video (cap "spin")
 //   Booster      out of a booster AND short of coins: watch a video for 2 free charges
-//   Start boost  HARD / SUPER HARD levels: start with an extra pin for a video
+//   Start boost  HARD / SUPER HARD levels: start with an extra pin for a video, or for coins (+ a Hint)
 //
 // Ads go through Platform.rewarded(placement) -> HSCore.Ads (caps in hscore.config.js).
 // Nothing here shows when no rewarded ad is possible (Platform.hasRewarded()).
@@ -86,6 +86,7 @@
         <div class="modal-art"><div class="sunburst small cool"></div><div id="offerIcon" class="offer-icon"></div></div>
         <p id="offerText"></p>
         <button id="btnOfferAd" class="btn-ad hs-btn-ad">${adIco}<span id="offerBtnText">GET 2 FREE</span></button>
+        <div id="offerCoins" class="offer-coins"></div>
         <button id="btnOfferNo" class="link-btn">No thanks</button>
       </div>
     </div>`;
@@ -406,10 +407,24 @@
     }
 
     // ---------------------------------------------------------------- one-off offers
-    // generic "watch a video for X" popup; onYes runs after a successful ad
+    // generic "watch a video for X" popup; onYes runs after a successful ad.
+    // opts.coins: [{ item, label, price, onBuy }] = the same or more for coins; only what the player can pay shows
     offer(opts) {
-      if (!this.available() || this.left(opts.placement) <= 0) return false;
       const $ = (id) => document.getElementById(id);
+      const video = this.available() && this.left(opts.placement) > 0;
+      const coins = (opts.coins || []).filter((c) => this.game.save.coins >= c.price);
+      if (!video && !coins.length) return false;
+      $('btnOfferAd').style.display = video ? '' : 'none';
+      const row = $('offerCoins');
+      row.innerHTML = '';
+      coins.forEach((c) => {
+        const b = document.createElement('button');
+        b.className = 'offer-coin press';
+        b.dataset.item = c.item;
+        b.innerHTML = '<b>' + c.label + '</b><span>' + coinImg + c.price + '</span>';
+        b.addEventListener('click', () => this.payOffer(c));
+        row.appendChild(b);
+      });
       this.pending = opts;
       $('offerRibbon').firstChild.textContent = opts.title;
       $('offerRibbon').className = 'ribbon ' + (opts.color || 'blue') + ' shine';
@@ -430,6 +445,19 @@
         this.close('modalAdOffer');
         opts.onYes();
       });
+    }
+
+    payOffer(c) {
+      const g = this.game;
+      if (!this.pending || g.save.coins < c.price) return;
+      this.pending = null;
+      g.save.coins -= c.price;
+      if (global.Platform) global.Platform.spendCoins(c.price, c.item);
+      g.updateCoinsUI(true);
+      g.sound.play('coin');
+      this.close('modalAdOffer');
+      c.onBuy();
+      g.persistSave();
     }
 
     closeOffer() {
@@ -465,14 +493,29 @@
       });
     }
 
-    // hard level just started: extra pin for a video
+    // hard level just started: extra pin for a video or coins
     offerStartBoost() {
       const g = this.game;
       const s = g.state;
       if (!s || s.status !== 'playing' || s.startBoostOffered) return;
       s.startBoostOffered = true;
       const token = g.levelToken;
+      const live = () => g.levelToken === token && g.state && g.state.status === 'playing';
       this.offer({
+        coins: [
+          { item: 'start_pin', label: '+1 PIN', price: T('economy.startPinPrice', 50), onBuy: () => {
+            if (!live()) return;
+            g.addDockSpool();
+            g.state.toast = { text: '+1 Pin added!', t: 1.4 };
+          } },
+          { item: 'start_kit', label: '+1 PIN & HINT', price: T('economy.startKitPrice', 70), onBuy: () => {
+            g.save.boosters.hint = (g.save.boosters.hint || 0) + 1;
+            g.updateBoosterUI();
+            if (!live()) return;
+            g.addDockSpool();
+            g.state.toast = { text: '+1 Pin and +1 Hint added!', t: 1.6 };
+          } }
+        ],
         placement: 'startBoost',
         title: (g.difficulty && g.difficulty.cls === 'super' ? 'SUPER HARD!' : 'HARD LEVEL!'),
         color: 'red',

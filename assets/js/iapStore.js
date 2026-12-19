@@ -361,6 +361,7 @@
       if (st.starterAt || st.starterOff || st.paid) return;
       const due = this.finished() >= T('iap.starterLevel', 9) - 1 || st.failed;
       if (!due) return;
+      if (this.game.guide && this.game.guide.pending()) return; // a new home button is being shown: next visit
       st.starterAt = Date.now();
       this.game.persistSave();
       this.refresh();

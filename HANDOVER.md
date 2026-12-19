@@ -37,6 +37,24 @@ definitions, retention, AdMob + Play links: `FIREBASE_ANALYTICS_SETUP.md`.
 
 **Version 1.0.2, code 16 built 2026-12-19** (signed AAB: coach tips + Meta + new hint highlight; not uploaded yet). Code 15 is on Play without the highlight.
 
+**Home guide, earlier unlocks, coin sinks (2026-12-19, not built or on a phone yet).** Players missed the home features and had
+little to buy. Defaults now: **Daily Gift 6** (was 31), **Shop 16** (was 51), **holder skins 25** (was 61); Album stays 11.
+`assets/js/homeGuide.js` (`game.guide`): (1) after a win, NEXT LEVEL first opens a "NEW!" popup for a feature that just opened
+(Lucky Spin from level 4, then the above; once each; SHOW ME = home, Later = next level); (2) on home a hand points at the
+button until it is tapped (max 3 visits; other automatic home popups wait); (3) the first Shop visit gives **Silk Satin** for
+free; (4) a "daily gift / free spin is ready" chip on the win screen, once a session. Features a player had under the old levels
+count as known. Open home buttons show their name (Album / Gift / Shop). **Coin sinks:** Shop (was "Skin Shop") has BOOSTER
+PACKS, 3 of one booster for 20% less; the hard-level start popup also sells +1 Pin (50) or +1 Pin & Hint (70), and shows without
+a video too. Remote Config: `game.guide.*`, `economy.startPinPrice / startKitPrice / packSize / packOff`. **A published console
+value wins over these defaults: update `game.unlocks` there too** (`store/firebase/remote-config-*.json`). Events: `home_guide`
+{feature, step popup | show | later | hand | tap}, `win_reminder`, `skin_gift`, `booster_pack_bought`. Next ideas: board / pin /
+background skins, then a "Sewing Room" to decorate; cap `levelReward` after level 100 once there is more to buy.
+
+**Text size locked (2026-12-19, after the code 16 build, not on a phone yet).** A Redmi with a large system font size showed
+NO ADS / timer text outside their buttons, booster names overlapping and album tiles off the card: Android's WebView
+multiplies all CSS font sizes by the phone's Font size setting (x1.4 there). `MainActivity.lockTextSize()` sets the
+WebView text zoom to 100; phones on the default font size already use 100, so they do not change.
+
 **Meta App Events for Meta install ads (2026-12-19, debug build tested on the owner's phone: install, tutorial and level events arrive).** HSCore develop `a13d11a`
 (`HSCore/js/meta.js` + plugin `@hscore/meta`, guide `HSCore/docs/meta.md`); config `hscore.config.js` `meta`, Meta app
 "Tug & Spool: Rope Arrow Puzzle" `1492518182212035`. Sends installs / sessions, level achieved, tutorial done, coins
@@ -318,6 +336,7 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `assets/js/platform.js` | `Platform` — the game's adapter on top of HSCore (adds CrazyGames); every ad goes through `HSCore.Ads` |
 | `assets/js/remoteTuning.js` | `Tuning` — the game's Remote Config values (`game` section of HSCore.Remote) with built-in defaults (§10 Remote Config) |
 | `assets/js/adBanner.js` | `AdBanner` — banner on home + map only, through `HSCore.Ads.showBanner` (Yodo1 in the app) |
+| `assets/js/homeGuide.js` | `HomeGuide` — "NEW!" popups, home pointing hand, win reminder chip, free first skin |
 | `assets/js/adRewards.js` | `AdRewards` — Free Coins, Video Chest, Lucky Spin, booster / hard-level video offers, `watch(placement)` |
 | `assets/js/homeScene.js` | `SkyShader` (WebGL animated background on every screen) + `HomeProps` (drifting yarn/buttons/needle on home) |
 | `assets/js/uiFx.js` | `UiFx` — screen-space particles: confetti, fireworks, star bursts, sparkles, ambient glints |
@@ -493,7 +512,7 @@ frames, +60 coins per 10 golden pictures. `save.album = {pages:{world:true}, gol
 one stray apostrophe broke the whole mechanics.js once (all intros vanished).**
 
 ### Skin shop (`assets/js/threadSkins.js`)
-Unlocks at level 51: spool button in the home top bar (dot until first opened / when holder skins
+Unlocks at level 16: spool button in the home top bar (dot until first opened / when holder skins
 unlock) → `#modalSkins` with two sections.
 - THREADS (L51): Classic (free), Silk 300, Candy 400, Wool 500, Glitter 800 — rope surface pattern in
   `drawRope` (`currentSkin`, `ArrowRenderer.setSkin/getSkin/drawRopeSample`).
@@ -502,7 +521,7 @@ unlock) → `#modalSkins` with two sections.
 Never colors. `save.skins = {owned, equip, holderOwned, holder}`; card ids are `thread:key` / `holder:key`.
 
 ### Daily reward (`assets/js/dailyReward.js`)
-Unlocks at level 31. Gift button (top bar, red dot when ready) + `#modalDaily` 7-tile calendar:
+Unlocks at level 6. Gift button (top bar, red dot when ready) + `#modalDaily` 7-tile calendar:
 30 coins · Hint · 50 · Scissors · 80 · +1 Pin · 120 + Reveal. One claim per local calendar day;
 missing days never resets progress (calm game); after day 7 it restarts. Auto-opens once per session
 on the home screen when claimable. `save.daily = {day, last}`. Debug menu: "Daily ready".
@@ -820,7 +839,7 @@ Guide: `HSCore/docs/remote-config.md`. Plugin `@capacitor-firebase/remote-config
 A remote value is used only if it has the default's type; numbers clamped (>= 0, levels >= 1, `*Mult` <= 10).
 JSON to paste: `store/firebase/remote-config-prod.json` (= defaults; the parameter's default value) and
 `remote-config-dev.json` (condition "Dev builds": custom signal `hs_env` = `dev`; dev server + *Debug APKs).
-- `game.unlocks` hearts 3, album 11, goldAlbum 81, daily 31, skins 51, holders 61 (level REACHED, i.e.
+- `game.unlocks` hearts 3, album 11, goldAlbum 81, daily 6, skins 16, holders 25 (level REACHED, i.e.
   save.level). Album / gold album / daily / skins / holders are **sticky**: `save.seen.unl_<name>` once
   reached, and on the first launch with Remote Config (`seen.unl_v1`) everything a player had under the
   built-in levels is marked. So raising a level never takes a feature away from anyone.

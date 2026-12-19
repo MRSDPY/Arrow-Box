@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
 }).listen(PORT);
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'abp-e2e-'));
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${DBG}`, `--user-data-dir=${profile}`, '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${DBG}`, `--user-data-dir=${profile}`, '--hide-scrollbars', '--mute-audio', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
 const ok = (cond, msg) => { console.log((cond ? '  PASS ' : '  FAIL ') + msg); if (!cond) failures++; };
@@ -136,7 +136,7 @@ async function main() {
     const c0=g.save.coins;g.daily.open();g.daily.claim();
     return JSON.stringify({first,intro,lockedHome,gain:g.save.coins-c0,again:g.daily.available()});})()`));
   ok(btn.first === 31 && btn.intro === 'Stuck Buttons', 'buttons start on level ' + btn.first + ' with their intro');
-  ok(btn.lockedHome === true && btn.gain === 30 && !btn.again, 'daily gift shown locked before L31, claims +30 once per day');
+  ok(btn.lockedHome === true && btn.gain === 30 && !btn.again, 'daily gift shown locked before its level, claims +30 once per day');
   await ev(`(document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open')),1)`);
   const mag = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame;await g.startLevel(41);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
     const s=g.state;const lockedAtStart=s.activeBoxes.filter(b=>b&&b.lock>0).length;g.save.boosters.magnet=1;
@@ -170,6 +170,28 @@ async function main() {
     return JSON.stringify({sizes:[...new Set(caps)].sort().join(''),shown,gain,again});})()`));
   ok(al.sizes === '234', 'holder sizes 2/3/4 on L81 (' + al.sizes + ')');
   ok(al.shown && al.gain === 100 && al.again === 100, 'album: finished world page pays +100 once');
+
+  console.log('   home guide + coin offers');
+  const hg = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame,G=g.guide,$=(i)=>document.getElementById(i),wait=(ms)=>new Promise(r=>setTimeout(r,ms));
+    const keep=JSON.stringify(g.save);const r={};const closeAll=()=>document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
+    const T=Tuning.DEFAULTS.unlocks;r.levels=[T.daily,T.skins,T.holders].join();
+    const fresh=(lv)=>{Object.keys(g.save.seen).filter(k=>/^(hg|unl_|skins|holderSkins)/.test(k)).forEach(k=>delete g.save.seen[k]);g.save.seen.hg_v1=g.save.seen.unl_v1=true;g.save.level=lv;g.save.ads=null;g.save.daily={day:0,last:null};g.save.skins=null;};
+    const pops=[];for(const lv of [2,4,6,11,16,25]){fresh(lv);for(const f of HomeGuide.FEATURES)if(f.key!=={4:'spin',6:'daily',11:'album',16:'skins',25:'holders'}[lv])g.save.seen['hgd_'+f.key]=true;
+      let resumed=0;const took=G.beforeNextLevel(()=>resumed++);const text=$('featureRibbon').textContent.trim();if(took){$('btnFeatureLater').click();}
+      pops.push(lv+':'+(took?text:'-')+(took&&resumed===1&&!G.beforeNextLevel(()=>{})?'':took?' BAD':''));}
+    r.pops=pops.join('|');
+    fresh(16);for(const k of ['spin','daily','album'])g.save.seen['hgd_'+k]=true;g.save.daily.last='2000-01-01';g.daily.shownThisSession=true;closeAll();g.showScreen('home');await wait(900);
+    r.hand=G.coach.current;$('btnSkins').click();r.gift=g.save.skins.owned.includes('silk')&&!!document.querySelector('.skin-card.gift');r.done=!!g.save.seen.hgd_skins;
+    g.save.coins=200;const h0=g.save.boosters.hint|0;document.querySelector('[data-skin="pack:hint"]').click();r.pack=[200-g.save.coins,(g.save.boosters.hint|0)-h0].join();
+    g.save.coins=10;document.querySelector('[data-skin="pack:hint"]').click();r.poor=g.save.coins;closeAll();
+    g.save.coins=60;await g.startLevel(5);closeAll();const d0=g.state.dock.length;g.state.startBoostOffered=false;g.adRewards.offerStartBoost();const bs=[...document.querySelectorAll('#offerCoins button')];
+    r.offers=bs.map(b=>b.dataset.item).join();bs[0].click();r.pin=[60-g.save.coins,g.state.dock.length-d0,g.paused].join();
+    g.save=Object.assign(g.save,JSON.parse(keep));g.showScreen('home');closeAll();G.leave();return JSON.stringify(r);})()`));
+  ok(hg.levels === '6,16,25', 'daily / shop / holders open at levels ' + hg.levels);
+  ok(hg.pops === '2:-|4:LUCKY SPIN!|6:DAILY GIFT!|11:PICTURE ALBUM!|16:SHOP OPEN!|25:NEW HOLDERS!', 'NEW! popups, once each: ' + hg.pops);
+  ok(hg.hand === 'home-skins' && hg.gift && hg.done, 'hand points at the Shop, first visit gives Silk for free');
+  ok(hg.pack === '60,3' && hg.poor === 10, 'booster pack: 3 hints for 60 coins, not sold when short of coins');
+  ok(hg.offers === 'start_pin' && hg.pin === '50,1,false', 'start boost: only what the player can pay, +1 pin for 50 coins');
 
   console.log('3. fail + continue');
   await size(390, 844, true);

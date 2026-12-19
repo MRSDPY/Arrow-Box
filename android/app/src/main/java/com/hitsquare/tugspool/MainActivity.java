@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.view.Display;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.WebView;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -18,8 +19,21 @@ public class MainActivity extends BridgeActivity {
         // Keep the screen on while the game is in front (owner, 2026-12-17). Android drops the flag by
         // itself when the app goes to the background, so the phone still sleeps normally outside the game.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        lockTextSize();
         levelPlayDebugLogs();
         preferSixtyHz();
+    }
+
+    /**
+     * Draw the game's text at its designed size whatever the phone's "Font size" setting is. Android's
+     * WebView multiplies every font size by that setting (a Redmi at the largest size: x1.4) while the
+     * buttons keep their size, so labels ran out of them and over each other. The UI already scales with
+     * the screen (viewport.js --ui). 100 is what a phone on the default font size uses, so nothing
+     * changes there. A font change while the app is open recreates the activity, so once is enough.
+     */
+    private void lockTextSize() {
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView != null) webView.getSettings().setTextZoom(100);
     }
 
     /**

@@ -18,7 +18,7 @@
     // Level the player must have REACHED (save.level = highest level unlocked; album 11 = after finishing 10).
     // Album / daily gift / skin shop / holder skins stay unlocked once a player had them: raising a level
     // remotely only affects players who have not got there yet (arrowGame.js featureUnlocked).
-    unlocks: { hearts: 3, album: 11, goldAlbum: 81, daily: 31, skins: 51, holders: 61 },
+    unlocks: { hearts: 3, album: 11, goldAlbum: 81, daily: 6, skins: 16, holders: 25 },
     // unlock = level it opens at (a booster the player already got stays), price = coins, free = charges at unlock
     boosters: {
       hint: { unlock: 1, price: 25, free: 3 },
@@ -34,6 +34,9 @@
     // In-game coach (assets/js/coach.js): "Stuck? Try a Hint" after idleSec seconds with no rope sent, or after
     // badTaps blocked taps in a row; at most maxNudges a level, from minLevel (0 = nudge off).
     coach: { idleSec: 20, badTaps: 3, maxNudges: 2, minLevel: 2 },
+    // Home screen guide (assets/js/homeGuide.js): "NEW!" popup after a win + a hand on the new button.
+    // spinLevel = level reached for the Lucky Spin intro, freeSkin = thread given on the first Shop visit ('' = none).
+    guide: { enabled: true, spinLevel: 4, freeSkin: 'silk' },
     // Whole features on the home screen. Single rewarded placements: HSCore dailyCaps { "<placement>": 0 }.
     // iap false = every paid offer hidden (iapStore.js); purchases already made keep working.
     features: { luckySpin: true, freeCoins: true, iap: true },
@@ -45,7 +48,11 @@
       videoCoinsMult: 1,      // x coins of the Free Coins video
       dailyCoinsMult: 1,      // x coins of the daily gift tiles
       chestVideos: 3,         // videos a day to open the Video Chest
-      chestCoins: 150         // coins in the Video Chest
+      chestCoins: 150,        // coins in the Video Chest
+      startPinPrice: 50,      // hard-level start popup: begin with +1 Pin
+      startKitPrice: 70,      // ... with +1 Pin and a Hint
+      packSize: 3,            // Shop booster packs: how many
+      packOff: 20             // ... and how many percent cheaper than one by one
     },
     ads: { bannerMinLevel: 6 },
     // In-app purchases (assets/js/iapStore.js). Prices are set in Play Console; these are the amounts given.
