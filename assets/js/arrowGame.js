@@ -883,7 +883,11 @@
       }
       if (key === 'hint') {
         if (s.hintArrowId) return;
-        if (this.triggerHint()) this.payBooster('hint');
+        if (this.triggerHint()) {
+          this.payBooster('hint');
+          // a hand on the hinted rope (not over a walk-through tip: that one must run to its end)
+          if (this.coach && !s.tut) this.coach.show({ id: 'hint-use', at: this.coachArrowAt(s.hintArrowId) });
+        }
       } else if (key === 'cut') {
         s.mode = s.mode === 'cut' ? null : 'cut';
         s.toast = s.mode === 'cut' ? { text: '✂️ Tap any rope to cut it free', t: 999 } : null;
@@ -1516,7 +1520,7 @@
       s.hintArrowId = null;
       s.idleT = 0;
       s.badTaps = 0;
-      if (this.coach && this.coach.current === 'nudge') this.coach.hide('nudge');
+      if (this.coach && (this.coach.current === 'nudge' || this.coach.current === 'hint-use')) this.coach.hide();
       if (s.tut === 'tap') this.tutorialHolders();
 
       const layout = this.renderer.layout;
@@ -2500,7 +2504,7 @@
         const s = this.state, L = this.renderer.layout;
         const a = s && L && s.arrows.find((q) => q.id === id && !q.removing);
         if (!a) return null;
-        const [r, c] = a.cells[Math.floor((a.cells.length - 1) / 2)];
+        const [r, c] = a.cells[0]; // the tail: the hand must not cover the arrow head and its way out
         const p = this.renderer.cellCenter(r, c);
         return this.viewPt(p.x, p.y);
       };

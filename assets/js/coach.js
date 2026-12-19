@@ -53,6 +53,7 @@
       this.bubble.querySelector('span').textContent = tip.text || '';
       this.bubble.querySelector('span').style.display = tip.text ? '' : 'none';
       this.el.classList.toggle('no-hand', tip.hand === false);
+      this.el.classList.toggle('no-bubble', !tip.title && !tip.text); // just the hand
       this.el.classList.toggle('with-frame', !!tip.frame);
       this.el.classList.remove('show');
       void this.el.offsetWidth; // restart the pop-in

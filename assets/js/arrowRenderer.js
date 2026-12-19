@@ -1397,13 +1397,77 @@
       this.drawButtons(ctx, state, now);
       this.drawPulleys(ctx, state, now);
 
+      // Hint: every other rope first, then a dark veil, then the hinted rope (and its stitched partner) on top
+      const hinted = state.hintArrowId == null ? [] : state.arrows.filter((a) => !a.removing &&
+        (a.id === state.hintArrowId || a.partner === state.hintArrowId));
+      this.drawBoardRopes(ctx, state, now, hinted.length ? state.arrows.filter((a) => !hinted.includes(a)) : state.arrows);
+      this.drawStitches(ctx, state, now);
+      if (hinted.length) this.drawHint(ctx, state, now, hinted);
+      else this._hintId = null;
+    }
+
+    // The hinted rope: the rest of the board dims, the rope gets a solid pulsing outline and chevrons run along
+    // its way out. (It was a soft yellow blur, which could not be seen on the cream board: owner, 2026-12-19.)
+    drawHint(ctx, state, now, hinted) {
+      const b = this.layout.board, cs = this.layout.grid.cellSize, w = this.layout.ropeWidth;
+      if (this._hintId !== state.hintArrowId) { this._hintId = state.hintArrowId; this._hintT0 = now; }
+      const fade = clamp((now - this._hintT0) / 220, 0, 1);
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.007);
+      ctx.save();
+      roundRectPath(ctx, b.x, b.y, b.w, b.h, 24);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(16, 30, 62, ' + (0.56 * fade).toFixed(3) + ')';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.globalAlpha = fade;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const arrow of hinted) {
+        const bt = this.boardTrack(arrow, state);
+        const gap = cs * 0.5, k = cs * 0.17;
+        for (let d = cs * 0.62 + ((now * 0.0016) % 1) * gap; d < cs * 40; d += gap) {
+          if (bt.ropeLen + d > bt.path.len - 2) break;
+          const p = pointAt(bt.path, bt.ropeLen + d), q = pointAt(bt.path, bt.ropeLen + d + 1);
+          if (p.x < b.x || p.x > b.x + b.w || p.y < b.y || p.y > b.y + b.h) break;
+          const a = Math.atan2(q.y - p.y, q.x - p.x);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(a);
+          ctx.beginPath(); ctx.moveTo(-k * 0.6, -k); ctx.lineTo(k * 0.6, 0); ctx.lineTo(-k * 0.6, k);
+          ctx.lineWidth = Math.max(3, cs * 0.1);
+          ctx.strokeStyle = '#FFE14A';
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const rings = [['rgba(255, 225, 74, 0.35)', w * (2.5 + 0.7 * pulse)], ['#FFD21F', w * 2], ['#FFFFFF', w * 1.5]];
+      for (const [col, lw] of rings) {
+        ctx.strokeStyle = ctx.fillStyle = col;
+        ctx.lineWidth = lw;
+        for (const arrow of hinted) {
+          const bt = this.boardTrack(arrow, state), off = arrow.bonk ? arrow.bonk.offset : 0;
+          traceSub(ctx, bt.path, off, bt.ropeLen + off);
+          ctx.stroke();
+          const h = pointAt(bt.path, bt.ropeLen + off);
+          ctx.beginPath(); ctx.arc(h.x, h.y, w * 0.45 + lw * 0.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+      this.drawBoardRopes(ctx, state, now, hinted);
+      if (hinted.length > 1) this.drawStitches(ctx, state, now, state.hintArrowId);
+    }
+
+    drawBoardRopes(ctx, state, now, arrows) {
       const w = this.layout.ropeWidth;
-      for (const arrow of state.arrows) {
+      for (const arrow of arrows) {
         if (arrow.removing) continue;
         const bt = this.boardTrack(arrow, state);
         const off = arrow.bonk ? arrow.bonk.offset : 0;
 
-        const isHint = state.hintArrowId === arrow.id;
         const isBlocker = state.blockerArrowId === arrow.id && state.blockerFlash > 0;
         let color = arrow.hidden ? HIDDEN_COLOR : global.ArrowColors.get(chamLive(arrow, state));
         let sx = 0, sy = 0;
@@ -1421,8 +1485,8 @@
           head: true,
           tail: true,
           matStart: 0,
-          glow: isHint ? '#FFD028' : arrow.revealAnim > 0 ? '#FFFFFF' : color.rainbow ? '#FFF6C8' : null,
-          glowBlur: isHint ? 12 + 10 * (0.5 + 0.5 * Math.sin(now * 0.01)) : arrow.revealAnim > 0 ? arrow.revealAnim * 22
+          glow: arrow.revealAnim > 0 ? '#FFFFFF' : color.rainbow ? '#FFF6C8' : null,
+          glowBlur: arrow.revealAnim > 0 ? arrow.revealAnim * 22
             : color.rainbow ? 9 + 7 * (0.5 + 0.5 * Math.sin(now * 0.004 + arrow.id)) : 0
         });
         if (arrow.hidden) {
@@ -1455,7 +1519,6 @@
         }
         ctx.restore();
       }
-      this.drawStitches(ctx, state, now);
     }
 
     // midpoint of a rope on the board (for effects)
@@ -1465,11 +1528,13 @@
     }
 
     // Stitched pairs: a short sewn thread with a cross-stitch joins the two ropes' nearest cells
-    drawStitches(ctx, state, now) {
+    // (onlyId: just the pair this rope belongs to)
+    drawStitches(ctx, state, now, onlyId) {
       const cs = this.layout.grid.cellSize;
       const byId = new Map(state.arrows.map((a) => [a.id, a]));
       for (const a of state.arrows) {
         if (a.partner == null || a.removing || a.id > a.partner) continue;
+        if (onlyId != null && a.id !== onlyId && a.partner !== onlyId) continue;
         const b = byId.get(a.partner);
         if (!b || b.removing) continue;
         let best = null;

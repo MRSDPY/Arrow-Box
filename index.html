@@ -776,6 +776,7 @@
     .coach-bubble::before { content: ''; position: absolute; top: -10px; left: calc(var(--arrow-x, 50%) - 9px); width: 14px; height: 14px;
       background: var(--linen-hi); border-left: 3px solid var(--wood-edge); border-top: 3px solid var(--wood-edge); transform: rotate(45deg); }
     .coach-bubble.above::before { top: auto; bottom: -10px; background: var(--linen); transform: rotate(225deg); }
+    .coach.no-bubble .coach-bubble { display: none; }
     .coach-bubble b { display: block; font-size: 18px; font-weight: 700; line-height: 1.2; }
     .coach-bubble span { display: block; font-size: 14px; font-weight: 600; color: #7A5A3A; margin-top: 2px; line-height: 1.25; }
     .lock-tip b { display: block; font-size: 17px; font-weight: 700; }

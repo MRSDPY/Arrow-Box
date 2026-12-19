@@ -35,7 +35,7 @@ changes): `max_level` (1-10, 11-20 ... 200+), `is_payer`, `has_no_ads`, `video_w
 `save.stats.videos`), `coin_balance` (low <100 / mid <500 / high). Firebase console setup: register them as custom
 definitions, retention, AdMob + Play links: `FIREBASE_ANALYTICS_SETUP.md`.
 
-**Version 1.0.2, code 15 built 2026-12-19** (signed AAB: coach tips + Meta; not uploaded yet).
+**Version 1.0.2, code 16 built 2026-12-19** (signed AAB: coach tips + Meta + new hint highlight; not uploaded yet). Code 15 is on Play without the highlight.
 
 **Meta App Events for Meta install ads (2026-12-19, debug build tested on the owner's phone: install, tutorial and level events arrive).** HSCore develop `a13d11a`
 (`HSCore/js/meta.js` + plugin `@hscore/meta`, guide `HSCore/docs/meta.md`); config `hscore.config.js` `meta`, Meta app
@@ -44,6 +44,10 @@ spent, purchases, and `level_5_completed` (`meta.events`), only after the privac
 is not a source for `HSCore.Ads.onRevenue`. e2e passes. Meta is already an ad partner in the AdMob
 GDPR message. **To do:** Play Data safety + Advertising ID, Meta named in the privacy policy, Play-installed test in Events Manager >
 Test events, check purchases are not counted twice (else `meta.purchases: false`).
+
+**Hint highlight (2026-12-19, after the code 15 build).** `ArrowRenderer.drawHint`: the board dims, the hinted rope (and
+its stitched partner) gets a solid yellow + white pulsing outline, chevrons run along its way out (also round pulleys);
+the Hint booster also shows the coach hand on it (`hint-use`). Was a yellow blur nobody could see on the cream board.
 
 **In-game coach / tutorial tips (2026-12-19).** `assets/js/coach.js` (`GameCoach`: pointing hand + linen bubble +
 glowing frame, `pointer-events: none` so it never blocks play; CSS `.coach*` in `index.html`). Driven from the
