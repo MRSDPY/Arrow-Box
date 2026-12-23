@@ -3,7 +3,7 @@
   "interstitial": { "enabled": true, "minLevel": 6 },
   "dailyCaps": {},
   "game": {
-    "unlocks": { "hearts": 3, "album": 11, "goldAlbum": 81, "daily": 6, "skins": 16, "holders": 25 },
+    "unlocks": { "hearts": 3, "album": 11, "goldAlbum": 81, "daily": 6, "skins": 16, "holders": 25, "room": 9 },
     "boosters": {
       "hint": { "unlock": 1, "price": 25, "free": 3 },
       "cut": { "unlock": 4, "price": 50, "free": 2 },
@@ -15,12 +15,13 @@
     "offline": { "maxLevel": 20 },
     "coach": { "idleSec": 20, "badTaps": 3, "maxNudges": 2, "minLevel": 2 },
     "guide": { "enabled": true, "spinLevel": 4, "freeSkin": "silk" },
-    "features": { "luckySpin": true, "freeCoins": true, "iap": true },
+    "features": { "luckySpin": true, "freeCoins": true, "iap": true, "room": true },
     "economy": {
       "startCoins": 100, "continuePrice": 60, "continueStep": 30,
       "levelRewardMult": 1, "videoCoinsMult": 1, "dailyCoinsMult": 1,
       "chestVideos": 3, "chestCoins": 150,
-      "startPinPrice": 50, "startKitPrice": 70, "packSize": 3, "packOff": 20
+      "startPinPrice": 50, "startKitPrice": 70, "packSize": 3, "packOff": 20,
+      "roomPriceMult": 1, "roomColorPct": 25
     },
     "ads": { "bannerMinLevel": 6 },
     "iap": {

@@ -4,7 +4,7 @@
 //      feature, one per win). SHOW ME goes home, LATER goes on to the next level.
 //   2. On the home screen a hand points at the new button until it is tapped (at most MAX_HANDS visits).
 //   3. The first tap in the Shop gives one thread skin for free (Tuning guide.freeSkin, '' = none).
-//   4. Win screen: a small "Daily gift ready" / "Free spin ready" chip, at most once a session.
+//   4. Win screen: a small "Daily gift" / "Free spin" / "New item for your room" chip, at most once a session.
 //
 // Save flags (save.seen): hgp_<key> popup shown, hgn_<key> home visits with the hand, hgd_<key> done.
 // Features a player already had under the old unlock levels count as done (migrate()).
@@ -22,6 +22,8 @@
       text: 'Spin the wheel <b>free every day</b> to win coins and boosters.', title: 'Lucky Spin', tip: 'Tap for your free spin' },
     { key: 'daily', btn: 'btnDaily', ribbon: 'DAILY GIFT!', color: 'purple', icon: '#i-gift',
       text: 'Get a <b>free gift every day</b>. Your first one is ready!', title: 'Daily Gift', tip: 'Tap to open your first gift' },
+    { key: 'room', btn: 'btnRoom', ribbon: 'SEWING ROOM!', color: 'green', icon: '#i-room',
+      text: 'Use your coins to fill your own room. <b>The first item is free!</b>', title: 'Sewing Room', tip: 'Tap to visit your room' },
     { key: 'album', btn: 'btnAlbum', ribbon: 'PICTURE ALBUM!', color: 'green', icon: '#i-book',
       text: 'Every picture you make is kept here. Fill a page to get <b>100 coins</b>!', title: 'Picture Album', tip: 'Tap to see your pictures' },
     { key: 'skins', btn: 'btnSkins', ribbon: 'SHOP OPEN!', color: 'blue', icon: '#i-spool',
@@ -68,14 +70,14 @@
         game.sound.play('button');
         const what = this.reminder;
         if (game.platform) game.platform.track('win_reminder', { feature: what, step: 'tap' });
-        Promise.resolve(game.transition(() => { game.closeWin(); game.showScreen('home'); }, e)).then(() => {
+        Promise.resolve(game.transition(() => { game.closeWin(); if (what === 'room') game.room.show(); else game.showScreen('home'); }, e)).then(() => {
           if (game.screen !== 'home' || document.querySelector('.overlay.open')) return;
           if (what === 'spin') game.adRewards.openSpin();
           else if (game.daily) game.daily.open();
         });
       });
       // capture: runs before the button opens its popup, so a free skin is already owned when the Shop draws
-      ['btnOfferSpin', 'btnDaily', 'btnAlbum', 'btnSkins'].forEach((id) => {
+      ['btnOfferSpin', 'btnDaily', 'btnAlbum', 'btnSkins', 'btnRoom'].forEach((id) => {
         const b = $(id);
         if (b) b.addEventListener('click', () => this.onFeatureTap(id), true);
       });
@@ -99,6 +101,7 @@
     unlocked(key) {
       const g = this.game;
       if (key === 'spin') return g.save.level >= T('guide.spinLevel', 4) && T('features.luckySpin', true) && !!(g.adRewards && g.adRewards.available());
+      if (key === 'room') return !!(g.room && g.room.unlocked());
       return g.featureUnlocked(key);
     }
 
@@ -143,12 +146,16 @@
     /** Home screen shown: wait until it is really visible (loading screen, wipe, popups gone), then point. */
     onHome() {
       this.leave();
-      this.timer = setInterval(() => {
+      let empty = 0;
+      const check = () => {
         const g = this.game;
         if (g.screen !== 'home') return this.leave();
         if (g.transitioning || document.getElementById('boot') || document.querySelector('.overlay.open, .hs-pv')) return;
         const f = this.pending();
-        if (!f) return; // the spin button can still appear (ads start late)
+        if (!f) { // the spin button can still appear (ads start late): keep looking, but rarely after 10 s
+          if (++empty === 25) { clearInterval(this.timer); this.timer = setInterval(check, 3000); }
+          return;
+        }
         clearInterval(this.timer);
         this.timer = 0;
         const btn = document.getElementById(f.btn);
@@ -162,7 +169,8 @@
         this.seen['hgn_' + f.key] = (this.seen['hgn_' + f.key] | 0) + 1;
         g.persistSave();
         this.track('hand');
-      }, 400);
+      };
+      this.timer = setInterval(check, 400);
     }
 
     leave() {
@@ -207,12 +215,13 @@
       if (this.on && !this.reminded && !this.next((x) => this.seen['hgp_' + x.key])) {
         if (this.seen.hgd_daily && g.daily && g.daily.available()) this.reminder = 'daily';
         else if (this.seen.hgd_spin && this.unlocked('spin') && !g.adRewards.st.spin) this.reminder = 'spin';
+        else if (this.seen.hgd_room && g.room && g.room.canBuy()) this.reminder = 'room';
       }
       el.style.display = this.reminder ? '' : 'none';
       if (!this.reminder) return;
       this.reminded = true;
-      el.querySelector('use').setAttribute('href', this.reminder === 'daily' ? '#i-gift' : '#i-star');
-      el.querySelector('span').textContent = this.reminder === 'daily' ? 'Your daily gift is ready' : 'Your free spin is ready';
+      el.querySelector('use').setAttribute('href', { daily: '#i-gift', spin: '#i-star', room: '#i-room' }[this.reminder]);
+      el.querySelector('span').textContent = { daily: 'Your daily gift is ready', spin: 'Your free spin is ready', room: 'Buy a new item for your room' }[this.reminder];
       if (g.platform) g.platform.track('win_reminder', { feature: this.reminder, step: 'shown' });
     }
   }

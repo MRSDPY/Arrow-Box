@@ -357,6 +357,39 @@
     });
   };
 
+  // big counter with a bar ("ROPES LEFT 44"), like a boss health bar. o: { label, get: () => value, max, y }
+  D.meter = (o) => {
+    const node = el('div');
+    node.style.cssText = 'position:absolute;left:0;top:0;width:300px;text-align:center;font-family:Fredoka,sans-serif;font-weight:700';
+    node.innerHTML = '<div class="n" style="font-size:58px;line-height:58px;color:#fff;-webkit-text-stroke:12px #1B2B52;paint-order:stroke fill;text-shadow:0 5px 0 #1B2B52"></div>' +
+      '<div style="position:relative;height:30px;margin-top:-2px;border:4px solid #1B2B52;border-radius:17px;background:#40527F;overflow:hidden"><i style="position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#FF8A9B,#F0304F)"></i>' +
+      '<b style="position:relative;font-size:16px;line-height:22px;letter-spacing:1px;color:#fff;-webkit-text-stroke:4px #1B2B52;paint-order:stroke fill"></b></div>';
+    const n = node.querySelector('.n'), bar = node.querySelector('i');
+    node.querySelector('b').textContent = o.label;
+    let last = null, bump = -9, w = 1;
+    return actor(node, (a, age, vis) => {
+      const v = o.get();
+      if (v !== last) { last = v; bump = age; n.textContent = v; n.style.color = v <= 6 ? '#FFD23F' : '#fff'; }
+      w += (v / o.max - w) * 0.25;
+      bar.style.width = (w * 100).toFixed(1) + '%';
+      n.style.transform = 'scale(' + (1 + 0.28 * Math.max(0, 1 - (age - bump) / 0.18)) + ')';
+      node.style.opacity = clamp(age / 0.12, 0, 1) * vis;
+      node.style.transform = `translate(${W() / 2 - 150}px, ${H() * (o.y || 0.02)}px) scale(${lerp(0.6, 1, ease.back(clamp(age / 0.35, 0, 1)))})`;
+    });
+  };
+  // number sign on a rope ("+4"), follows it. kind: 'good' | 'bad'
+  D.sign = (rope, str, kind) => {
+    const node = el('div', null, str);
+    node.style.cssText = 'position:absolute;left:0;top:0;padding:3px 13px 5px;border-radius:13px;font:700 32px Fredoka,sans-serif;color:#fff;-webkit-text-stroke:6px ' + (kind === 'good' ? '#8A4B00' : '#1D3E78') + ';paint-order:stroke fill;border:4px solid ' + (kind === 'good' ? '#8A4B00' : '#1D3E78') + ';background:' + (kind === 'good' ? 'linear-gradient(180deg,#FFE066,#FFA800)' : 'linear-gradient(180deg,#8CC4FF,#3D86E8)');
+    D.sfx('popup', 0.5);
+    let p = D.ropeScreen(rope);
+    return actor(node, (a, age, vis) => {
+      if (!rope.removing) p = D.ropeScreen(rope);
+      node.style.opacity = vis;
+      node.style.transform = `translate(${p.x - node.offsetWidth / 2}px, ${p.y - node.offsetHeight / 2}px) scale(${lerp(0, 1, ease.back(clamp(age / 0.4, 0, 1))) * (1 + Math.sin(age * 5) * 0.05) * lerp(0.5, 1, vis)})`;
+    });
+  };
+
   // ------------------------------------------------------------------ effects
   D.flash = (color, dur) => {
     const node = el('div', 'pd-flash');

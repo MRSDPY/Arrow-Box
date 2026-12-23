@@ -121,22 +121,7 @@
     ctx.translate(x, y);
     const sc = 1 + 0.12 * Math.sin(Math.PI * Math.min(1, pop || 0));
     ctx.scale(sc, sc);
-    ctx.fillStyle = col.dark;
-    roundRect(ctx, -w / 2, -h / 2 + 4, w, h, 9); ctx.fill();
-    ctx.fillStyle = col.fill;
-    roundRect(ctx, -w / 2, -h / 2, w, h, 9); ctx.fill();
-    for (let k = 0; k < 3; k++) {
-      const sx = -w / 2 + 13 + k * 20;
-      ctx.fillStyle = '#E9C99A';
-      roundRect(ctx, sx - 6, -12, 12, 24, 3); ctx.fill();
-      if (k < filled) {
-        ctx.fillStyle = col.light;
-        roundRect(ctx, sx - 7, -8, 14, 16, 5); ctx.fill();
-        ctx.fillStyle = col.dark; ctx.globalAlpha = 0.35;
-        for (let j = -6; j < 8; j += 4) ctx.fillRect(sx - 7, j, 14, 1.4);
-        ctx.globalAlpha = 1;
-      }
-    }
+    global.ArrowRenderer.drawMiniHolder(ctx, -w / 2, -h / 2, w, h, col, 3, filled);
     ctx.restore();
   }
   function roundRect(ctx, x, y, w, h, r) {
@@ -384,14 +369,7 @@
     const w = 70, h = 40;
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = col.dark; roundRect(ctx, -w / 2, -h / 2 + 4, w, h, 9); ctx.fill();
-    ctx.fillStyle = col.fill; roundRect(ctx, -w / 2, -h / 2, w, h, 9); ctx.fill();
-    const step = w / (n + 1), sw = n === 4 ? 10 : 12;
-    for (let k = 0; k < n; k++) {
-      const sx = -w / 2 + step * (k + 1);
-      ctx.fillStyle = '#E9C99A'; roundRect(ctx, sx - sw / 2, -12, sw, 24, 3); ctx.fill();
-      if (k < filled) { ctx.fillStyle = col.light; roundRect(ctx, sx - sw / 2 - 1, -8, sw + 2, 16, 5); ctx.fill(); }
-    }
+    global.ArrowRenderer.drawMiniHolder(ctx, -w / 2, -h / 2, w, h, col, n, filled);
     ctx.restore();
   }
 

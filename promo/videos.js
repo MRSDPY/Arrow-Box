@@ -617,6 +617,227 @@
     }
   };
 
+  // ================================================================ 2026-12-21: new look, 4 new concepts
+  // ---------------------------------------------------------------- N1
+  // Ropes as a boss with a health bar. A real loss a few ropes before the end (comment bait: "I can do better").
+  V['so-close'] = {
+    title: 'Ropes left counter, loses at the very end',
+    async run(D) {
+      const G = D.game(), S = global.ArrowSolver;
+      // the REAL game: played well first (solver), then carelessly until it is really lost; keep the closest near-miss
+      let best = null, seed = 11; const stuck = [], seen = [];
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (const n of [49, 59, 65, 79, 45, 57, 39, 35, 69, 55]) {
+        await D.level(n, { banner: false, reveal: true });
+        const plan = D.plan();
+        if (!plan) continue;
+        for (let roll = 0; roll < 16 && !(best && best.left <= 3); roll++) {
+          await D.level(n, { banner: false, reveal: true });
+          const total = D.ropes().length, ids = [];
+          for (const id of plan.slice(0, Math.max(0, plan.length - 9 - (roll % 8)))) { const a = D.rope(id); if (a && !a.removing) { ids.push(id); D.fastForward([id]); } }
+          while (G.state.status === 'playing') {
+            const free = D.freeRopes().filter((a) => !G.partnerOf(a));
+            const box = free.filter((a) => D.wouldGo(a) === 'box'), dock = free.filter((a) => D.wouldGo(a) === 'dock');
+            const pinFree = G.state.dock.some((d, i) => !d && !G.state.dockIncoming[i]);
+            const set = box.length && (rnd() < 0.25 || !dock.length || !pinFree) ? box : dock;
+            // pins full and only a stitched pair can still go: not lost, but nothing left for this careless player
+            if (!set.length || (set === dock && !pinFree)) { if (set.length) stuck.push({ n, pair: D.freeRopes().some((q) => G.partnerOf(q)) }); break; }
+            const a = set[Math.floor(rnd() * set.length)];
+            ids.push(a.id);
+            D.fastForward([a.id]);
+            const still = D.rope(a.id);
+            if (still && !still.removing) throw new Error('so-close: rope ' + a.id + ' did not leave on level ' + n);
+          }
+          const left = D.ropes().length;
+          seen.push(n + ':' + G.state.status[0] + left);
+          if (G.state.status === 'lost' && G.state.failReason !== 'hearts' && left >= 2 && left <= 6 && ids.length >= 14 && (!best || left < best.left)) best = { n, left, ids, total };
+        }
+        if (best) break;
+      }
+      if (!best) throw new Error('no near-miss game found: ' + seen.join(' ') + ' stuck ' + JSON.stringify(stuck.slice(0, 5)));
+      await D.level(best.n, { banner: false, reveal: true });
+      await D.wait(1.5); // late fail popups of the search are gone
+      document.querySelectorAll('.overlay.open').forEach((x) => x.classList.remove('open'));
+      D.meta.level = best.n; D.meta.left = best.left; D.meta.stuck = stuck;
+      const total = D.ropes().length, ids = best.ids;
+      const pins = () => G.state.dock.filter((d, i) => !d && !G.state.dockIncoming[i]).length;
+      const log = [];
+      const go = async (list, o) => {
+        for (const id of list) {
+          await D.settled(); // same order and same state as the game that was found
+          { const a = D.rope(id); log.push(id + (!a ? '?' : a.removing ? 'r' : !D.isFree(a) ? 'BLOCKED' : D.wouldGo(a)[0]) + pins()); }
+          await D.tap(D.rope(id), { move: o.move, after: 0 });
+        }
+      };
+      await D.rec();
+      D.meter({ label: 'ROPES LEFT', get: () => D.ropes().length, max: total, y: 0.012 });
+      const t = D.text(`*${total} ropes.* ${G.state.dock.length} pins. 😰`, { y: 0.152, size: 34 });
+      D.showHand(true); D.handStart();
+      G.timeScale = 3;
+      const keep = 9, head = Math.min(9, ids.length - keep); // the three parts never overlap
+      await go(ids.slice(0, head), { move: 0.12 });
+      t.out(0.15);
+      await D.settled(); D.flash('#fff', 0.25); D.sfx('whoosh', 0.5);
+      D.fastForward(ids.slice(head, ids.length - keep));
+      const t2 = D.text('Almost there... 👀', { y: 0.152, size: 34 });
+      G.timeScale = 2.4;
+      await go(ids.slice(ids.length - keep, ids.length - 3), { move: 0.2 });
+      t2.out(0.15);
+      const vig = D.vignette();
+      await D.settled();
+      const t3 = D.text(`_${pins()} pin${pins() === 1 ? '' : 's'} left!_`, { y: 0.152, size: 38, anim: 'slam' });
+      G.timeScale = 1;
+      const dock = D.partLocal('dock');
+      D.camTo({ s: 1.16, x: dock.x, y: dock.y + 130, dur: 1.4 });
+      await go(ids.slice(ids.length - 3), { move: 0.34, calm: true });
+      await D.settled();
+      if (G.state.status !== 'lost') throw new Error('so-close: the game was not lost, nothing to show ' + JSON.stringify({ level: best.n, want: best.left, left: D.ropes().length, status: G.state.status, pinsFree: pins(), taps: log.join(' ') }));
+      D.showHand(false); t3.out(0.1);
+      D.shake(10, 0.5); D.flash('#FF3050', 0.3);
+      await D.camReset(0.35);
+      D.text(`NOOO! *${D.ropes().length}* left 😭`, { y: 0.152, size: 42, anim: 'slam' });
+      await D.wait(1.7);
+      vig.out(0.2);
+      await D.endCard({ sub: 'Can *you* clear it?' });
+      await D.wait(1.6);
+      D.stopRecording();
+    }
+  };
+
+  // ---------------------------------------------------------------- N2
+  // Two free ropes with number signs: one frees nothing, one frees many. The numbers are counted on the real board.
+  V['plus-one-or-more'] = {
+    title: 'Which rope? +0 or +4',
+    async run(D) {
+      const G = D.game();
+      const frees = (a) => { const b = D.ropes().filter((q) => q !== a && !D.isFree(q)); a.removing = true; const r = b.filter((q) => !G.findBlocker(q)); a.removing = false; return r; };
+      let best = null;
+      for (const n of [99, 100, 90, 95, 89, 79, 85, 75, 69, 59, 57, 49, 45, 39, 35, 29, 27, 25]) {
+        await D.level(n, { banner: false, reveal: true });
+        const plan = D.plan() || [];
+        for (let k = 0; k < Math.min(plan.length - 10, 30); k++) {
+          const good = D.rope(plan[k]);
+          if (D.isFree(good) && !G.partnerOf(good) && D.wouldGo(good) === 'box') {
+            const g = frees(good).length;
+            const bad = D.freeRopes().find((q) => q !== good && !G.partnerOf(q) && frees(q).length === 0 && Math.hypot(D.ropeLocal(q).x - D.ropeLocal(good).x, D.ropeLocal(q).y - D.ropeLocal(good).y) > 110);
+            if (bad && g >= 2 && (!best || g > best.g)) best = { n, k, g };
+          }
+          D.fastForward([plan[k]]);
+        }
+        if (best && best.g >= 5) break;
+      }
+      if (!best || best.g < 3) throw new Error('no strong choice board found: ' + JSON.stringify(best));
+      await D.level(best.n, { banner: false, reveal: true });
+      const plan = D.plan();
+      D.fastForward(plan.slice(0, best.k));
+      const good = D.rope(plan[best.k]);
+      const bad = D.freeRopes().find((q) => q !== good && !G.partnerOf(q) && frees(q).length === 0 && Math.hypot(D.ropeLocal(q).x - D.ropeLocal(good).x, D.ropeLocal(q).y - D.ropeLocal(good).y) > 110);
+      D.meta.level = best.n; D.meta.frees = best.g;
+      await D.rec();
+      const board = D.partLocal('board');
+      D.camTo({ s: 1.1, x: board.x, y: board.y - 30, dur: 2.6 });
+      const t = D.text('Which one\nfrees *more* ropes?', { y: 0.125, size: 44 });
+      await D.wait(0.35);
+      const s1 = D.sign(bad, '+?', 'bad'); await D.wait(0.25); const s2 = D.sign(good, '+?', 'good');
+      D.showHand(true); D.handStart();
+      await D.handTo(D.ropeScreen(bad), 0.45); await D.wait(0.25);
+      await D.handTo(D.ropeScreen(good), 0.35); await D.wait(0.2);
+      await D.handTo(D.ropeScreen(bad), 0.35);
+      await D.countdown(3, { y: 0.34, size: 90, step: 0.6 });
+      s1.out(0.1); s2.out(0.1);
+      const e1 = D.sign(bad, '+0', 'bad'); const e2 = D.sign(good, '+' + best.g, 'good');
+      D.sfx('sparkle', 0.6);
+      await D.wait(0.75);
+      const next = frees(good);
+      e1.out(0.15);
+      await D.tap(good, { move: 0.3 });
+      e2.out(0.2); t.out(0.15);
+      const marks = next.map((q) => D.mark(q, 'good'));
+      const t2 = D.text(`BOOM! *+${best.g}* 💥`, { y: 0.125, size: 54, anim: 'slam' });
+      await D.wait(0.8);
+      marks.forEach((m) => m.out(0.15));
+      await D.camReset(0.4);
+      await D.playPlan(Infinity, { speed: 1.6, move: 0.16, maxTime: 4 });
+      t2.out(0.1);
+      await D.jumpCut(9);
+      await D.finish({ speed: 1.7, move: 0.15 });
+      D.showHand(false);
+      await reveal(D, 'Did you *pick right?* 👇', { hold: 1.9, sub: 'Think. Pull. *Reveal.*' });
+    }
+  };
+
+  // ---------------------------------------------------------------- N3
+  V['room-makeover'] = {
+    title: 'Empty room makeover (Sewing Room)',
+    async run(D) {
+      const G = D.game();
+      await D.level(39, { banner: false, reveal: true });
+      G.save.room = { own: {}, use: {}, done: {} };
+      G.save.coins = 1200; G.displayCoins = null; G.updateCoinsUI();
+      G.room.show(); G.room.celebrate = () => {};
+      if (G.guide && G.guide.coach) { G.guide.coach.hide(); G.guide.coach.show = () => {}; } // the video has its own hand
+      await D.wait(0.6);
+      await D.rec('menu');
+      const t = D.text('This room is\n_so empty_ 😢', { y: 0.3, size: 46 });
+      await D.wait(1.25);
+      t.out(0.15);
+      const t2 = D.text('*1,200* coins. Go!', { y: 0.3, size: 46, anim: 'slam' });
+      D.showHand(true); D.handStart();
+      const color = { curtains: 1, table: 0, machine: 0, chair: 0, lamp: 0, shelf: 0, cat: 0, rug: 0 };
+      let i = 0;
+      for (const id of ['rug', 'curtains', 'table', 'machine', 'lamp', 'shelf', 'chair', 'cat']) {
+        await D.tapEl('#roomPanel .rm-card[data-item="' + id + '"]', { move: 0.22, after: 0.12 });
+        if (i++ === 0) t2.out(0.15);
+        if (color[id]) await D.tapEl('#roomPanel [data-color="' + color[id] + '"]', { move: 0.14, after: 0.08 });
+        await D.tapEl('#roomPanel .rm-buy', { move: 0.17, after: 0.42 });
+        const back = document.querySelector('#roomPanel .rm-back');
+        if (back && back.offsetParent) await D.tapEl(back, { move: 0.12, after: 0.04 });
+      }
+      D.showHand(false);
+      D.sfx('welldone', 0.7);
+      if (global.UiFx) global.UiFx.confettiCannons();
+      const box = document.getElementById('roomBox').getBoundingClientRect();
+      D.camTo({ s: 1.1, x: box.left + box.width / 2, y: box.top + box.height / 2, dur: 1.6 });
+      const t3 = D.text('*So cozy!* 😍', { y: 0.1, size: 54, anim: 'slam' });
+      await D.wait(2.1);
+      t3.out(0.15);
+      await D.camReset(0.3);
+      await D.endCard({ sub: 'Solve puzzles. *Fill your room.*' });
+      await D.wait(1.6);
+      D.stopRecording();
+    }
+  };
+
+  // ---------------------------------------------------------------- N4
+  // Close-up on the holders: thread winds on, the box closes, the bow ties. Few words, sound on.
+  V['wait-for-the-bow'] = {
+    title: 'Satisfying close-up: wait for the bow',
+    async run(D) {
+      await D.level(49, { banner: false, reveal: true });
+      const plan = D.plan();
+      D.fastForward(plan.slice(0, 1));
+      const boxes = D.partLocal('boxes');
+      // the closing holder is the star: no sparks over it, and it closes in slow motion
+      const G = D.game();
+      G.fx.burst = () => {}; if (G.fx.ring) G.fx.ring = () => {};
+      let on = true;
+      (async () => { while (on) { const slow = G.state.activeBoxes.some((b) => b && b.completeTimer >= 0); G.timeScale = slow ? 0.36 : 1.25; await D.wait(1 / 60); } })();
+      await D.rec();
+      D.camTo({ s: 1.42, x: boxes.x, y: boxes.y + 60, dur: 0 });
+      const t = D.text('Wait for the *bow* 🎀', { y: 0.76, size: 46 });
+      await D.playPlan(Infinity, { hand: false, gap: 0.2, maxTime: 6.5 });
+      t.out(0.2);
+      const p = D.pill('Sound ON 🔊', { y: 0.8 });
+      await D.playPlan(Infinity, { hand: false, gap: 0.1, maxTime: 4 });
+      p.out(0.2);
+      on = false; await D.wait(0.05); G.timeScale = 1;
+      await D.jumpCut(12);
+      await D.camReset(0.8);
+      await D.finish({ speed: 1.3, hand: false, gap: 0.08 });
+      await reveal(D, 'So *satisfying* 😍', { hold: 2, sub: 'Pull. Wind. *Reveal.*' });
+    }
+  };
+
   // ---------------------------------------------------------------- CrazyGames preview videos
   // CrazyGames rules (docs.crazygames.com/requirements/game-covers): 15-20 s (cut at 20), max 50 MB,
   // NO sound, no "Play now" / promo text, no logo intro or black screen, no black bars, no mouse cursor,

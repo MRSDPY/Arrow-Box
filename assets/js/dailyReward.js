@@ -25,6 +25,11 @@
   const BOOSTER_ICON = { hint: '#i-bulb', cut: '#i-scissors', spool: '#i-spool', reveal: '#i-eye' };
   const BOOSTER_NAME = { hint: 'Hint', cut: 'Scissors', spool: '+1 Pin', reveal: 'Reveal' };
 
+  // a day already collected: the gift box is open and empty
+  const OPEN_BOX = '<svg class="dt-open" viewBox="0 -5 46 42" aria-hidden="true"><g stroke="#5E3410" stroke-width="2.2" stroke-linejoin="round">' +
+    '<path d="M8 17h30l-2.5 18h-25z" fill="#FF8FAE"/><path d="M20 21h6l-.6 14h-4.8z" fill="#FFD23F" stroke="none"/><path d="M8 17l4-5h22l4 5z" fill="#A8385A"/>' +
+    '<g transform="rotate(-16 13 9)"><rect x="4" y="3" width="30" height="6" rx="2" fill="#FF6B8A"/><rect x="16" y="3" width="6" height="6" fill="#FFD23F" stroke="none"/></g></g></svg>';
+
   function today() {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -95,9 +100,10 @@
         const tile = document.createElement('div');
         tile.className = 'daily-tile' + (r.big ? ' big' : '') + (done ? ' done' : '') + (cur ? ' current' : '') + (!can && i === st.day ? ' next' : '');
         let art = '';
-        if (r.coins) art += '<img src="assets/UI/Icon-Coin-Button.svg" alt=""><b>' + coinsOf(r) + '</b>';
-        if (r.booster) art += '<span class="dt-boost dt-' + r.booster + '"><svg class="ico"><use href="' + BOOSTER_ICON[r.booster] + '"/></svg></span><b>' + BOOSTER_NAME[r.booster] + '</b>';
-        tile.innerHTML = '<div class="dt-day">DAY ' + (i + 1) + '</div><div class="dt-art">' + art + '</div>' + (done ? '<i class="dt-check">✓</i>' : '');
+        if (done) art = OPEN_BOX + '<span class="felt-tag">CLAIMED</span>';
+        else if (r.coins) art += '<img src="assets/UI/Icon-Coin-Button.svg" alt=""><b>' + coinsOf(r) + '</b>';
+        if (r.booster && !done) art += '<span class="dt-boost dt-' + r.booster + '"><svg class="ico"><use href="' + BOOSTER_ICON[r.booster] + '"/></svg></span><b>' + BOOSTER_NAME[r.booster] + '</b>';
+        tile.innerHTML = '<div class="dt-day">DAY ' + (i + 1) + '</div><div class="dt-art">' + art + '</div>';
         this.grid.appendChild(tile);
       });
       this.claimBtn.disabled = !can;

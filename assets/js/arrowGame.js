@@ -30,7 +30,7 @@
   }
   // Album / daily gift / skin shop / holder skins: once a player reached a feature it stays open, even if
   // Remote Config raises its level later (save.seen['unl_' + name]).
-  const STICKY = ['album', 'goldAlbum', 'daily', 'skins', 'holders'];
+  const STICKY = ['album', 'goldAlbum', 'daily', 'skins', 'holders', 'room'];
 
   class ArrowBoxGame {
     constructor() {
@@ -84,12 +84,15 @@
       this.iap = global.IapStore ? new global.IapStore(this) : null;
       // "NEW!" popups + pointing hand for home features, win-screen reminder (homeGuide.js)
       this.guide = global.HomeGuide ? new global.HomeGuide(this) : null;
+      // Sewing Room screen: furniture for coins (sewingRoom.js, art in sewingRoomArt.js)
+      this.room = global.SewingRoom && global.RoomArt ? new global.SewingRoom(this) : null;
       // Android back button: closes popups / pauses / goes home, and on the home screen asks "Leave the game?"
       if (global.ExitPopup) global.ExitPopup.init(this);
       this.bindUI();
       this.bindRemoteUI();
       this.bindInput();
       this.bindButtonFx();
+      this.watchPopups();
       this.updateSettingsUI();
       this.showScreen('home');
 
@@ -207,6 +210,7 @@
         if (this.skins) this.skins.onHome();
         if (this.album) this.album.onHome();
         if (this.adRewards) this.adRewards.refresh();
+        if (this.room) this.room.onHome();
       }
       this.checkUpdate();
     }
@@ -294,6 +298,9 @@
                 owned: Array.from(new Set(['classic'].concat(parsed.skins.owned))), equip: parsed.skins.equip || 'classic',
                 holderOwned: Array.from(new Set(['classic'].concat(parsed.skins.holderOwned || []))), holder: parsed.skins.holder || 'classic'
               } : null,
+            // Sewing Room (sewingRoom.js): items owned (with their colors), color in use, finished rooms
+            room: parsed.room && typeof parsed.room === 'object'
+              ? { own: Object.assign({}, parsed.room.own), use: Object.assign({}, parsed.room.use), done: Object.assign({}, parsed.room.done) } : null,
             // in-app purchases (iapStore.js normalizes it): items given, Starter Pack timer, offer pacing
             iap: parsed.iap && typeof parsed.iap === 'object' ? parsed.iap : null,
             // analytics: attempts per level ({ "12": 3 }) and lifetime rewarded videos (user property video_watcher)
@@ -571,7 +578,7 @@
         if (this.sky) this.sky.stop(); // hidden under the cover: free the GPU for the new screen
         await fn();
         // let the new screen lay out, paint and render its first frames under the cover
-        if (this.sky) this.sky.start();
+        this.startSky();
         this.wipeCovered = false;
         await frames(2);
         await new Promise((r) => setTimeout(r, 160));
@@ -582,7 +589,7 @@
         emb.classList.remove('show');
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, W, H);
-        if (this.wipeCovered && this.sky) this.sky.start();
+        if (this.wipeCovered) this.startSky();
         this.wipeCovered = false;
         this.transitioning = false;
       }
@@ -755,7 +762,10 @@
       tip.style.width = w + 'px';
       const left = Math.max(12, Math.min(sr.width - w - 12, r.left - sr.left + r.width / 2 - w / 2));
       tip.style.left = left + 'px';
-      tip.style.top = (r.bottom - sr.top + 12) + 'px';
+      // buttons in the bottom half (ROOM): the tip goes above
+      const above = r.top - sr.top > sr.height * 0.6;
+      tip.classList.toggle('above', above);
+      tip.style.top = (above ? r.top - sr.top - tip.offsetHeight - 12 : r.bottom - sr.top + 12) + 'px';
       tip.style.setProperty('--arrow-x', (r.left - sr.left + r.width / 2 - left) + 'px');
       tip.classList.remove('show'); void tip.offsetWidth; tip.classList.add('show');
       clearTimeout(this.lockTipTimer);
@@ -860,6 +870,9 @@
         return false;
       }
       this.state.boostersUsed++;
+      // the first use of a booster in the level that unlocks it (we told the player to try it) costs no star
+      if (this.save.seen['new_' + key] === this.state.level && !this.state.freeTry[key]) this.state.freeTry[key] = true;
+      else this.state.starBoosters++;
       this.persistSave();
       if (this.platform) this.platform.track('booster_used', { type: key, level: this.state.level, paid });
       this.updateBoosterUI();
@@ -871,6 +884,8 @@
     }
 
     onBoosterButton(key) {
+      // level 1 walk-through: no boosters yet (Hint would cost coins, and free ones come right after it)
+      if (this.tutorialActive()) { if (this.state.tut === 'tap') this.coachTapStep(false, true); return; }
       const s = this.state;
       if (!s || s.status !== 'playing') return;
       this.sound.play('button');
@@ -1129,6 +1144,7 @@
       const key = item.booster;
       const cfg = BOOSTERS[key];
       this.save.seen[key] = true;
+      if (this.state) this.save.seen['new_' + key] = this.state.level;
       this.save.boosters[key] = (this.save.boosters[key] || 0) + cfg.free;
       this.boosterTips.push(key);
       this.persistSave();
@@ -1170,6 +1186,17 @@
       document.getElementById('screenHome').classList.toggle('active', name === 'home');
       document.getElementById('screenGame').classList.toggle('active', name === 'game');
       document.getElementById('screenMap').classList.toggle('active', name === 'map');
+      document.getElementById('screenRoom').classList.toggle('active', name === 'room');
+      // Sewing Room: a still picture. The animated sky is stopped and hidden behind it (a plain gradient shows).
+      const wasRoom = document.body.classList.contains('in-room');
+      document.body.classList.toggle('in-room', name === 'room');
+      if (name !== 'room' && this.loopParked) {
+        this.loopParked = false;
+        this.lastTime = performance.now();
+        requestAnimationFrame(this.loop);
+      }
+      if (name === 'room') { if (this.sky) this.sky.stop(); }
+      else if (wasRoom) { if (this.room) this.room.leave(); if (!this.wipeCovered && !this.adMuted) this.startSky(); }
       document.getElementById('overlayWin').classList.remove('open');
       document.getElementById('overlayFail').classList.remove('open');
       this.releaseWinSky();
@@ -1197,6 +1224,7 @@
       this.syncBanner();
       if (name === 'home' && this.adRewards) this.adRewards.refresh();
       if (name === 'home' && this.iap) this.iap.onHome();
+      if (name === 'home' && this.room) this.room.onHome();
       if (name === 'home' && this.guide) this.guide.onHome();
       this.syncUserProps();
       if (name === 'game') {
@@ -1317,6 +1345,8 @@
       this.state.combo = 0;
       this.state.lastClear = -99;
       this.state.boostersUsed = 0;
+      this.state.starBoosters = 0; // the ones that cost a star
+      this.state.freeTry = {};
       this.state.warnedLastPin = false;
       this.stopCountdown();
       if (global.UiFx) global.UiFx.clear();
@@ -1366,7 +1396,7 @@
         const arrow = this.renderer.hitTestArrow(x, y, this.state);
         if (arrow) {
           if (this.state.mode === 'cut') this.cutArrow(arrow);
-          else this.onArrowTap(arrow);
+          else if (this.tutorialAllows(arrow)) this.onArrowTap(arrow);
         }
       };
 
@@ -1941,7 +1971,8 @@
         s.status = 'won';
         s.mode = null;
         if (this.platform) { this.platform.gameplayStop(); this.platform.levelCompleted(s.level); }
-        const stars = s.continues > 0 ? 1 : s.boostersUsed > 0 ? 2 : 3;
+        const stars = s.continues > 0 ? 1 : s.starBoosters > 0 ? 2 : 3;
+        for (const k of Object.keys(BOOSTERS)) if (this.save.seen['new_' + k] === s.level) delete this.save.seen['new_' + k];
         const firstClear = s.level >= this.save.level;
         const reward = firstClear ? levelReward(s.level) : Math.max(3, Math.ceil(levelReward(s.level) / 3));
         const bonus = stars === 3 && (this.save.stars[s.level] || 0) < 3 ? 5 : 0;
@@ -2063,6 +2094,14 @@
       this.triggerLose();
     }
 
+    // Store app: body.home-covered while a popup is open, so the home screen's endless CSS animations wait
+    // behind it (index.html). Portal and dev builds keep moving, like the sky behind the win popup.
+    watchPopups() {
+      if (!global.MutationObserver || !(global.Quality && global.Quality.app)) return;
+      const mo = new MutationObserver(() => document.body.classList.toggle('home-covered', !!document.querySelector('.overlay.open')));
+      document.querySelectorAll('.overlay').forEach((o) => mo.observe(o, { attributes: true, attributeFilter: ['class'] }));
+    }
+
     // ------------------------------------------------------------ hearts
     updateHeartsUI(brokeIdx) {
       const s = this.state;
@@ -2073,9 +2112,10 @@
       if (!on) return;
       row.querySelectorAll('svg').forEach((el, i) => {
         el.classList.toggle('lost', i >= s.hearts);
+        // the wrapper beats, the svg keeps its shadow (no filter on a moving element)
+        el.parentNode.classList.toggle('beat', s.hearts === 1 && i === 0);
         if (i === brokeIdx) { el.classList.remove('break'); void el.getBoundingClientRect(); el.classList.add('break'); }
       });
-      row.classList.toggle('last', s.hearts === 1);
     }
 
     // make a booster button pulse for ms (one timer per button, so overlapping calls don't cut it short)
@@ -2142,7 +2182,7 @@
       global.ArrowRenderer.drawPicture($('winPicture'), s.mask, s.art);
       const article = s.name && /^[aeiou]/i.test(s.name) ? 'an ' : 'a ';
       $('winTitle').textContent = s.name ? 'You made ' + article + s.name + '!' : 'Level complete!';
-      $('winSubtitle').textContent = 'Level ' + s.level + (stars === 3 ? ' · no boosters used' : '');
+      $('winSubtitle').textContent = 'Level ' + s.level + (stars === 3 && !s.boostersUsed ? ' · no boosters used' : '');
       $('winCoins').textContent = '0';
       $('winBonusVal').textContent = bonus;
       $('winBonus').classList.remove('show');
@@ -2299,7 +2339,7 @@
     releaseWinSky() {
       if (!this.skyHeldByWin) return;
       this.skyHeldByWin = false;
-      if (this.sky && !this.wipeCovered && !this.adMuted) this.sky.start();
+      if (!this.wipeCovered && !this.adMuted) this.startSky();
     }
 
     closeWin() {
@@ -2316,6 +2356,7 @@
     // the coin pill on the screen that is showing (game HUD, or the home top bar)
     activeCoinPill() {
       if (document.getElementById('screenGame').classList.contains('active')) return document.getElementById('hudCoinPill');
+      if (this.screen === 'room') return document.querySelector('#screenRoom .coin-pill');
       return document.querySelector('#screenHome .coin-pill') || document.getElementById('hudCoinPill');
     }
 
@@ -2563,7 +2604,22 @@
       this.coachTapStep(false);
     }
 
-    coachTapStep(blocked) {
+    // Level 1, first tap: only the thread with the hand can be sent; a tap on another one points at it again.
+    // Everything is open after that. Checked for real taps only (bindInput).
+    tutorialAllows(arrow) {
+      const s = this.state;
+      if (this.tutorialActive() && !s.tut) this.startTutorial(); // tapped before the hand was there: show it now
+      if (this.tutorialActive() && !s.tut) return false;         // (a popup is still open)
+      if (s.tut !== 'tap' || s.hintArrowId == null || arrow.id === s.hintArrowId) return true;
+      const a = s.arrows.find((q) => q.id === s.hintArrowId && !q.removing);
+      if (!a) return true;
+      this.coachTapStep(false, true);
+      if (this.fx) { const p = this.renderer.arrowMid(a, s); this.fx.burst('glint', p.x, p.y, 6, 90, '#FFFFFF', 0.5, 10, 0, 0); }
+      this.sound.play('toggle', 0.6);
+      return false;
+    }
+
+    coachTapStep(blocked, other) {
       const s = this.state;
       const live = s.arrows.filter((q) => !q.removing && !q.bonk);
       const a = live.find((q) => this.canLaunch(q) && this.allToBoxes(q)) || live.find((q) => !this.findBlocker(q));
@@ -2572,7 +2628,7 @@
       this.coach.show({
         id: 'tut-tap', at: this.coachArrowAt(a.id), side: 'above',
         bubbleBottom: () => { const L = this.renderer.layout; return L ? this.viewPt(0, L.board.y + 4).y : 0; },
-        title: blocked ? 'That thread is blocked!' : 'Tap a thread',
+        title: blocked ? 'That thread is blocked!' : other ? 'Tap this one first' : 'Tap a thread',
         text: blocked ? 'Tap one with a clear path to the edge, like this one' : 'It slides out if nothing is in front of its arrow'
       });
     }
@@ -2934,6 +2990,8 @@
     }
 
     loop(now) {
+      // Sewing Room: a still picture, so no frames at all (showScreen starts the loop again)
+      if (this.screen === 'room') { this.loopParked = true; return; }
       requestAnimationFrame(this.loop);
       // 90/120 Hz phones call rAF up to 120x a second; the board is a full-screen 2D canvas, so
       // on touch devices draw at most 60 fps (a frame budget, so 90 Hz still gets 60, not 45).
@@ -2963,6 +3021,9 @@
       }
     }
 
+    // the sky runs on every screen but the Sewing Room
+    startSky() { if (this.sky && this.screen !== 'room') this.sky.start(); }
+
     // Animated backgrounds (sky shader, home glints and props) pause while an ad covers the screen
     setBackdropsRunning(on) {
       if (!on) {
@@ -2971,7 +3032,7 @@
         if (this.homeProps) this.homeProps.stop();
         return;
       }
-      if (this.sky && !this.wipeCovered && !this.skyHeldByWin) this.sky.start();
+      if (!this.wipeCovered && !this.skyHeldByWin) this.startSky();
       if (this.screen === 'home') {
         if (this.homeAmbient) this.homeAmbient.start();
         if (this.homeProps) this.homeProps.start();

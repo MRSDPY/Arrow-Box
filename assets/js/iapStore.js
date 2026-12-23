@@ -347,7 +347,7 @@
       const h = Math.floor(left / 3600000), m = Math.floor((left % 3600000) / 60000), s = Math.floor((left % 60000) / 1000);
       const short = h > 0 ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m + ':' + String(s).padStart(2, '0');
       const lbl = document.getElementById('obStarterTime');
-      if (lbl) lbl.textContent = short;
+      if (lbl && lbl.textContent !== short) lbl.textContent = short; // once a minute, not every second
       const t = document.getElementById('iapTimer');
       if (t && this.offer && this.offer.name === 'starter') t.textContent = '⏱ Ends in ' + (h > 0 ? h + 'h ' + m + 'm ' + s + 's' : m + 'm ' + s + 's');
       if (left <= 0) this.refresh();
@@ -556,7 +556,9 @@
       if (show) {
         document.getElementById('cipCoins').textContent = packCoins(CONTINUE_PACK);
         document.getElementById('cipWhat').textContent = hearts ? 'CONTINUE ❤' : 'CONTINUE';
-        document.getElementById('cipPrice').textContent = this.price(CONTINUE_PACK) || '…';
+        const price = this.price(CONTINUE_PACK) || '…';
+        document.getElementById('cipPrice').textContent = price;
+        b.classList.toggle('long', price.length + (hearts ? 2 : 0) > 9);
         this.track('iap_offer_shown', { offer: 'continue_pack', from: 'fail' });
       }
       return show;

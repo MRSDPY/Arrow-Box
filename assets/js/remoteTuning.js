@@ -18,7 +18,7 @@
     // Level the player must have REACHED (save.level = highest level unlocked; album 11 = after finishing 10).
     // Album / daily gift / skin shop / holder skins stay unlocked once a player had them: raising a level
     // remotely only affects players who have not got there yet (arrowGame.js featureUnlocked).
-    unlocks: { hearts: 3, album: 11, goldAlbum: 81, daily: 6, skins: 16, holders: 25 },
+    unlocks: { hearts: 3, album: 11, goldAlbum: 81, daily: 6, skins: 16, holders: 25, room: 9 },
     // unlock = level it opens at (a booster the player already got stays), price = coins, free = charges at unlock
     boosters: {
       hint: { unlock: 1, price: 25, free: 3 },
@@ -39,7 +39,7 @@
     guide: { enabled: true, spinLevel: 4, freeSkin: 'silk' },
     // Whole features on the home screen. Single rewarded placements: HSCore dailyCaps { "<placement>": 0 }.
     // iap false = every paid offer hidden (iapStore.js); purchases already made keep working.
-    features: { luckySpin: true, freeCoins: true, iap: true },
+    features: { luckySpin: true, freeCoins: true, iap: true, room: true },
     economy: {
       startCoins: 100,        // new players only
       continuePrice: 60,      // fail screen "continue" in coins, +continueStep for each extra continue
@@ -52,7 +52,9 @@
       startPinPrice: 50,      // hard-level start popup: begin with +1 Pin
       startKitPrice: 70,      // ... with +1 Pin and a Hint
       packSize: 3,            // Shop booster packs: how many
-      packOff: 20             // ... and how many percent cheaper than one by one
+      packOff: 20,            // ... and how many percent cheaper than one by one
+      roomPriceMult: 1,       // Sewing Room (sewingRoomArt.js prices): x for every item
+      roomColorPct: 25        // another color of an owned item, percent of its price
     },
     ads: { bannerMinLevel: 6 },
     // In-app purchases (assets/js/iapStore.js). Prices are set in Play Console; these are the amounts given.

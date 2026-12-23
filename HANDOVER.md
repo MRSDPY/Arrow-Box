@@ -1,7 +1,8 @@
 # Tug & Spool — Handover
 
 Context for anyone (human or AI model) picking up this project. Read this first, then
-`README.txt` for the player-facing rules. Last updated: 2026-12-04 (end of a long session: see
+`README.txt` for the player-facing rules. **Adding a feature? Follow the RULE at the top of
+`PERFORMANCE_PLAN.md`**; planned UI work is in `UI_PLAN.md`. Last updated: 2026-12-04 (end of a long session: see
 "Current status" right below first).
 
 **Name:** the game is **Tug & Spool** (studio: Hit Square), store title "Tug & Spool: Rope Arrow Puzzle".
@@ -35,9 +36,29 @@ changes): `max_level` (1-10, 11-20 ... 200+), `is_payer`, `has_no_ads`, `video_w
 `save.stats.videos`), `coin_balance` (low <100 / mid <500 / high). Firebase console setup: register them as custom
 definitions, retention, AdMob + Play links: `FIREBASE_ANALYTICS_SETUP.md`.
 
-**Version 1.0.2, code 16 built 2026-12-19** (signed AAB: coach tips + Meta + new hint highlight; not uploaded yet). Code 15 is on Play without the highlight.
+**Version 1.0.3, code 18 built 2026-12-21** (signed AAB + APK, not uploaded, not on a phone yet): code 17 plus the new holders /
+pins, guided first tap, free first booster use, no more ticks, performance fixes, fail-screen button fix. The "after the code 17
+build" notes below are all in it.
 
-**Home guide, earlier unlocks, coin sinks (2026-12-19, not built or on a phone yet).** Players missed the home features and had
+**New holders and pins (2026-12-21, owner's choice "A", not on a phone yet).** Holder = wooden sewing box, felt inside and a sewn
+cloth front in its color; natural wood spools, the missing thread shown as a pale outline; a full holder closes (cloth up, lid
+down, bow) instead of a tick; pins stand in a red pin cushion, their head takes the thread's color. Layout, slots and timing are
+unchanged. The 5 shop looks change the frame (`FRAMES`) and cloth (`paintCloth`); the shop preview uses the same code. NEXT strip and
+"NEW!" popups use `drawMiniHolder`. **Fixed art goes through `ArrowRenderer.sprite()`** (painted once, then copied): paint new
+holder / pin art there. Performance: checked, a game frame takes about half the drawing time of before (same page, same PC).
+
+**Level 1 first tap is guided (2026-12-21):** until the first rope is sent, only the thread with the hand reacts; another tap says
+"Tap this one first" (`tutorialAllows`, real taps only). After that every thread is open.
+
+**No more ticks + performance fixes (2026-12-21, after the code 17 build, not on a phone yet).** Every tick mark is now
+game art: Daily Gift days = open box + "CLAIMED" felt label, room cards = the item's three colors as small buttons, room
+colors = sewn button (yours) / coin (to buy), finished album page = gold sewn frame + "PAGE COMPLETE", Video Chest = open
+chest + hours to the next one. Performance: checked (coach glow, shadows on moving parts, timers, home loops behind
+popups; details in `PERFORMANCE_PLAN.md`, audit). e2e passes. Next UI steps: `UI_PLAN.md`.
+
+**Version 1.0.2, code 17 built 2026-12-19** (signed AAB + APK, same as code 16 plus the home guide, booster packs, Sewing Room and text size lock; not uploaded yet). Code 15 is on Play without the highlight.
+
+**Home guide, earlier unlocks, coin sinks (2026-12-19, in the code 17 build, not on a phone yet).** Players missed the home features and had
 little to buy. Defaults now: **Daily Gift 6** (was 31), **Shop 16** (was 51), **holder skins 25** (was 61); Album stays 11.
 `assets/js/homeGuide.js` (`game.guide`): (1) after a win, NEXT LEVEL first opens a "NEW!" popup for a feature that just opened
 (Lucky Spin from level 4, then the above; once each; SHOW ME = home, Later = next level); (2) on home a hand points at the
@@ -48,9 +69,21 @@ PACKS, 3 of one booster for 20% less; the hard-level start popup also sells +1 P
 a video too. Remote Config: `game.guide.*`, `economy.startPinPrice / startKitPrice / packSize / packOff`. **A published console
 value wins over these defaults: update `game.unlocks` there too** (`store/firebase/remote-config-*.json`). Events: `home_guide`
 {feature, step popup | show | later | hand | tap}, `win_reminder`, `skin_gift`, `booster_pack_bought`. Next ideas: board / pin /
-background skins, then a "Sewing Room" to decorate; cap `levelReward` after level 100 once there is more to buy.
+background skins; cap `levelReward` after level 100 once there is more to buy.
 
-**Text size locked (2026-12-19, after the code 16 build, not on a phone yet).** A Redmi with a large system font size showed
+**Sewing Room (2026-12-19, in the code 17 build, not on a phone yet).** The long-term coin sink: ROOM button on home (right of PLAY) from level
+**9**. Three rooms (Sewing Nook 1,180, Yarn Studio 3,300, Button Boutique 7,720 coins; 12,200 in all), 8 items each in 3
+colors. First item free; another color of an owned item costs 25% of its price. A finished room gives boosters and opens the next.
+`assets/js/sewingRoom.js` (`game.room`, screen `#screenRoom`), artwork + prices `assets/js/sewingRoomArt.js` (SVG strings, 360 x 440
+scene; **new room = one more entry in `ROOMS`**, nothing else to change). `save.room = {own, use, done}`. Home guide has its intro,
+the win chip says "Buy a new item for your room", Back returns home, no banner there. Remote Config: `unlocks.room`,
+`features.room`, `economy.roomPriceMult`, `economy.roomColorPct`. Events: `room_opened`, `room_item_bought`, `room_completed`;
+coins as `room_<item>`. **Performance:** still SVG, removed on leaving; in the room the sky is stopped and hidden
+(`startSky`) and the game loop parks itself (`loopParked`), so at rest it does no work at all. Keep it that way: no endless
+animations in a room. Probe: `node tools/perfRoom.mjs [--low] [--cpu 6]` (run it alone). Test tools now start the browser muted
+and with Windows' hidden-window throttling off (it made layout checks fail at random).
+
+**Text size locked (2026-12-19, in the code 17 build, not on a phone yet).** A Redmi with a large system font size showed
 NO ADS / timer text outside their buttons, booster names overlapping and album tiles off the card: Android's WebView
 multiplies all CSS font sizes by the phone's Font size setting (x1.4 there). `MainActivity.lockTextSize()` sets the
 WebView text zoom to 100; phones on the default font size already use 100, so they do not change.
@@ -337,6 +370,7 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `assets/js/remoteTuning.js` | `Tuning` — the game's Remote Config values (`game` section of HSCore.Remote) with built-in defaults (§10 Remote Config) |
 | `assets/js/adBanner.js` | `AdBanner` — banner on home + map only, through `HSCore.Ads.showBanner` (Yodo1 in the app) |
 | `assets/js/homeGuide.js` | `HomeGuide` — "NEW!" popups, home pointing hand, win reminder chip, free first skin |
+| `assets/js/sewingRoom.js` + `sewingRoomArt.js` | `SewingRoom` / `RoomArt` — rooms to furnish with coins, SVG art and prices |
 | `assets/js/adRewards.js` | `AdRewards` — Free Coins, Video Chest, Lucky Spin, booster / hard-level video offers, `watch(placement)` |
 | `assets/js/homeScene.js` | `SkyShader` (WebGL animated background on every screen) + `HomeProps` (drifting yarn/buttons/needle on home) |
 | `assets/js/uiFx.js` | `UiFx` — screen-space particles: confetti, fireworks, star bursts, sparkles, ambient glints |
@@ -638,7 +672,8 @@ the app, `navigator.vibrate` in phone browsers): `tap` rope sent, `bump` wrong t
 `levelReward(l) = 10 + floor(l/3)*2`; replays pay 1/3 (min 3); PERFECT +5 the first time a
 level gets 3 stars; Continue = 60 coins (+30 each extra use in the same level), adds a dock pin.
 
-**Stars**: 3 = no boosters, 2 = boosters used, 1 = used Continue.
+**Stars**: 3 = no boosters, 2 = boosters used, 1 = used Continue. The first use of a booster in the level that unlocks it
+costs no star (2026-12-21; `save.seen.new_<key>` = that level until it is won, `state.starBoosters`). Not said to players.
 
 **Boosters** (`BOOSTERS`):
 | key | name | unlock lvl | price | free on unlock | effect |
@@ -839,7 +874,7 @@ Guide: `HSCore/docs/remote-config.md`. Plugin `@capacitor-firebase/remote-config
 A remote value is used only if it has the default's type; numbers clamped (>= 0, levels >= 1, `*Mult` <= 10).
 JSON to paste: `store/firebase/remote-config-prod.json` (= defaults; the parameter's default value) and
 `remote-config-dev.json` (condition "Dev builds": custom signal `hs_env` = `dev`; dev server + *Debug APKs).
-- `game.unlocks` hearts 3, album 11, goldAlbum 81, daily 6, skins 16, holders 25 (level REACHED, i.e.
+- `game.unlocks` hearts 3, album 11, goldAlbum 81, daily 6, skins 16, holders 25, room 9 (level REACHED, i.e.
   save.level). Album / gold album / daily / skins / holders are **sticky**: `save.seen.unl_<name>` once
   reached, and on the first launch with Remote Config (`seen.unl_v1`) everything a player had under the
   built-in levels is marked. So raising a level never takes a feature away from anyone.
@@ -895,6 +930,9 @@ builds since version code 6 (`build.dropScripts`).
 ---
 
 ## 13. Working conventions
+- **Performance is part of every feature (owner, 2026-12-21):** go through the 10-point RULE at the top of
+  `PERFORMANCE_PLAN.md` while building, and note the result here with the feature.
+- **No tick marks (✓) and no emoji as UI (owner, 2026-12-21):** show the state in the art. See `UI_PLAN.md`.
 - Plain ES2020 in IIFEs exporting to `window`; no bundler. Keep new modules self-contained and
   add the `<script>` tag in the right order.
 - After gameplay/rule changes: update `arrowSolver.js` too, then run the generator `--check` and e2e.

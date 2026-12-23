@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
 }).listen(PORT);
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'abp-e2e-'));
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${DBG}`, `--user-data-dir=${profile}`, '--hide-scrollbars', '--mute-audio', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${DBG}`, `--user-data-dir=${profile}`, '--hide-scrollbars', '--mute-audio', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
 const ok = (cond, msg) => { console.log((cond ? '  PASS ' : '  FAIL ') + msg); if (!cond) failures++; };
@@ -73,6 +73,8 @@ async function main() {
   };
 
   await send('Runtime.enable');
+  // Windows may treat the test window as covered: the page turns "hidden", gets no frames and misses resizes
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await size(390, 844, true);
   await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/index.html` });
   await sleep(2500);
@@ -176,19 +178,43 @@ async function main() {
     const keep=JSON.stringify(g.save);const r={};const closeAll=()=>document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
     const T=Tuning.DEFAULTS.unlocks;r.levels=[T.daily,T.skins,T.holders].join();
     const fresh=(lv)=>{Object.keys(g.save.seen).filter(k=>/^(hg|unl_|skins|holderSkins)/.test(k)).forEach(k=>delete g.save.seen[k]);g.save.seen.hg_v1=g.save.seen.unl_v1=true;g.save.level=lv;g.save.ads=null;g.save.daily={day:0,last:null};g.save.skins=null;};
-    const pops=[];for(const lv of [2,4,6,11,16,25]){fresh(lv);for(const f of HomeGuide.FEATURES)if(f.key!=={4:'spin',6:'daily',11:'album',16:'skins',25:'holders'}[lv])g.save.seen['hgd_'+f.key]=true;
+    const pops=[];for(const lv of [2,4,6,9,11,16,25]){fresh(lv);for(const f of HomeGuide.FEATURES)if(f.key!=={4:'spin',6:'daily',9:'room',11:'album',16:'skins',25:'holders'}[lv])g.save.seen['hgd_'+f.key]=true;
       let resumed=0;const took=G.beforeNextLevel(()=>resumed++);const text=$('featureRibbon').textContent.trim();if(took){$('btnFeatureLater').click();}
       pops.push(lv+':'+(took?text:'-')+(took&&resumed===1&&!G.beforeNextLevel(()=>{})?'':took?' BAD':''));}
     r.pops=pops.join('|');
-    fresh(16);for(const k of ['spin','daily','album'])g.save.seen['hgd_'+k]=true;g.save.daily.last='2000-01-01';g.daily.shownThisSession=true;closeAll();g.showScreen('home');await wait(900);
+    fresh(16);for(const k of ['spin','daily','room','album'])g.save.seen['hgd_'+k]=true;g.save.daily.last='2000-01-01';g.daily.shownThisSession=true;closeAll();g.showScreen('home');await wait(900);
     r.hand=G.coach.current;$('btnSkins').click();r.gift=g.save.skins.owned.includes('silk')&&!!document.querySelector('.skin-card.gift');r.done=!!g.save.seen.hgd_skins;
     g.save.coins=200;const h0=g.save.boosters.hint|0;document.querySelector('[data-skin="pack:hint"]').click();r.pack=[200-g.save.coins,(g.save.boosters.hint|0)-h0].join();
     g.save.coins=10;document.querySelector('[data-skin="pack:hint"]').click();r.poor=g.save.coins;closeAll();
     g.save.coins=60;await g.startLevel(5);closeAll();const d0=g.state.dock.length;g.state.startBoostOffered=false;g.adRewards.offerStartBoost();const bs=[...document.querySelectorAll('#offerCoins button')];
     r.offers=bs.map(b=>b.dataset.item).join();bs[0].click();r.pin=[60-g.save.coins,g.state.dock.length-d0,g.paused].join();
     g.save=Object.assign(g.save,JSON.parse(keep));g.showScreen('home');closeAll();G.leave();return JSON.stringify(r);})()`));
+  console.log('   sewing room');
+  const rm = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame,R=g.room,q=(s)=>document.querySelector(s),r={};const keep=JSON.stringify(g.save);
+    const tap=(id)=>q('#roomPanel [data-item="'+id+'"]').click(),buy=()=>q('.rm-buy').click();
+    g.save.level=8;delete g.save.seen.unl_room;g.save.room=null;g.showScreen('home');r.locked=q('#btnRoom').classList.contains('locked');
+    g.save.level=9;g.save.coins=100;g.showScreen('home');r.open=!q('#btnRoom').classList.contains('locked')&&q('#btnRoom').classList.contains('ready');
+    R.show();for(let k=0;k<40&&!g.loopParked;k++)await new Promise(x=>setTimeout(x,50));r.parked=g.loopParked===true;tap('rug');r.ghost=!!q('.rm-item.ghost');buy();r.free=[g.save.coins,R.owned('rug')].join();
+    tap('machine');r.needs=!q('.rm-buy')&&!R.owned('machine');q('.rm-back').click();
+    tap('curtains');buy();r.paid=g.save.coins;tap('table');buy();r.poor=[g.save.coins,R.owned('table')].join();
+    g.save.coins=100;R.select(null);tap('curtains');q('.rm-colors [data-color="1"]').click();buy();r.color=[g.save.coins,g.save.room.use.curtains].join();
+    g.save.coins=20000;R.select(null);const h=g.save.boosters.hint;for(const k of ['table','lamp','chair','shelf','machine','cat']){tap(k);buy();}r.done=[g.save.boosters.hint-h,R.open(1)].join();
+    r.order=[...document.querySelectorAll('.rm-item')].map(e=>e.dataset.id).join()===RoomArt.ROOMS[0].items.map(i=>i.id).join();
+    g.persistSave();const back=g.loadSave();r.saved=Object.keys(back.room.own).length===8&&back.room.use.curtains===1;
+    r.cost=RoomArt.ROOMS.map(x=>x.items.reduce((a,i)=>a+R.price(i),0)).join();
+    g.showScreen('home');await new Promise(x=>setTimeout(x,100));r.left=q('#roomBox').childElementCount===0&&!g.loopParked;
+    R.show();await new Promise(x=>setTimeout(x,200));const ov=[...document.querySelectorAll('.overlay.open')].map(o=>o.id).join();document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));ExitPopup.onBack();await new Promise(x=>setTimeout(x,2200));r.back=g.screen==='home'&&!g.loopParked&&!g.transitioning;
+    g.save=Object.assign(g.save,{room:null},JSON.parse(keep));g.persistSave();await new Promise(x=>setTimeout(x,1200));document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));return JSON.stringify(r);})()`));
+  ok(rm.locked && rm.open, 'sewing room opens at level 9');
+  ok(rm.ghost && rm.free === '100,true' && rm.paid === 40, 'room: preview, free first item, curtains for 60');
+  ok(rm.needs && rm.poor === '40,false', 'room: machine needs the table, nothing sold when short of coins');
+  ok(rm.color === '80,1', 'room: a new color of an owned item costs 20');
+  ok(rm.done === '3,true' && rm.order, 'room finished: reward given, next room open, paint order kept');
+  ok(rm.saved && rm.parked && rm.left, 'room is saved; game loop rests in the room and runs again after it');
+  ok(rm.back, 'Android Back goes from the room to home');
+  console.log('      room prices: ' + rm.cost);
   ok(hg.levels === '6,16,25', 'daily / shop / holders open at levels ' + hg.levels);
-  ok(hg.pops === '2:-|4:LUCKY SPIN!|6:DAILY GIFT!|11:PICTURE ALBUM!|16:SHOP OPEN!|25:NEW HOLDERS!', 'NEW! popups, once each: ' + hg.pops);
+  ok(hg.pops === '2:-|4:LUCKY SPIN!|6:DAILY GIFT!|9:SEWING ROOM!|11:PICTURE ALBUM!|16:SHOP OPEN!|25:NEW HOLDERS!', 'NEW! popups, once each: ' + hg.pops);
   ok(hg.hand === 'home-skins' && hg.gift && hg.done, 'hand points at the Shop, first visit gives Silk for free');
   ok(hg.pack === '60,3' && hg.poor === 10, 'booster pack: 3 hints for 60 coins, not sold when short of coins');
   ok(hg.offers === 'start_pin' && hg.pin === '50,1,false', 'start boost: only what the player can pay, +1 pin for 50 coins');

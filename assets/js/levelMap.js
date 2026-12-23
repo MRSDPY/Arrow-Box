@@ -205,7 +205,7 @@
         if (state === 'locked') {
           inner = '<div class="ln-face"><svg class="ico"><use href="#i-lock"/></svg></div>';
         } else {
-          inner = '<div class="ln-face"><canvas width="128" height="128"></canvas>' + (state === 'current' ? '<b>?</b>' : '') + '</div>';
+          inner = (state === 'current' ? '<div class="ln-halo"></div>' : '') + '<div class="ln-face"><canvas width="128" height="128"></canvas>' + (state === 'current' ? '<b>?</b>' : '') + '</div>';
         }
         inner += '<div class="ln-num">' + lv + '</div>';
         if (state === 'done') {
@@ -213,7 +213,7 @@
           inner += '<div class="ln-stars">' + [0, 1, 2].map((k) => '<i class="' + (k < st ? 'on' : '') + '">★</i>').join('') + '</div>';
         }
         if (state === 'current') {
-          inner += '<div class="ln-marker"><div class="lm-pin"><svg><use href="#i-spoolart"/></svg></div></div><div class="ln-play"><span>PLAY</span></div>';
+          inner += '<div class="ln-marker"><div class="lm-shade"><div class="lm-pin"><svg><use href="#i-spoolart"/></svg></div></div></div><div class="ln-play"><span>PLAY</span></div>';
         }
         node.innerHTML = inner;
         if (def && def.mask) {

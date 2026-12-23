@@ -18,8 +18,8 @@
     /** Android bundle id = iOS bundle id. FINAL (decided 2026-12-04 after ASO research): it can never
      *  change after the first Play Store upload. */
     appId: "com.hitsquare.tugspool",
-    version: "1.0.2",
-    versionCode: 16,
+    version: "1.0.3",
+    versionCode: 18,
     /** Web builds: any (desktop portals use the landscape layout). The Android app is locked to portrait in
      *  android/app/src/main/AndroidManifest.xml (MainActivity android:screenOrientation="portrait"). */
     orientation: "any",
@@ -214,6 +214,8 @@
         "assets/js/exitPopup.js",
         "assets/js/coach.js",
         "assets/js/homeGuide.js",
+        "assets/js/sewingRoomArt.js",
+        "assets/js/sewingRoom.js",
         "assets/js/homeScene.js",
         "assets/js/uiFx.js",
         "assets/js/fxParticles.js",

@@ -54,7 +54,8 @@ let VIEW = PORTRAIT_VIEW;
 function seedSave() {
   const stars = {};
   for (let n = 1; n <= 100; n++) stars[n] = 3;
-  const seen = { hint: 1, cut: 1, spool: 1, reveal: 1, magnet: 1, shuffle: 1, hearts: true };
+  const seen = { hint: 1, cut: 1, spool: 1, reveal: 1, magnet: 1, shuffle: 1, hearts: true, tut1: true, tut_pin: true, hg_v1: true, skins: true, holderSkins: true };
+  for (const k of ['spin', 'daily', 'album', 'skins', 'holders', 'room']) seen['hgd_' + k] = seen['hgp_' + k] = true; // no tips on camera
   for (const m of ['hidden', 'rainbow', 'long', 'buttons', 'locks', 'pairs', 'pulleys', 'chameleon', 'caps', 'tightDock']) seen['m_' + m] = 1;
   const d = new Date(), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   return {
@@ -123,8 +124,12 @@ function cdp(method, params) {
   });
 }
 function onEvent(name) { return new Promise((r) => waiters.push({ name, r })); }
-async function evaluate(expr) {
-  const r = await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+// maxMs: give up when the page does not answer (a video script caught in an endless loop would hang here forever)
+async function evaluate(expr, maxMs) {
+  let timer;
+  const call = cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+  const r = await (maxMs ? Promise.race([call, new Promise((_, no) => { timer = setTimeout(() => no(new Error('page did not answer for ' + maxMs / 1000 + ' s, the video script is probably in an endless loop')), maxMs); })]) : call);
+  clearTimeout(timer);
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text);
   return r.result.value;
 }
@@ -179,7 +184,7 @@ async function render(id, landscape, vo) {
       const rec = !!(window.PromoDirector && PromoDirector.recording);
       await __vclock.step(rec ? ${frameMs} : 50);
       return { rec: !!(window.PromoDirector && PromoDirector.recording), done: window.__done, err: window.__err, now: __vclock.now, t0: window.PromoDirector ? PromoDirector.t0 : 0 };
-    })()`);
+    })()`, 240000);
     if (st.err) throw new Error('video script failed: ' + st.err);
     if (st.rec) {
       if (firstAt == null) { firstAt = st.now / 1000; t0 = st.t0; }

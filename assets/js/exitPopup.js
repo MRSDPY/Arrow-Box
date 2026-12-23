@@ -108,6 +108,7 @@
         if (g.state && g.state.status === 'playing') document.getElementById('btnSettings').click();
         return;
       }
+      if (g.screen === 'room') { document.getElementById('btnRoomBack').click(); return; }
       if (g.screen === 'map') { document.getElementById('btnMapBack').click(); return; }
       this.open();
     }

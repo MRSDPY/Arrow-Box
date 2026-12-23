@@ -40,20 +40,30 @@
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+  // time until the next day (new Video Chest): "7h", in the last hour "25m"
+  function untilTomorrow() {
+    const d = new Date();
+    const min = Math.max(1, Math.ceil((new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d) / 60000));
+    return min >= 60 ? Math.floor(min / 60) + 'h' : min + 'm';
+  }
   const coinImg = '<img src="assets/UI/Icon-Coin-Button.svg" alt="" />';
   const adIco = '<svg class="ico ad-ico"><use href="#i-video"/></svg>';
+
+  // the chest once today's reward is collected: lid up, empty (CSS class "opened" swaps the two)
+  const CHEST_OPEN = '<g class="chest-open" stroke="#5E3410" stroke-width="3" stroke-linejoin="round"><path d="M11 13c0-7 8-11 21-11s21 4 21 11z" fill="#C98A48"/>' +
+    '<path d="M6 31l6-18h40l6 18z" fill="#4A2810"/><path d="M6 31h52v19a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="#B8763A"/><path d="M27 31h10v7a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3z" fill="#FFD23F"/></g>';
 
   const MARKUP = `
     <div id="modalCoins" class="overlay">
       <div class="modal-card coins-card">
         <div class="ribbon gold shine">FREE COINS<i class="ribbon-sheen"></i></div>
         <button id="btnCoinsClose" class="modal-close press" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>
-        <div class="coin-stack">${coinImg}${coinImg}${coinImg}</div>
+        <div class="coin-stack"><span>${coinImg}</span><span>${coinImg}</span><span>${coinImg}</span></div>
         <p class="daily-sub">Watch a short video and get <b id="coinsAdAmount">50</b> coins.</p>
         <button id="btnCoinsAd" class="btn-ad hs-btn-ad">${adIco}<span>GET <b id="coinsAdAmount2">50</b></span>${coinImg}</button>
         <div id="coinsAdLeft" class="ad-left">8 left today</div>
         <div class="chest-box">
-          <div class="chest-art" id="chestArt"><svg viewBox="0 0 64 56"><path d="M6 24h52v26a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="#B8763A" stroke="#5E3410" stroke-width="3"/><path d="M6 24c0-12 10-20 26-20s26 8 26 20z" fill="#D99A55" stroke="#5E3410" stroke-width="3"/><rect x="27" y="20" width="10" height="14" rx="3" fill="#FFD23F" stroke="#5E3410" stroke-width="3"/><path d="M6 30h52M20 6v48M44 6v48" stroke="#5E3410" stroke-opacity="0.35" stroke-width="2.5"/></svg></div>
+          <div class="chest-art" id="chestArt"><svg viewBox="0 0 64 56"><g class="chest-shut"><path d="M6 24h52v26a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="#B8763A" stroke="#5E3410" stroke-width="3"/><path d="M6 24c0-12 10-20 26-20s26 8 26 20z" fill="#D99A55" stroke="#5E3410" stroke-width="3"/><rect x="27" y="20" width="10" height="14" rx="3" fill="#FFD23F" stroke="#5E3410" stroke-width="3"/><path d="M6 30h52M20 6v48M44 6v48" stroke="#5E3410" stroke-opacity="0.35" stroke-width="2.5"/></g>${CHEST_OPEN}</svg></div>
           <div class="chest-info">
             <div class="k">VIDEO CHEST</div>
             <div class="v" id="chestText">Watch 3 videos today</div>
@@ -94,7 +104,7 @@
   const SIDE = `
     <div class="home-offers">
       <button id="btnOfferSpin" class="offer-btn spin hs-btn-ad" aria-label="Lucky spin"><span class="ob-art"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#FFFFFF" stroke="#5E3410" stroke-width="3"/><path d="M20 20L20 3A17 17 0 0 1 34.7 11.5Z" fill="#FF6B8A"/><path d="M20 20L34.7 11.5A17 17 0 0 1 34.7 28.5Z" fill="#FFC531"/><path d="M20 20L34.7 28.5A17 17 0 0 1 20 37Z" fill="#2ED8A3"/><path d="M20 20L20 37A17 17 0 0 1 5.3 28.5Z" fill="#7EB6FF"/><path d="M20 20L5.3 28.5A17 17 0 0 1 5.3 11.5Z" fill="#B58CFF"/><path d="M20 20L5.3 11.5A17 17 0 0 1 20 3Z" fill="#FF9F43"/><circle cx="20" cy="20" r="5" fill="#FFD23F" stroke="#5E3410" stroke-width="2.5"/></svg></span><span class="ob-label">SPIN</span><i class="dot"></i></button>
-      <button id="btnOfferChest" class="offer-btn chest hs-btn-ad" aria-label="Free coins and video chest"><span class="ob-art"><svg viewBox="0 0 64 56"><path d="M6 24h52v26a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="#B8763A" stroke="#5E3410" stroke-width="3"/><path d="M6 24c0-12 10-20 26-20s26 8 26 20z" fill="#D99A55" stroke="#5E3410" stroke-width="3"/><rect x="27" y="20" width="10" height="14" rx="3" fill="#FFD23F" stroke="#5E3410" stroke-width="3"/></svg></span><span class="ob-label" id="obChestLabel">0/3</span><i class="dot"></i></button>
+      <button id="btnOfferChest" class="offer-btn chest hs-btn-ad" aria-label="Free coins and video chest"><span class="ob-art"><svg viewBox="0 0 64 56"><g class="chest-shut"><path d="M6 24h52v26a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="#B8763A" stroke="#5E3410" stroke-width="3"/><path d="M6 24c0-12 10-20 26-20s26 8 26 20z" fill="#D99A55" stroke="#5E3410" stroke-width="3"/><rect x="27" y="20" width="10" height="14" rx="3" fill="#FFD23F" stroke="#5E3410" stroke-width="3"/></g>${CHEST_OPEN}</svg></span><span class="ob-label" id="obChestLabel">0/3</span><i class="dot"></i></button>
     </div>`;
 
   class AdRewards {
@@ -197,7 +207,8 @@
       if (spinBtn) spinBtn.classList.toggle('ready', !st.spin);
       if (chestBtn) {
         chestBtn.classList.toggle('ready', st.watched >= chestGoal() && !st.chest);
-        document.getElementById('obChestLabel').textContent = st.chest ? '✓' : Math.min(st.watched, chestGoal()) + '/' + chestGoal();
+        chestBtn.classList.toggle('opened', !!st.chest);
+        document.getElementById('obChestLabel').textContent = st.chest ? untilTomorrow() : Math.min(st.watched, chestGoal()) + '/' + chestGoal();
       }
       if (document.getElementById('modalCoins').classList.contains('open')) this.renderCoins();
     }
@@ -239,6 +250,7 @@
       $('chestText').textContent = st.chest ? 'Opened! New chest tomorrow' : k >= chestGoal() ? 'Ready to open!' : 'Watch ' + chestGoal() + ' videos today · ' + k + '/' + chestGoal();
       $('btnChestOpen').disabled = !(k >= chestGoal() && !st.chest);
       $('chestArt').classList.toggle('ready', k >= chestGoal() && !st.chest);
+      $('chestArt').classList.toggle('opened', !!st.chest);
     }
 
     openCoins() {

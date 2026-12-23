@@ -4,6 +4,29 @@ Started 2026-12-05 after the first Play internal-testing build: the game felt la
 glitches, and an S25 Ultra got warm after 3-4 minutes. Merges the owner's research (Claude chat
 "JavaScript game engines", below) with Claude Code's own research and measurements.
 
+## RULE: every new feature follows this plan (owner, 2026-12-21)
+
+**Check this list while building a feature, before it is called done, so no separate performance pass is needed
+later.** It applies to every new screen, popup, button, effect and animation. Write the result in the feature's
+`HANDOVER.md` note ("Performance: checked", with anything left open).
+
+1. **At rest = no work.** A screen nobody touches does not redraw or run timers. Best example: the Sewing Room
+   (0 style updates, 0 animations at rest). A board animation is added to `boardAnimating()` and must end.
+2. **Loops move only `transform` and `opacity`.** Never loop `box-shadow`, `filter`, `left/top`, `width`,
+   `background-position` or `stroke-dashoffset`. For a glow, fade a second element that already has the shadow.
+3. **No `filter` (drop-shadow, blur) on something that moves.** The wrapper moves, the inner element keeps the shadow.
+4. **Endless animations need a reason, and stop when hidden.** Tie them to the class that shows the element
+   (`.show`, `.open`). `opacity: 0` / `visibility: hidden` does NOT stop them.
+5. **No new full-screen canvas or layer.** Draw in an existing one, or use still SVG that is removed on leaving.
+6. **Frame loops:** 60 fps cap, pixel density cap, stopped when off-screen. No `getBoundingClientRect()` and no new
+   gradients / arrays per frame; draw fixed art once and reuse it.
+7. **Timers write only on a change** (`if (el.textContent !== t)`), and are cleared when the screen closes.
+8. **Heavy extras check `Quality.low`** / `body.q-low`. Poki, Playgama and CrazyGames keep full quality (owner rule).
+9. **Lists and maps:** pause or skip what is off-screen; no rebuild of the whole list for one changed card.
+10. **Measure it.** Run alone, one at a time: `node tools/perfWin.mjs` (win screen), `node tools/perfRoom.mjs` (room);
+    copy `perfRoom.mjs` for a new screen. Compare with the older code on the same PC on the same day: the numbers
+    change from day to day. Big visual features also need a look on a real phone.
+
 ## The owner's research, mapped to this game
 
 That chat assumed a Phaser game; this game has no engine, so each point is translated:
@@ -207,3 +230,31 @@ headless: check with the Samsung FPS / GPU overlay on the phone.
 **Next if still slow on a weak phone:** record the Samsung FPS overlay on that phone (home, gameplay with
 ropes flying, win screen) and a `chrome://inspect` trace from a debug APK. If the board itself is the
 bottleneck there, a PixiJS / WebGL board (ropes as `MeshRope`) becomes worth it; the HTML UI stays.
+
+## Audit of the features added since 2026-12-09 (2026-12-21)
+
+Read the code, counted endless animations on each screen, ran both probes. **All fixed the same day, see below the table.** PC numbers
+only (headless Chrome); the new features were not measured on a phone.
+
+| Feature | Result |
+|---|---|
+| Sewing Room | **OK.** All 6 probe checks pass on high and low quality; at rest 0 style updates, 0 animations |
+| Win screen (reminder chip, "NEW!" popup) | **OK.** 10.2-10.9 ms / frame; the 2026-12-08 code gives 9.9-10.3 on the same PC, same day (the 6.2-8.2 above is from another day) |
+| Hint highlight | **OK (code read).** Paths are cached, drawn only while a hint is lit; the board then runs at 60 fps until the tap |
+| Exit popup, booster packs, start boost | **OK (code read).** Nothing runs while closed |
+| **Coach tips** | **Breaks rules 2, 3, 4.** `coachGlow` loops `box-shadow`, and keeps running after the tip is hidden: 60 style updates / s in an idle level, 0 without it. The hand has a `drop-shadow` while it moves |
+| **Coin Shop** | **Breaks rule 3.** Three bobbing coins with `drop-shadow` on the moving image |
+| **Starter Pack timer** | **Breaks rule 7.** `iapStore.tickTimer` writes the label every second, also when the text is the same ("47h 59m") |
+| **Home** | **Breaks rule 4 (partly).** 16 endless animations with every button open (the plan had 11), and they keep running behind popups |
+| Home guide | Minor: checks every 0.4 s for as long as home is open when there is nothing to point at |
+
+Older, found on the way: map current level (`nodePulse` loops `box-shadow`), map marker and 5 props (`drop-shadow` /
+`saturate` while moving), heart popup and last-heart beat (`drop-shadow` while moving). The map stitch line stays
+(owner's choice).
+
+**Fixed 2026-12-21:** coach glow is a second layer that fades and stops with the tip; shadows sit on the inner element
+(coach hand, Coin Shop coins, hearts, map marker, map props); the map ring is its own element (`.ln-halo`), scaled and
+faded; the Starter Pack label is written only when it changes; the home guide checks every 3 s after 10 s without
+anything to show. **Store app only:** the home screen's loops pause while a popup is open (`body.home-covered`,
+`arrowGame.js` `watchPopups`); portals keep them. **A new endless animation on home must be added to that CSS rule.**
+Checked on a PC, not on a phone yet.

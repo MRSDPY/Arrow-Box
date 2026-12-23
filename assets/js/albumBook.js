@@ -136,10 +136,13 @@
         let n = 0;
         for (let k = 1; k <= per; k++) { tile(this.page * per + k, false); if (this.done(this.page * per + k)) n++; }
         const claimed = !!this.state.pages[this.page];
-        this.sub.textContent = n + ' / ' + per + ' pictures' + (claimed ? ' · page complete ✓' : n === per ? ' · page complete!' : ' · finish the page for +' + PAGE_REWARD);
+        this.grid.classList.toggle('complete', claimed);
+        if (claimed) this.sub.innerHTML = '<span class="felt-tag big">PAGE COMPLETE</span>';
+        else this.sub.textContent = n + ' / ' + per + ' pictures' + (n === per ? ' · page complete!' : ' · finish the page for +' + PAGE_REWARD);
         this.claimBtn.style.display = n === per && !claimed ? '' : 'none';
         this.claimBtn.textContent = 'COLLECT +' + PAGE_REWARD;
       } else {
+        this.grid.classList.remove('complete');
         this.title.textContent = '✨ Golden Gallery';
         const total = W.length * per;
         const g = this.goldCount();

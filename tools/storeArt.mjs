@@ -34,6 +34,8 @@ const BROWSER = process.env.CHROME || [
 ].find((p) => fs.existsSync(p));
 const ONLY_RAW = process.argv.includes('--raw');
 const ONLY_FEATURE = process.argv.includes('--feature');
+// --only 01,06 = just these screenshots (raw + framed), no feature graphic; parts can run side by side
+const ONLY = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null;
 const ONLY_FRAMES = process.argv.includes('--frames') || ONLY_FEATURE;
 const PORT = 8900 + Math.floor(Math.random() * 90);
 const DBG = 9500 + Math.floor(Math.random() * 90);
@@ -49,15 +51,15 @@ const SHOTS = [
   { id: '01-pull', title: 'PULL THE ROPES FREE', sub: 'A cozy arrow puzzle with real ropes!',
     setup: `await play(19, 0.25); await flyNext(0.22);` },
   { id: '02-wind', title: 'WIND EVERY ROPE', sub: 'Send each rope to a spool of its color',
-    setup: `await play(39, 0.5); await flyNext(0.5);` },
+    setup: `await play(39, 0.45); await closeHolder();` },
   { id: '03-reveal', title: 'REVEAL A PICTURE', sub: 'Every cleared board turns into art',
     setup: `await winLevel(8);` },
   { id: '04-levels', title: '100 HAND-MADE LEVELS', sub: 'Cozy worlds full of pictures to make',
     setup: `g.save.level = 23; await g.openMap(); await wait(900);` },
   { id: '05-hard', title: 'BRAIN-TWISTING FUN', sub: 'Tricky HARD and SUPER HARD levels',
     setup: `await play(20, 0, { banner: true });` },
-  { id: '06-boosters', title: 'SMART BOOSTERS', sub: 'Hints, scissors, magnets and more',
-    setup: `await play(32, 0.3); g.state.mode = 'cut'; g.state.toast = { text: '✂️ Tap any rope to cut it free', t: 999 }; g.updateBoosterUI(); await wait(300);` },
+  { id: '06-room', title: 'DECORATE YOUR ROOM', sub: 'Earn coins and fill your Sewing Room',
+    setup: `g.save.coins = 1260; g.room.show(); await wait(700);` },
   { id: '07-album', title: 'COLLECT THEM ALL', sub: 'Fill your picture album, world by world',
     setup: `g.showScreen('home'); await wait(400); g.album.open(); g.album.page = 0; g.album.render(); await wait(900);` },
   { id: '08-rewards', title: 'DAILY GIFTS & SPINS', sub: 'Lucky spins, chests and daily rewards',
@@ -79,16 +81,36 @@ const FEATURE_BOARDS = [
 function seedSave() {
   const stars = {};
   for (let n = 1; n <= 40; n++) stars[n] = n % 7 === 0 ? 2 : 3;
-  const seen = { hint: 1, cut: 1, spool: 1, reveal: 1, magnet: 1, shuffle: 1, hearts: true };
+  const seen = { hint: 1, cut: 1, spool: 1, reveal: 1, magnet: 1, shuffle: 1, hearts: true, tut1: true, tut_pin: true, hg_v1: true, skins: true, holderSkins: true };
+  for (const k of ['spin', 'daily', 'album', 'skins', 'holders', 'room']) seen['hgd_' + k] = seen['hgp_' + k] = true;
+  // Sewing Room with everything but one item, in mixed colors
+  const own = {}, use = {};
+  ['rug', 'curtains', 'table', 'lamp', 'shelf', 'machine', 'cat'].forEach((id) => { own[id] = [0, 1]; use[id] = 0; }); // the chair is still to buy
   return {
     level: 41, sfx: false, music: false, coins: 1260,
     boosters: { hint: 5, cut: 3, spool: 2, reveal: 3, magnet: 2, shuffle: 1 },
     seen, stars,
+    room: { own, use, done: {} },
+    iap: { given: {}, paid: true, starterOff: true },
     daily: { day: 3, last: new Date().toISOString().slice(0, 10) },
     album: { pages: { 0: true, 1: true, 2: true }, gold: 1 },
     ads: { day: (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(), watched: 1, chest: false, spin: false }
   };
 }
+
+// splash, Terms popup (accepted), loading screen: wait until the game itself is on screen
+const BOOT = `
+  for (let i = 0; i < 200 && (typeof arrowBoxGame !== 'object' || document.getElementById('boot')); i++) {
+    const terms = document.querySelector('.hs-pv.is-terms .hs-pv-btn');
+    if (terms) terms.click();
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await arrowBoxGame.levelsReady;
+  // no ad strip and no reminder chip in store pictures
+  if (window.AdBanner) { AdBanner.show = () => {}; AdBanner.hide(); }
+  if (arrowBoxGame.guide) arrowBoxGame.guide.reminded = true;
+  await new Promise((r) => setTimeout(r, 700));
+`;
 
 const PAGE_HELPERS = `
   const g = arrowBoxGame, S = ArrowSolver;
@@ -154,6 +176,24 @@ const PAGE_HELPERS = `
     s.toast = null;
     g.renderer.render(s, performance.now());
     await wait(200);
+  }
+  // play solver moves until a holder is full, and freeze it tied up with its bow, sparks around it
+  async function closeHolder() {
+    const s = g.state;
+    g.paused = true;
+    for (; step < solution.length; step++) {
+      const a = s.arrows.find((x) => x.id === g.solverModel.ids[solution[step]]);
+      if (!a || a.removing || g.findBlocker(a)) continue;
+      g.onArrowTap(a);
+      let k = 0;
+      while (k++ < 400) {
+        g.update(0.016);
+        const b = s.activeBoxes.find((q) => q && q.completeTimer >= 0);
+        if (b && s.dock.filter(Boolean).length >= 2) { while (b.popAnim > 0.06) g.update(0.008); s.toast = null; g.fx.clear(); g.renderer.render(s, performance.now()); step++; await wait(200); return; }
+        if (!busy()) break;
+      }
+    }
+    throw new Error('no holder closed');
   }
   // solve a level for real and wait for the win popup to finish its animation
   async function winLevel(n) {
@@ -270,7 +310,7 @@ async function main() {
       await navigate(BASE + '/index.html');
       await sleep(1500);
       await cdp('Page.captureScreenshot', { format: 'png' });
-      for (const shot of SHOTS) {
+      for (const shot of SHOTS.filter((q) => !ONLY || ONLY.some((o) => q.id.startsWith(o)))) {
         await navigate(BASE + '/index.html');
         await evaluate(`localStorage.clear(); localStorage.setItem('arrow_box_puzzle_save_v1', ${JSON.stringify(JSON.stringify(seedSave()))}); true`);
         await navigate(BASE + '/index.html');
@@ -279,7 +319,7 @@ async function main() {
           st.textContent = '#dbgBtn, #dbgPanel, .dbg-btn { display: none !important; } .coin-plus { display: none !important; }';
           document.head.appendChild(st);
           await document.fonts.ready;
-          await new Promise((r) => setTimeout(r, 1500));
+          ${BOOT}
           ${shot.ads ? '' : "document.body.classList.add('no-rewarded');"}
           ${PAGE_HELPERS}
           ${shot.setup}
@@ -294,6 +334,7 @@ async function main() {
         await sleep(400);
         await capture(path.join(OUT, 'raw', shot.id + '.png'));
       }
+      if (!ONLY) {
       // icon art on transparent for the feature graphic
       await cdp('Emulation.setDeviceMetricsOverride', { width: 1024, height: 1024, deviceScaleFactor: 1, mobile: false }); viewW = 1024; viewH = 1024;
       await cdp('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
@@ -301,8 +342,9 @@ async function main() {
       await sleep(600);
       await capture(path.join(OUT, 'raw', 'icon-art.png'));
       await cdp('Emulation.setDefaultBackgroundColorOverride', {});
+      }
     }
-    if (!ONLY_FRAMES || ONLY_FEATURE) {
+    if ((!ONLY_FRAMES || ONLY_FEATURE) && !ONLY) {
       // real boards cut out of the game canvas (transparent, no sky) for the feature graphic
       console.log('feature boards');
       await cdp('Emulation.setDeviceMetricsOverride', { ...PHONE, deviceScaleFactor: 3 }); viewW = PHONE.width; viewH = PHONE.height;
@@ -312,7 +354,7 @@ async function main() {
         await navigate(BASE + '/index.html');
         const url = await evaluate(`(async () => {
           await document.fonts.ready;
-          await new Promise((r) => setTimeout(r, 1200));
+          ${BOOT}
           ${PAGE_HELPERS}
           await play(${fb.level}, ${fb.frac || 0});
           ${fb.fly ? `await flyNext(${fb.fly});` : ''}
@@ -336,12 +378,13 @@ async function main() {
 
     if (!ONLY_FEATURE) console.log('framed screenshots');
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1080, height: 1920, deviceScaleFactor: 1, mobile: false }); viewW = 1080; viewH = 1920;
-    for (const shot of ONLY_FEATURE ? [] : SHOTS) {
+    for (const shot of ONLY_FEATURE ? [] : SHOTS.filter((q) => !ONLY || ONLY.some((o) => q.id.startsWith(o)))) {
       const q = new URLSearchParams({ shot: shot.id, title: shot.title, sub: shot.sub });
       await navigate(BASE + '/store/play/frame.html?' + q);
       await evaluate('document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 500))).then(() => true)');
       await capture(path.join(OUT, 'screenshots', shot.id + '.png'));
     }
+    if (ONLY) return;
     console.log('feature graphic');
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1024, height: 500, deviceScaleFactor: 1, mobile: false }); viewW = 1024; viewH = 500;
     await navigate(BASE + '/store/play/feature.html');

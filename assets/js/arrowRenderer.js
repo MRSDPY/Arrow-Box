@@ -35,49 +35,159 @@
   // holder skin (cosmetic box finish): classic | wood | velvet | gingham | gold
   let currentHolderSkin = 'classic';
 
-  // finish drawn over a holder's back wall + front lip; colors stay the holder's own
-  function drawHolderSkin(ctx, skin, x, w, backY, backH, lipY, lipH, c) {
-    if (!skin || skin === 'classic') return;
+  // Holder = a wooden sewing box: frame, felt inside in its color, a sewn cloth front in its color. The skins
+  // change the frame and the finish, never the color. All of this is fixed art: the game draws it once per
+  // color into a sprite (ArrowRenderer.sprite), so it costs one image copy per frame.
+  const EDGE = '#5E3410';
+  const FRAMES = {
+    classic: { top: '#F8CF93', mid: '#DE9C57', low: '#A5662F', edge: EDGE },
+    wood: { top: '#A9713F', mid: '#7F4E27', low: '#573214', edge: '#331B09' },
+    velvet: { top: '#FFE9A6', mid: '#EDB93C', low: '#A8761A', edge: '#6B450B' },
+    gingham: { top: '#FFFFFF', mid: '#F4EBDD', low: '#D2BFA2', edge: '#8A6B46' },
+    gold: { top: '#FFF3B8', mid: '#FFCB3A', low: '#C98A0C', edge: '#7A4E00' }
+  };
+  function vGrad(ctx, y0, y1, a, b, c) {
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, a);
+    if (c) { g.addColorStop(0.5, b); g.addColorStop(1, c); } else g.addColorStop(1, b);
+    return g;
+  }
+  function holderGeom(x, y, w, h) {
+    const f = w * 0.05;
+    return { x, y, w, h, f, backY: y + h * 0.16, backH: h * 0.8, lipX: x - w * 0.02, lipW: w * 1.04, lipY: y + h * 0.77, lipH: h * 0.27, r: w * 0.11 };
+  }
+
+  // wooden frame + felt inside (behind the spools)
+  function paintHolderBack(ctx, x, y, w, h, c, skin) {
+    const G = holderGeom(x, y, w, h), F = FRAMES[skin] || FRAMES.classic, f = G.f;
+    drawEllipse(ctx, x + w / 2, y + h + w * 0.05, w * 0.47, w * 0.05);
+    ctx.fillStyle = 'rgba(20, 40, 80, 0.25)';
+    ctx.fill();
+    roundRectPath(ctx, x, G.backY, w, G.backH, G.r);
+    ctx.fillStyle = vGrad(ctx, G.backY, G.backY + G.backH, F.top, F.mid, F.low);
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.4, w * 0.018);
+    ctx.strokeStyle = F.edge;
+    ctx.stroke();
+    roundRectPath(ctx, x + f, G.backY + f, w - f * 2, G.backH - f, G.r * 0.6);
+    ctx.fillStyle = vGrad(ctx, G.backY, G.lipY, shade(c.dark, -0.3), shade(c.dark, 0.04));
+    ctx.fill();
+    if (skin === 'velvet') { // quilted felt
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = Math.max(1, w * 0.011);
+      const st = w * 0.14, bh = G.backH;
+      for (let k = -bh; k < w + bh; k += st) {
+        ctx.beginPath(); ctx.moveTo(x + k, G.backY); ctx.lineTo(x + k + bh, G.backY + bh);
+        ctx.moveTo(x + k + bh, G.backY); ctx.lineTo(x + k, G.backY + bh); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    roundRectPath(ctx, x + f, G.backY + f, w - f * 2, G.backH - f, G.r * 0.6);
+    ctx.lineWidth = Math.max(1, w * 0.012);
+    ctx.strokeStyle = F.edge;
+    ctx.globalAlpha = 0.6;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    // light on the top edge of the frame
+    roundRectPath(ctx, x + w * 0.08, G.backY + f * 0.28, w * 0.84, f * 0.26, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fill();
+  }
+
+  // cloth in the holder's color with a sewn edge; top..bottom lets the closing box use the same cloth
+  function paintCloth(ctx, x, y, w, h, c, skin, r) {
+    roundRectPath(ctx, x, y + h * 0.1, w, h, r);
+    ctx.fillStyle = shade(c.dark, -0.3);
+    ctx.fill();
+    roundRectPath(ctx, x, y, w, h, r);
+    ctx.fillStyle = vGrad(ctx, y, y + h, c.light, c.fill, shade(c.fill, -0.12));
+    ctx.fill();
     ctx.save();
-    if (skin === 'wood') {
-      roundRectPath(ctx, x, lipY, w, lipH, 13); ctx.clip();
-      ctx.strokeStyle = 'rgba(70,40,10,0.28)'; ctx.lineWidth = Math.max(1, lipH * 0.06);
-      for (let k = 1; k < 4; k++) {
-        const yy = lipY + lipH * (k / 4);
+    ctx.clip();
+    if (skin === 'gingham') {
+      const sq = Math.max(3.5, w * 0.075);
+      ctx.fillStyle = 'rgba(255,255,255,0.34)';
+      for (let xx = x, i = 0; xx < x + w; xx += sq, i++) if (i % 2 === 0) ctx.fillRect(xx, y, sq, h);
+      for (let yy = y, i = 0; yy < y + h; yy += sq, i++) if (i % 2 === 0) ctx.fillRect(x, yy, w, sq);
+    } else if (skin === 'wood') { // painted planks instead of cloth
+      ctx.strokeStyle = 'rgba(50,25,5,0.4)';
+      ctx.lineWidth = Math.max(1, w * 0.014);
+      const n = Math.max(2, Math.round(h / (w * 0.12)));
+      for (let k = 1; k < n; k++) { ctx.beginPath(); ctx.moveTo(x, y + (h * k) / n); ctx.lineTo(x + w, y + (h * k) / n); ctx.stroke(); }
+      ctx.lineWidth = Math.max(0.7, w * 0.007);
+      for (let k = 0; k < n; k++) {
+        const yy = y + (h * (k + 0.5)) / n;
         ctx.beginPath(); ctx.moveTo(x, yy);
-        for (let xx = x; xx <= x + w; xx += 6) ctx.lineTo(xx, yy + Math.sin(xx * 0.09 + k) * lipH * 0.05);
+        for (let xx = x; xx <= x + w; xx += 5) ctx.lineTo(xx, yy + Math.sin((xx - x) * 0.11 + k * 2) * h * 0.035);
         ctx.stroke();
       }
-      ctx.fillStyle = 'rgba(70,40,10,0.35)';
-      for (const fx of [0.12, 0.88]) { ctx.beginPath(); ctx.arc(x + w * fx, lipY + lipH * 0.5, Math.max(1.6, lipH * 0.08), 0, Math.PI * 2); ctx.fill(); }
-    } else if (skin === 'velvet') {
-      roundRectPath(ctx, x + 5, backY + 4, w - 10, backH, 11); ctx.clip();
-      ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.2;
-      const st = Math.max(10, w * 0.14);
-      for (let k = -backH; k < w + backH; k += st) {
-        ctx.beginPath(); ctx.moveTo(x + k, backY); ctx.lineTo(x + k + backH, backY + backH); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x + k + backH, backY); ctx.lineTo(x + k, backY + backH); ctx.stroke();
-      }
-      ctx.restore(); ctx.save();
-      roundRectPath(ctx, x + 2, lipY + 1, w - 4, lipH - 2, 12);
-      ctx.strokeStyle = '#F4C430'; ctx.lineWidth = Math.max(1.5, lipH * 0.08); ctx.stroke();
-    } else if (skin === 'gingham') {
-      roundRectPath(ctx, x, lipY, w, lipH, 13); ctx.clip();
-      const sq = Math.max(5, lipH * 0.28);
-      ctx.fillStyle = 'rgba(255,255,255,0.28)';
-      for (let yy = lipY; yy < lipY + lipH; yy += sq) for (let xx = x; xx < x + w; xx += sq) {
-        if ((Math.round((xx - x) / sq) + Math.round((yy - lipY) / sq)) % 2 === 0) ctx.fillRect(xx, yy, sq, sq);
-      }
-    } else if (skin === 'gold') {
-      roundRectPath(ctx, x + 1.5, lipY + 1.5, w - 3, lipH - 3, 12);
-      ctx.strokeStyle = '#FFD54A'; ctx.lineWidth = Math.max(2, lipH * 0.1); ctx.stroke();
-      roundRectPath(ctx, x + 2, backY + 1, w - 4, backH + lipH * 0.3, 13);
-      ctx.strokeStyle = 'rgba(255,213,74,0.8)'; ctx.lineWidth = Math.max(1.5, lipH * 0.07); ctx.stroke();
-      ctx.fillStyle = '#FFE58A';
-      for (const fx of [0.08, 0.92]) for (const fy of [0.28, 0.72]) {
-        ctx.beginPath(); ctx.arc(x + w * fx, lipY + lipH * fy, Math.max(1.4, lipH * 0.07), 0, Math.PI * 2); ctx.fill();
-      }
     }
+    ctx.restore();
+    roundRectPath(ctx, x, y, w, h, r);
+    ctx.lineWidth = Math.max(1.4, w * 0.017);
+    ctx.strokeStyle = shade(c.dark, -0.12);
+    ctx.stroke();
+    const p = w * 0.042;
+    if (skin === 'velvet' || skin === 'gold') {
+      roundRectPath(ctx, x + p, y + p, w - p * 2, h - p * 2, r * 0.6);
+      ctx.lineWidth = Math.max(1.6, w * 0.02);
+      ctx.strokeStyle = skin === 'gold' ? '#FFE27A' : '#F4C430';
+      ctx.stroke();
+    } else if (skin !== 'wood') {
+      ctx.setLineDash([w * 0.042, w * 0.03]);
+      roundRectPath(ctx, x + p, y + p, w - p * 2, h - p * 2, r * 0.6);
+      ctx.lineWidth = Math.max(1.2, w * 0.014);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (skin === 'wood' || skin === 'gold') { // nails / studs
+      ctx.fillStyle = skin === 'gold' ? '#FFF6CF' : 'rgba(40,20,5,0.6)';
+      for (const fx of [0.075, 0.925]) { drawEllipse(ctx, x + w * fx, y + h * 0.5, w * 0.019, w * 0.019); ctx.fill(); }
+    }
+  }
+
+  function paintHolderFront(ctx, x, y, w, h, c, skin) {
+    const G = holderGeom(x, y, w, h);
+    paintCloth(ctx, G.lipX, G.lipY, G.lipW, G.lipH, c, skin, w * 0.085);
+  }
+
+  // a full holder closes: cloth front up, wooden lid down, then a ribbon with a bow in its color. k = 0..1
+  function paintClosedHolder(ctx, x, y, w, h, c, skin, k) {
+    const G = holderGeom(x, y, w, h), F = FRAMES[skin] || FRAMES.classic;
+    const up = clamp(k / 0.45, 0, 1), down = easeOutBack(clamp((k - 0.15) / 0.45, 0, 1)), tie = easeOutBack(clamp((k - 0.5) / 0.5, 0, 1));
+    const top = G.lipY - (G.lipY - (G.backY + h * 0.12)) * up;
+    paintCloth(ctx, G.lipX, top, G.lipW, G.lipY + G.lipH - top, c, skin, w * 0.085);
+    const lh = h * 0.2, ly = G.backY - h * 0.03 - (1 - down) * h * 0.3;
+    if (k > 0.15) {
+      roundRectPath(ctx, x - w * 0.035, ly, w * 1.07, lh, w * 0.07);
+      ctx.fillStyle = vGrad(ctx, ly, ly + lh, F.top, F.mid, F.low);
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.4, w * 0.018);
+      ctx.strokeStyle = F.edge;
+      ctx.stroke();
+    }
+    if (tie <= 0) return;
+    const cx = x + w / 2, by = ly + lh * 0.55, rb = w * 0.13, dk = shade(c.dark, -0.12);
+    ctx.fillStyle = c.light;
+    ctx.strokeStyle = dk;
+    ctx.lineWidth = Math.max(1.3, w * 0.016);
+    ctx.beginPath(); ctx.rect(cx - rb / 2, ly, rb, (G.lipY + G.lipH - ly) * clamp(tie, 0, 1)); ctx.fill(); ctx.stroke();
+    ctx.save();
+    ctx.translate(cx, by);
+    ctx.scale(tie, tie);
+    for (const d of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(d * w * 0.09, -w * 0.19, d * w * 0.32, -w * 0.17, d * w * 0.27, 0);
+      ctx.bezierCurveTo(d * w * 0.29, w * 0.13, d * w * 0.09, w * 0.1, 0, 0);
+      ctx.fillStyle = c.light; ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(d * w * 0.05, -w * 0.01); ctx.quadraticCurveTo(d * w * 0.13, -w * 0.06, d * w * 0.19, -w * 0.05); ctx.stroke();
+    }
+    drawEllipse(ctx, 0, 0, w * 0.055, w * 0.06);
+    ctx.fillStyle = c.fill; ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 
@@ -529,94 +639,84 @@
     }
   }
 
-  // Holder spool; flanges take the holder's color (opts.pal)
-  function drawSpool(ctx, g, colorId, wind, opts) {
-    opts = opts || {};
-    const x = g.x;
-    const scale = opts.scale || 1;
-    const pal = opts.pal || WOOD;
-    ctx.save();
-    if (scale !== 1) {
-      ctx.translate(x, g.yBase);
-      ctx.scale(scale, scale);
-      ctx.translate(-x, -g.yBase);
-    }
-    drawFlange(ctx, x, g.yBase, g.flangeRx, g.flangeRy, g.flangeT, pal);
-    const cw = g.coreW;
-    const coreGrad = ctx.createLinearGradient(x - cw / 2, 0, x + cw / 2, 0);
-    coreGrad.addColorStop(0, WOOD.dark);
-    coreGrad.addColorStop(0.4, WOOD.light);
-    coreGrad.addColorStop(1, WOOD.dark);
-    ctx.fillStyle = coreGrad;
+  // Empty holder spool: bare wood, with a pale outline of the missing thread in the holder's color
+  function paintSpoolBase(ctx, g, c) {
+    const x = g.x, cw = g.coreW * 0.6, bw = g.flangeRx * 1.62;
+    drawFlange(ctx, x, g.yBase, g.flangeRx, g.flangeRy, g.flangeT, WOOD);
+    const t = g.coilTop + g.sw * 0.04, bh = g.coilBottom - t;
+    roundRectPath(ctx, x - bw / 2, t, bw, bh, g.sw * 0.16);
+    ctx.fillStyle = c.light;
+    ctx.globalAlpha = 0.34;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    const cg = ctx.createLinearGradient(x - cw / 2, 0, x + cw / 2, 0);
+    cg.addColorStop(0, WOOD.dark);
+    cg.addColorStop(0.4, WOOD.light);
+    cg.addColorStop(1, WOOD.dark);
+    ctx.fillStyle = cg;
     ctx.fillRect(x - cw / 2, g.topY, cw, g.yBase - g.topY);
-    // empty: faint dashed rings in the target color
-    if (opts.accent && wind < 0.02) {
-      const ac = global.ArrowColors.get(opts.accent);
-      ctx.save();
-      ctx.setLineDash([2.5, 2.5]);
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = ac.dark;
-      ctx.globalAlpha = 0.55;
-      const turnH = (g.coilBottom - g.coilTop) / COIL_TURNS;
-      for (let k = 1; k < COIL_TURNS; k += 2) {
-        const cy = g.coilBottom - turnH * (k + 0.5);
-        ctx.beginPath();
-        ctx.moveTo(x - cw / 2, cy);
-        ctx.lineTo(x + cw / 2, cy);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-    if (colorId && wind > 0.001) drawCoil(ctx, g, colorId, wind, opts.spin, g.flangeRx * 1.78);
-    const tRx = g.flangeRx * 0.88;
-    const tRy = g.flangeRy * 0.88;
-    drawFlange(ctx, x, g.topY, tRx, tRy, g.flangeT * 0.9, pal);
-    drawEllipse(ctx, x, g.topY, tRx * 0.34, tRy * 0.38);
+    roundRectPath(ctx, x - bw / 2, t, bw, bh, g.sw * 0.16);
+    ctx.setLineDash([g.sw * 0.12, g.sw * 0.09]);
+    ctx.lineWidth = Math.max(1.1, g.sw * 0.045);
+    ctx.strokeStyle = c.light;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  function paintSpoolTop(ctx, g) {
+    const rx = g.flangeRx * 0.92, ry = g.flangeRy * 0.92;
+    drawFlange(ctx, g.x, g.topY, rx, ry, g.flangeT * 0.9, WOOD);
+    drawEllipse(ctx, g.x, g.topY, rx * 0.34, ry * 0.38);
     ctx.fillStyle = WOOD.hole;
     ctx.fill();
-    ctx.restore();
   }
 
-  // Dock pin: brass peg on a wooden washer; ropes coil around the peg
-  function drawPin(ctx, g, colorId, wind, opts) {
-    opts = opts || {};
-    const x = g.x;
-    const scale = opts.scale || 1;
-    ctx.save();
-    if (scale !== 1) {
-      ctx.translate(x, g.yBase);
-      ctx.scale(scale, scale);
-      ctx.translate(-x, -g.yBase);
-    }
-    // hole shadow + washer
-    drawEllipse(ctx, x, g.yBase + 1, g.flangeRx * 0.62, g.flangeRy * 0.7);
-    ctx.fillStyle = 'rgba(40, 20, 5, 0.35)';
+  // Pin stuck in the cushion: steel needle, round head (cream = free, the thread's color = in use)
+  function paintPinNeedle(ctx, g) {
+    const x = g.x, pw = Math.max(2.6, g.sw * 0.11);
+    drawEllipse(ctx, x, g.yBase + 1, g.flangeRx * 0.62, g.flangeRy * 0.62);
+    ctx.fillStyle = 'rgba(70, 5, 15, 0.42)';
     ctx.fill();
-    drawFlange(ctx, x, g.yBase - g.flangeT * 0.6, g.flangeRx * 0.55, g.flangeRy * 0.6, g.flangeT * 0.6);
-    // peg
-    const pw = g.sw * 0.2;
     const pg = ctx.createLinearGradient(x - pw / 2, 0, x + pw / 2, 0);
-    pg.addColorStop(0, '#B8860B');
-    pg.addColorStop(0.45, '#FFE7A0');
-    pg.addColorStop(1, '#A87400');
+    pg.addColorStop(0, '#76849A');
+    pg.addColorStop(0.45, '#FFFFFF');
+    pg.addColorStop(1, '#6A778C');
     ctx.fillStyle = pg;
-    ctx.fillRect(x - pw / 2, g.topY + g.sw * 0.1, pw, g.yBase - g.topY - g.sw * 0.15);
-    if (colorId && wind > 0.001) drawCoil(ctx, g, colorId, wind, opts.spin, g.flangeRx * 1.45);
-    // knob
-    const kr = g.sw * 0.19;
-    ctx.beginPath();
-    ctx.arc(x, g.topY + kr * 0.6, kr, 0, Math.PI * 2);
-    const kg = ctx.createRadialGradient(x - kr * 0.35, g.topY + kr * 0.2, kr * 0.1, x, g.topY + kr * 0.6, kr);
-    kg.addColorStop(0, '#FFF3C4');
-    kg.addColorStop(0.5, '#F2C14E');
-    kg.addColorStop(1, '#A87400');
+    ctx.fillRect(x - pw / 2, g.topY, pw, g.yBase - g.topY);
+  }
+  function paintPinHead(ctx, g, c) {
+    const x = g.x, r = g.sw * 0.215, y = g.topY + r * 0.45;
+    const base = c && !c.rainbow ? c : null;
+    drawEllipse(ctx, x, y, r, r);
+    const kg = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.08, x, y, r);
+    kg.addColorStop(0, '#FFFFFF');
+    kg.addColorStop(0.4, base ? base.light : '#FFF0CF');
+    kg.addColorStop(1, base ? base.fill : '#E8B45F');
     ctx.fillStyle = kg;
     ctx.fill();
-    ctx.restore();
+    ctx.lineWidth = Math.max(1.1, g.sw * 0.04);
+    ctx.strokeStyle = base ? shade(base.dark, -0.1) : '#9A5E28';
+    ctx.stroke();
   }
 
-  function colorPal(c) {
-    return { light: c.light, mid: c.fill, dark: c.dark, deep: shade(c.dark, -0.3) };
+  // small holder for the NEXT strip and the "NEW!" popups: wooden box, front in its color, n spools
+  function drawMiniHolder(ctx, x, y, w, h, c, n, filled) {
+    const lw = Math.max(1.2, h * 0.09);
+    roundRectPath(ctx, x, y, w, h, h * 0.24);
+    ctx.fillStyle = WOOD.light;
+    ctx.fill();
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = EDGE;
+    ctx.stroke();
+    const f = lw * 1.25;
+    roundRectPath(ctx, x + f, y + f, w - f * 2, h - f * 2, h * 0.13);
+    ctx.fillStyle = c.fill;
+    ctx.fill();
+    for (let k = 0; k < n; k++) {
+      const sw = Math.min(h * 0.26, (w / n) * 0.52), sx = x + f + ((w - f * 2) / n) * (k + 0.5) - sw / 2;
+      roundRectPath(ctx, sx, y + f + h * 0.12, sw, h * 0.5, sw * 0.3);
+      ctx.fillStyle = filled == null ? 'rgba(255,255,255,0.72)' : k < filled ? c.dark : '#FBE3BC';
+      ctx.fill();
+    }
   }
 
   class ArrowRenderer {
@@ -628,6 +728,62 @@
       this.height = 700;
       this.layout = null;
       this.pathCache = new Map();
+      this.sprites = new Map();
+    }
+
+    // Fixed art as an image: painted once at exact device pixels for this place, then copied. (x, y, w, h) =
+    // the area it needs. Under a pop / fade transform the same image is reused.
+    sprite(ctx, key, x, y, w, h, paint) {
+      const dpr = this.dpr, ox = this.ox || 0;
+      const id = key + '|' + x.toFixed(2) + ',' + y.toFixed(2) + ',' + w.toFixed(2) + '|' + dpr + '|' + ox;
+      let e = this.sprites.get(id);
+      if (!e) {
+        if (this.sprites.size > 220) this.sprites.clear();
+        const px = Math.floor((x + ox) * dpr), py = Math.floor(y * dpr);
+        const c = document.createElement('canvas');
+        c.width = Math.ceil(w * dpr) + 2;
+        c.height = Math.ceil(h * dpr) + 2;
+        const g = c.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, ox * dpr - px, -py);
+        paint(g);
+        e = { c, x: px / dpr - ox, y: py / dpr, w: c.width / dpr, h: c.height / dpr };
+        this.sprites.set(id, e);
+      }
+      ctx.drawImage(e.c, e.x, e.y, e.w, e.h);
+    }
+
+    // holder spool with `wind` (0..1) of thread on it
+    spool(ctx, g, colorId, wind, scale) {
+      const c = global.ArrowColors.get(colorId);
+      const ax = g.x - g.sw * 0.6, ay = g.topY - g.sw * 0.3, aw = g.sw * 1.2, ah = g.sh + g.sw * 0.7;
+      const coilW = g.flangeRx * 1.78;
+      ctx.save();
+      if (scale !== 1) { ctx.translate(g.x, g.yBase); ctx.scale(scale, scale); ctx.translate(-g.x, -g.yBase); }
+      if (wind >= 1) {
+        this.sprite(ctx, 'sf' + colorId, ax, ay, aw, ah, (q) => { paintSpoolBase(q, g, c); drawCoil(q, g, colorId, 1, 1, coilW); paintSpoolTop(q, g); });
+      } else {
+        this.sprite(ctx, 'sb' + colorId, ax, ay, aw, ah, (q) => paintSpoolBase(q, g, c));
+        if (wind > 0.001) drawCoil(ctx, g, colorId, wind, wind, coilW);
+        this.sprite(ctx, 'st', ax, ay, aw, ah, (q) => paintSpoolTop(q, g));
+      }
+      ctx.restore();
+    }
+
+    // cushion pin with `wind` (0..1) of thread on it
+    pin(ctx, g, colorId, wind, scale) {
+      const ax = g.x - g.sw * 0.6, ay = g.topY - g.sw * 0.3, aw = g.sw * 1.2, ah = g.sh + g.sw * 0.7;
+      const coilW = g.flangeRx * 1.45, on = !!colorId && wind > 0.001;
+      const c = on ? global.ArrowColors.get(colorId) : null;
+      ctx.save();
+      if (scale !== 1) { ctx.translate(g.x, g.yBase); ctx.scale(scale, scale); ctx.translate(-g.x, -g.yBase); }
+      if (!on || wind >= 1) {
+        this.sprite(ctx, on ? 'pf' + colorId : 'pe', ax, ay, aw, ah, (q) => { paintPinNeedle(q, g); if (on) drawCoil(q, g, colorId, 1, 1, coilW); paintPinHead(q, g, c); });
+      } else {
+        this.sprite(ctx, 'pn', ax, ay, aw, ah, (q) => paintPinNeedle(q, g));
+        drawCoil(ctx, g, colorId, wind, wind, coilW);
+        this.sprite(ctx, 'ph' + colorId, ax, ay, aw, ah, (q) => paintPinHead(q, g, c));
+      }
+      ctx.restore();
     }
 
     resize() {
@@ -914,7 +1070,7 @@
           continue;
         }
         const c = global.ArrowColors.get(box.color);
-        const popScale = box.popAnim > 0 ? 1 + Math.sin(box.popAnim * Math.PI) * 0.12 : 1;
+        const popScale = box.popAnim > 0 ? 1 + Math.sin(box.popAnim * Math.PI) * (box.filled >= (box.cap || 3) ? 0.04 : 0.12) : 1;
         const enter = box.enterAnim > 0 ? box.enterAnim : 0;
         const leave = box.leaveAnim || 0;
         const enterEase = enter * enter;
@@ -932,102 +1088,20 @@
         const x = rect.x, y = rect.y, w = rect.w, h = rect.h;
         const done = box.filled >= (box.cap || 3);
         const bslots = this.slotsFor(i, box);
-        const backY = y + h * 0.16, backH = h * 0.66;
-        const lipY = y + h * 0.77, lipH = h * 0.27;
+        const skin = currentHolderSkin, m = w * 0.1;
+        // a full holder closes (cloth up, lid down, bow) while it pops, then leaves tied up
+        const shut = done ? clamp((1 - box.popAnim) / 0.95, 0, 1) : 0;
 
-        // contact shadow
-        ctx.beginPath();
-        ctx.ellipse(x + w / 2, y + h + 5, w * 0.46, 5, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(20, 40, 80, 0.25)';
-        ctx.fill();
-
-        // back wall (box interior)
-        if (done) {
-          ctx.shadowColor = c.light;
-          ctx.shadowBlur = 22;
-        }
-        roundRectPath(ctx, x + 1, backY, w - 2, backH + lipH * 0.5, 14);
-        ctx.fillStyle = c.dark;
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.shadowColor = 'transparent';
-        roundRectPath(ctx, x + 5, backY + 4, w - 10, backH, 11);
-        const ig = ctx.createLinearGradient(0, backY, 0, backY + backH);
-        ig.addColorStop(0, shade(c.dark, -0.35));
-        ig.addColorStop(1, shade(c.dark, -0.1));
-        ctx.fillStyle = ig;
-        ctx.fill();
-        // rim highlight
-        roundRectPath(ctx, x + 1, backY, w - 2, 5, 3);
-        ctx.fillStyle = c.fill;
-        ctx.fill();
-
-        // spools inside the box
-        for (let s = 0; s < bslots.length; s++) {
-          const pop = box.slotPop ? box.slotPop[s] : 0;
-          drawSpool(ctx, bslots[s], box.color, box.wind[s], {
-            accent: box.color,
-            pal: colorPal(c),
-            spin: box.wind[s],
-            scale: 1 + Math.sin(pop * Math.PI) * 0.16
-          });
-        }
-
-        // front lip
-        roundRectPath(ctx, x, lipY + 4, w, lipH, 13);
-        ctx.fillStyle = shade(c.dark, -0.25);
-        ctx.fill();
-        roundRectPath(ctx, x, lipY, w, lipH, 13);
-        const lg = ctx.createLinearGradient(0, lipY, 0, lipY + lipH);
-        lg.addColorStop(0, c.light);
-        lg.addColorStop(0.5, c.fill);
-        lg.addColorStop(1, c.dark);
-        ctx.fillStyle = lg;
-        ctx.fill();
-        roundRectPath(ctx, x + 7, lipY + 2.5, w - 14, Math.max(2.5, lipH * 0.18), 3);
-        ctx.fillStyle = 'rgba(255,255,255,0.5)';
-        ctx.fill();
-        drawHolderSkin(ctx, currentHolderSkin, x, w, backY, backH, lipY, lipH, c);
-        // progress slots on the lip
-        for (let s = 0; s < bslots.length; s++) {
-          const px = bslots[s].x;
-          const py = lipY + lipH * 0.58;
-          const pr = Math.max(3, lipH * 0.2);
-          ctx.beginPath();
-          ctx.arc(px, py, pr, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(0,0,0,0.25)';
-          ctx.fill();
-          if (box.wind[s] >= 1) {
-            ctx.beginPath();
-            ctx.arc(px, py, pr * 0.78, 0, Math.PI * 2);
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fill();
+        this.sprite(ctx, 'hb' + box.color + skin, x - m, y - m, w + m * 2, h + m * 2, (q) => paintHolderBack(q, x, y, w, h, c, skin));
+        if (shut < 0.45) {
+          for (let s = 0; s < bslots.length; s++) {
+            const pop = box.slotPop ? box.slotPop[s] : 0;
+            this.spool(ctx, bslots[s], box.color, box.wind[s], 1 + Math.sin(pop * Math.PI) * 0.16);
           }
         }
-
-        if (done) {
-          const k = easeOutBack(clamp(1 - box.popAnim, 0, 1));
-          const bx = x + w / 2, by = y + h * 0.12, br = w * 0.14 * k;
-          if (br > 0.5) {
-            ctx.beginPath();
-            ctx.arc(bx, by, br + 2.5, 0, Math.PI * 2);
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(bx, by, br, 0, Math.PI * 2);
-            ctx.fillStyle = '#2CC67A';
-            ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(bx - br * 0.45, by + br * 0.02);
-            ctx.lineTo(bx - br * 0.1, by + br * 0.38);
-            ctx.lineTo(bx + br * 0.5, by - br * 0.35);
-            ctx.lineWidth = Math.max(2, br * 0.28);
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.strokeStyle = '#FFFFFF';
-            ctx.stroke();
-          }
-        }
+        if (!done) this.sprite(ctx, 'hf' + box.color + skin, x - m, y - m, w + m * 2, h + m * 2, (q) => paintHolderFront(q, x, y, w, h, c, skin));
+        else if (shut >= 1) this.sprite(ctx, 'hc' + box.color + skin, x - m, y - m, w + m * 2, h + m * 2, (q) => paintClosedHolder(q, x, y, w, h, c, skin, 1));
+        else paintClosedHolder(ctx, x, y, w, h, c, skin, shut);
         if (box.lock > 0) this.drawLock(ctx, rect, box);
         ctx.restore();
       }
@@ -1076,22 +1150,7 @@
           const c = global.ArrowColors.get(shown[i]);
           const bw = widths[i];
           const by = y - bh / 2;
-          roundRectPath(ctx, x, by + 2 * sc, bw, bh, 4 * sc);
-          ctx.fillStyle = c.dark;
-          ctx.fill();
-          roundRectPath(ctx, x, by, bw, bh - 1 * sc, 4 * sc);
-          ctx.fillStyle = c.fill;
-          ctx.fill();
-          ctx.lineWidth = 1.4 * sc;
-          ctx.strokeStyle = c.dark;
-          ctx.stroke();
-          // three little spools in the box
-          const n = (state.boxCaps && state.boxCaps[i]) || 3;
-          for (let k = 0; k < n; k++) {
-            const sx = x + (bw / n) * (k + 0.5);
-            ctx.fillStyle = 'rgba(255,255,255,0.65)';
-            ctx.fillRect(sx - 1.6 * sc, by + 3 * sc, 3.2 * sc, bh - 7 * sc);
-          }
+          drawMiniHolder(ctx, x, by, bw, bh, c, (state.boxCaps && state.boxCaps[i]) || 3);
           if (state.boxLocks && state.boxLocks[i] > 0) {
             const lx = x + bw / 2, ly = y + 1;
             ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.4 * sc;
@@ -1107,6 +1166,52 @@
         }
         ctx.restore();
       }
+    }
+
+    // pin cushion in a wooden tray (fixed art, see sprite())
+    paintCushion(ctx, tx, ty, tw, th, sw) {
+      const wy = ty + th * 0.52, wh = th * 0.48, r = Math.min(18, wh * 0.4);
+      roundRectPath(ctx, tx, wy + 6, tw, wh, r);
+      ctx.fillStyle = 'rgba(20, 40, 80, 0.25)';
+      ctx.fill();
+      roundRectPath(ctx, tx, wy, tw, wh, r);
+      ctx.fillStyle = vGrad(ctx, wy, wy + wh, WOOD.light, '#DA9650', '#A5662F');
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.8, sw * 0.055);
+      ctx.strokeStyle = EDGE;
+      ctx.stroke();
+      const i = sw * 0.2, l = tx + i, rt = tx + tw - i, t = ty + th * 0.3, b = ty + th * 0.8, cx = tx + tw / 2;
+      const body = () => {
+        ctx.beginPath();
+        ctx.moveTo(l + sw * 0.1, b);
+        ctx.bezierCurveTo(l - sw * 0.15, t + (b - t) * 0.45, l + sw * 0.15, t + sw * 0.06, l + sw * 0.75, t + sw * 0.05);
+        ctx.quadraticCurveTo(cx, t - sw * 0.1, rt - sw * 0.75, t + sw * 0.05);
+        ctx.bezierCurveTo(rt - sw * 0.15, t + sw * 0.06, rt + sw * 0.15, t + (b - t) * 0.45, rt - sw * 0.1, b);
+        ctx.quadraticCurveTo(cx, b + sw * 0.17, l + sw * 0.1, b);
+        ctx.closePath();
+      };
+      body();
+      ctx.fillStyle = vGrad(ctx, t, b + sw * 0.1, '#FF9080', '#DE4B49', '#A82A37');
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      // soft light along the top of the cushion
+      drawEllipse(ctx, cx, t + sw * 0.02, tw * 0.42, sw * 0.16);
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.fill();
+      ctx.restore();
+      body();
+      ctx.lineWidth = Math.max(1.6, sw * 0.05);
+      ctx.strokeStyle = '#7C1B28';
+      ctx.stroke();
+      ctx.setLineDash([sw * 0.12, sw * 0.09]);
+      ctx.lineWidth = Math.max(1.2, sw * 0.038);
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.beginPath();
+      ctx.moveTo(l + sw * 0.28, b - sw * 0.1);
+      ctx.quadraticCurveTo(cx, b + sw * 0.06, rt - sw * 0.28, b - sw * 0.1);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     // Placeholder shown where a holder used to be
@@ -1133,63 +1238,29 @@
       const used = state.dock.filter((d, i) => d !== null || state.dockIncoming[i]).length;
       const freeSlots = slots.length - used;
 
-      ctx.save();
-      // shadow
-      roundRectPath(ctx, tx, ty + 7, tw, th, 18);
-      ctx.fillStyle = 'rgba(20, 40, 80, 0.25)';
-      ctx.fill();
-      // wooden frame
-      roundRectPath(ctx, tx, ty, tw, th, 18);
-      const fg = ctx.createLinearGradient(0, ty, 0, ty + th);
-      fg.addColorStop(0, WOOD.light);
-      fg.addColorStop(1, WOOD.dark);
-      ctx.fillStyle = fg;
-      ctx.fill();
-      // recessed felt
-      const inset = 6;
-      roundRectPath(ctx, tx + inset, ty + inset, tw - inset * 2, th - inset * 2 - sw * 0.16, 13);
-      const felt = ctx.createLinearGradient(0, ty, 0, ty + th);
-      felt.addColorStop(0, '#3C5A86');
-      felt.addColorStop(1, '#2C4670');
-      ctx.fillStyle = felt;
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-      ctx.lineWidth = 6;
-      roundRectPath(ctx, tx + inset - 2, ty + inset - 3, tw - inset * 2 + 4, th, 13);
-      ctx.stroke();
-      ctx.restore();
-      // stitched trim on the felt
-      ctx.save();
-      roundRectPath(ctx, tx + inset + 4, ty + inset + 4, tw - inset * 2 - 8, th - inset * 2 - sw * 0.16 - 8, 10);
-      ctx.setLineDash([4, 3.5]);
-      ctx.lineWidth = 1.3;
-      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-      ctx.stroke();
-      ctx.restore();
-      ctx.restore();
+      // last pin / full: a pulsing glow behind the tray, so it never covers the pins
+      if (state.status === 'playing' && freeSlots <= 1) {
+        const pulse = 0.5 + 0.5 * Math.sin(now * (freeSlots === 0 ? 0.014 : 0.008));
+        const a = 0.45 + pulse * 0.55, gy = ty + th * 0.3;
+        ctx.lineJoin = 'round';
+        roundRectPath(ctx, tx, gy, tw, ty + th - gy + 2, 20);
+        ctx.strokeStyle = 'rgba(' + (freeSlots === 0 ? '255, 48, 76' : '255, 176, 32') + ',' + a * 0.45 + ')';
+        ctx.lineWidth = 20;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(' + (freeSlots === 0 ? '255, 48, 76' : '255, 206, 70') + ',' + a + ')';
+        ctx.lineWidth = 11;
+        ctx.stroke();
+      }
+
+      const m = sw * 0.3;
+      this.sprite(ctx, 'tray' + slots.length, tx - m, ty - m, tw + m * 2, th + m * 2 + 4, (q) => this.paintCushion(q, tx, ty, tw, th, sw));
 
       for (let i = 0; i < slots.length; i++) {
         const colorId = entryShows(state.dock[i] || state.dockIncoming[i] || state.dockOutgoing[i], state);
         const pop = state.dockPop[i] || 0;
-        drawPin(ctx, slots[i], colorId, state.dockWind[i], {
-          spin: state.dockWind[i],
-          scale: 1 + Math.sin(pop * Math.PI) * 0.18
-        });
+        this.pin(ctx, slots[i], colorId, state.dockWind[i], 1 + Math.sin(pop * Math.PI) * 0.18);
       }
 
-      // danger glow
-      if (state.status === 'playing' && freeSlots <= 1) {
-        const pulse = 0.5 + 0.5 * Math.sin(now * (freeSlots === 0 ? 0.014 : 0.008));
-        const col = freeSlots === 0 ? '255, 70, 90' : '255, 170, 40';
-        ctx.save();
-        roundRectPath(ctx, tx - 3, ty - 3, tw + 6, th + 6, 20);
-        ctx.strokeStyle = 'rgba(' + col + ',' + (0.4 + pulse * 0.55) + ')';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-        ctx.restore();
-      }
       // free-pin tag on the frame
       ctx.save();
       const label = freeSlots === 0 ? 'FULL' : freeSlots + ' free';
@@ -1199,9 +1270,12 @@
       const lh = 17 * ts;
       const lx = tx + tw / 2 - lw / 2, ly = ty + th - lh / 2;
       roundRectPath(ctx, lx, ly, lw, lh, lh / 2);
-      ctx.fillStyle = freeSlots === 0 ? '#FF465A' : freeSlots === 1 ? '#FF9F1C' : '#8A5326';
+      ctx.fillStyle = freeSlots === 0 ? '#FF465A' : freeSlots === 1 ? '#FF9F1C' : '#FFF6E4';
       ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
+      ctx.lineWidth = 1.6 * ts;
+      ctx.strokeStyle = EDGE;
+      ctx.stroke();
+      ctx.fillStyle = freeSlots <= 1 ? '#FFFFFF' : EDGE;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, lx + lw / 2, ly + lh / 2 + 1);
@@ -1576,7 +1650,9 @@
     drawLock(ctx, rect, box) {
       const x = rect.x, y = rect.y, w = rect.w, h = rect.h;
       ctx.save();
-      roundRectPath(ctx, x + 1, y + h * 0.16, w - 2, h * 0.88, 14);
+      // shade only the inside: the cloth front stays clear, so the holder's color can still be read
+      ctx.beginPath(); ctx.rect(x - 2, y, w + 4, h * 0.765); ctx.clip();
+      roundRectPath(ctx, x, y + h * 0.16, w, h * 0.88, w * 0.11);
       ctx.fillStyle = 'rgba(40, 60, 95, 0.55)';
       ctx.fill();
       // diagonal chain stripes
@@ -1846,6 +1922,7 @@
     ctx.stroke();
   };
 
+  ArrowRenderer.drawMiniHolder = drawMiniHolder;
   ArrowRenderer.spoolEntry = spoolEntry;
   ArrowRenderer.pointAt = pointAt;
   ArrowRenderer.setSkin = (k) => { currentSkin = k || 'classic'; };
@@ -1857,18 +1934,15 @@
     const W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
     const c = global.ArrowColors.get(colorId || 'blue');
-    const w = W * 0.62, h = H * 0.82, x = (W - w) / 2, y = H * 0.08;
-    const backY = y + h * 0.16, backH = h * 0.66, lipY = y + h * 0.77, lipH = h * 0.27;
-    roundRectPath(ctx, x + 1, backY, w - 2, backH + lipH * 0.5, 12); ctx.fillStyle = c.dark; ctx.fill();
-    roundRectPath(ctx, x + 5, backY + 4, w - 10, backH, 10); ctx.fillStyle = shade(c.dark, -0.25); ctx.fill();
-    ctx.fillStyle = '#E8B878';
-    for (let k = 0; k < 3; k++) { const sx = x + w * (0.22 + k * 0.28); roundRectPath(ctx, sx - w * 0.07, backY + backH * 0.15, w * 0.14, backH * 0.75, 4); ctx.fill(); }
-    roundRectPath(ctx, x, lipY + 3, w, lipH, 12); ctx.fillStyle = shade(c.dark, -0.25); ctx.fill();
-    roundRectPath(ctx, x, lipY, w, lipH, 12);
-    const lg = ctx.createLinearGradient(0, lipY, 0, lipY + lipH);
-    lg.addColorStop(0, c.light); lg.addColorStop(0.5, c.fill); lg.addColorStop(1, c.dark);
-    ctx.fillStyle = lg; ctx.fill();
-    drawHolderSkin(ctx, skin, x, w, backY, backH, lipY, lipH, c);
+    const w = Math.min(W * 0.72, H * 1.12), h = w * 0.86, x = (W - w) / 2, y = H / 2 - h * 0.61;
+    paintHolderBack(ctx, x, y, w, h, c, skin);
+    [0.2, 0.5, 0.8].forEach((f, i) => {
+      const g = spoolGeom(x + w * f, y + h * 0.8, w * 0.29);
+      paintSpoolBase(ctx, g, c);
+      if (i < 2) drawCoil(ctx, g, c.id, 1, 1, g.flangeRx * 1.78);
+      paintSpoolTop(ctx, g);
+    });
+    paintHolderFront(ctx, x, y, w, h, c, skin);
   };
   ArrowRenderer.getSkin = () => currentSkin;
   // preview: a short S-curve rope in `colorId` drawn with `skin` (skin shop cards)

@@ -279,6 +279,50 @@ Verify before publishing: level/world count, that every listed mechanic and boos
 "Blocked ropes bump and spring back" is accurate (on heart levels a bump costs a heart, so the old "no penalty" claim was dropped).
 Add localized descriptions for the approved locales.
 
+#### Current Google Play text (2026-12-21, version 1.0.3; replaces the drafts above)
+
+Title: Tug & Spool: Rope Arrow Puzzle (30)
+Short A: Tap arrows, untangle the ropes, sort threads by color and reveal the picture! (77)
+Short B (test): Relaxing arrow escape game: pull ropes, sort yarn colors, reveal cozy pictures (78)
+
+```
+Tug & Spool is a relaxing arrow puzzle where every arrow is a real rope. Tap a rope, pull it free, wind it onto the spool of its color, and reveal a hand-stitched picture.
+
+It mixes the logic of an arrow escape game with the calm of a yarn and thread sort puzzle. Easy to start, tricky to master, and there is no timer on any level.
+
+HOW TO PLAY
+• Tap a rope arrow. If its path is clear, it slides off the board the way it points
+• It winds onto a spool of the same color. Fill the box to clear it
+• No matching box yet? The rope waits on a pin. Fill every pin and the level is lost
+• Look before you tap: blocked ropes bump back, and from level 3 a wrong tap costs a heart
+• Untangle the whole board to reveal the picture
+
+WHY YOU WILL LOVE THIS ARROW PUZZLE
+• 100 hand-made levels in 10 worlds, from gentle warm-ups to super hard brain teasers
+• 100 pictures to collect in your album: hearts, cats, foxes, rockets, a peacock and more
+• Decorate your own Sewing Room: use the coins you earn to fill 3 cozy rooms with furniture
+• Satisfying rope and thread animations, with boxes that close with a bow
+• Simple one-tap controls
+
+NEW TWISTS AS YOU PLAY
+Mystery ropes hide their color. Rainbow threads fit any box. Chameleon threads change color. Pulleys turn the path, stitched pairs leave together, and locked boxes make you plan ahead. Each world brings a new idea, so the puzzle stays fresh.
+
+HELPFUL BOOSTERS
+Stuck on a hard level? Use a Hint, cut a blocked rope with the Scissors, add an extra Pin, Reveal hidden colors, call the Magnet, or Shuffle the board.
+
+REWARDS EVERY DAY
+Open a daily gift, spin the Lucky Spin, and earn coins for new thread and box styles in the shop.
+
+TIPS FOR YOUR FIRST LEVELS
+Start with ropes near the edge. Send colors that match an open box first. Keep one or two pins free for later. One good tug can free a whole group of ropes!
+
+Play one quick level on a break, or relax with a whole world in the evening. If you enjoy arrow puzzle games, untangle games, or yarn and color sort games, this cozy brain game is made for you.
+
+Pull your first rope and see which picture is hiding inside!
+```
+Do not claim "offline" / "no wifi": levels above 20 need internet (`offline.maxLevel`). Do not write "no penalty": from level 3
+a wrong tap costs a heart.
+
 ### App Store
 
 | Field | Text | Chars |
@@ -318,7 +362,7 @@ Screenshot order and captions (first 2–3 are what most people see in search re
 3. REVEAL A PICTURE · "Every cleared board turns into art" (Cat win screen)
 4. 100 HAND-MADE LEVELS · "Cozy worlds full of pictures to make" (world map)
 5. BRAIN-TWISTING FUN · "Tricky HARD and SUPER HARD levels" (Robot, SUPER HARD banner)
-6. SMART BOOSTERS · "Hints, scissors, magnets and more" (Scissors mode)
+6. DECORATE YOUR ROOM · "Earn coins and fill your Sewing Room" (2026-12-21; was SMART BOOSTERS)
 7. COLLECT THEM ALL · "Fill your picture album, world by world" (album, World 1)
 8. DAILY GIFTS & SPINS · "Lucky spins, chests and daily rewards" (Lucky Spin)
 
