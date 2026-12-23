@@ -1,46 +1,81 @@
 # Tug & Spool — Handover
 
-Context for anyone (human or AI model) picking up this project. Read this first, then
-`README.txt` for the player-facing rules. **Adding a feature? Follow the RULE at the top of
-`PERFORMANCE_PLAN.md`**; planned UI work is in `UI_PLAN.md`. Last updated: 2026-12-04 (end of a long session: see
-"Current status" right below first).
+Context for anyone (human or AI model) picking up this project. Read this first, then `README.txt` for the
+player-facing rules. Last updated: 2026-12-23 (old ad-network and build history removed; it is in git before this date).
 
-**Name:** the game is **Tug & Spool** (studio: Hit Square), store title "Tug & Spool: Rope Arrow Puzzle".
-It was called "Arrow Box Puzzle" before 2026-12-04 (dropped: other apps use "Arrow Box"); code names
-(`ArrowBoxGame`, `arrow*.js`, save key `arrow_box_puzzle_save_v1`) keep the old name on purpose —
-renaming the save key would wipe players' progress. Naming and store metadata: `ASO_RESEARCH.md` §14–15.
+| Need | File |
+|---|---|
+| Rule for every new feature (performance) | `PERFORMANCE_PLAN.md`, RULE at the top |
+| Planned UI work | `UI_PLAN.md` |
+| Release build + Play Console | `store/play/PLAY_CONSOLE_SETUP.md` (§8 = every release) |
+| Store texts, names, keywords | `ASO_RESEARCH.md` §14-16; Spanish / Portuguese drafts `store/play/listings/` |
+| Marketing, ad copy, captions | `MARKETING_PLAN.md`, `GOOGLE_ADS_COPY.md`, `SOCIAL_CAPTIONS.md`, videos `promo/README.md` |
+| Firebase Analytics console setup | `FIREBASE_ANALYTICS_SETUP.md` |
+| In-app purchases | `IAP_PLAN.md` |
+| Ads, privacy, billing, Meta, Remote Config code | `HSCore/docs/*.md` |
+
+**Name:** the game is **Tug & Spool** (studio: Hit Square), store title "Tug & Spool: Rope Arrow Puzzle", app id
+`com.hitsquare.tugspool` (final). It was called "Arrow Box Puzzle" before 2026-12-04; code names (`ArrowBoxGame`, `arrow*.js`,
+save key `arrow_box_puzzle_save_v1`) keep the old name on purpose: renaming the save key would wipe players' progress.
 
 ---
 
----
+## 0. Current status (2026-12-23) — read this first
 
-## 0. Current status (2026-12-06) — read this first
+**Release:** the game is public on Google Play. Newest build: **1.0.4, version code 19** (signed AAB + APK + debug symbols zip,
+built 2026-12-23, e2e passes, **not tested on a phone, not uploaded yet**). Plan: internal test on the phone, then production at
+100% (too few players for a staged rollout to show anything). Code 18 (1.0.3, 2026-12-21) had the new holders / pins, guided
+first tap and tick removal; code 17 the home guide, booster packs, Sewing Room and text size lock.
 
-**Git:** everything is committed on `main` (latest: the commit that added this status; not pushed). HSCore
-submodule is on its `develop` branch at `142bc05` (privacy / analytics / crashlytics); `release` 1.1.0 once
-HSCore tags it.
+**When the owner asks for a version bump / release build, always make three files: AAB, APK and the native debug symbols zip**
+(owner, 2026-12-23; steps in `store/play/PLAY_CONSOLE_SETUP.md` §8). A release build deletes the old zip.
 
-**Play Console:** internal testing, **version code 10** (1.0.0, no DBG panel; 2-5 had it), signed with the
-owner's upload key (`S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore\tugspool-upload.jks`,
-alias `upload`; passwords only in the git-ignored `android/keystore.properties`). Real AdMob App ID in the
-manifest, real ad units, `ads.admob.testing: false`; the owner's phone is an AdMob test device. Firebase
-project `tug-and-spool---arrow` (`android/app/google-services.json`). Owner confirmed version 10 on the
-phone (S25 Ultra): smooth, transitions good. How to make a release build: `store/play/PLAY_CONSOLE_SETUP.md` §8.
+**Signing:** upload key `S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore\tugspool-upload.jks`, alias `upload`;
+passwords only in the git-ignored `android/keystore.properties`. Firebase project `tug-and-spool---arrow`.
 
-**Analytics additions (2026-12-17).** `level_<n>_completed` / `level_<n>_failed` (levels 1-150 only, Firebase allows
-500 event names; `platform.js` LEVEL_EVENTS_MAX) next to `level_end`. Level events carry `attempt` (+ `first_try` on
-wins; `save.tries[level]`, every start / restart / retry counts). New events: `fail_choice` {choice coins | video |
-paid_pack | retry}, `insufficient_coins` {item, price, coins}, `app_background` {screen, level, status, seconds, popup}.
-User properties (`arrowGame.syncUserProps`, sent by `Platform.setUserProps` only after analytics consent, only
-changes): `max_level` (1-10, 11-20 ... 200+), `is_payer`, `has_no_ads`, `video_watcher` (none / some / regular / heavy,
-`save.stats.videos`), `coin_balance` (low <100 / mid <500 / high). Firebase console setup: register them as custom
-definitions, retention, AdMob + Play links: `FIREBASE_ANALYTICS_SETUP.md`.
+**Git:** `main`, remote `origin`. HSCore submodule is on its `develop` branch at `a13d11a`; move to `release` 1.1.0 once HSCore tags it.
 
-**Version 1.0.3, code 18 built 2026-12-21** (signed AAB + APK, not uploaded, not on a phone yet): code 17 plus the new holders /
-pins, guided first tap, free first booster use, no more ticks, performance fixes, fail-screen button fix. The "after the code 17
-build" notes below are all in it.
+### Open items, in order
+1. **Before / with the 1.0.4 release:** set `unlocks.hearts` 8, `boosters.cut.unlock` 6 and `boosters.spool.unlock` 4 in the Firebase
+   Remote Config parameter `hscore` if one is published (a console value wins over the app's defaults; JSON in `store/firebase/`).
+   In the English Play text change "from level 3 a wrong tap costs a heart" to level 8.
+2. **After it: measure before buying ads.** Share of players who finish level 1 and also finish level 5: 21% for Google Ads
+   players on 1.0.1-1.0.3, goal 50%. Watch **level 8**, the new first level with hearts (see "Early levels" below).
+3. Ask the owner if these are done: Play **Data safety** (AdMob, Firebase Analytics + Crashlytics, Meta, purchase history) and the
+   Advertising ID declaration, Meta named in the privacy policy, the GDPR message published in AdMob > Privacy & messaging with Meta
+   as partner, the 7 billing products active in Play Console, one test purchase counted once in Meta Events Manager (twice =
+   set `meta.purchases: false`). The AdMob line in https://hitsquare.studio/app-ads.txt is live.
+4. **Localization** (agreed order, not started in the game): Play listing in es-419 + pt-BR (drafts written, owner is not publishing them
+   for now), ads, then the game. All game text is hard-coded English in `index.html` and about a dozen JS files; HSCore has an i18n
+   module (`HSCore/js/i18n.js`) the game does not load yet. Fredoka covers Spanish / Portuguese, not Hindi, Arabic or Cyrillic.
+5. `UI_PLAN.md` steps 2 to 5. Nice to have: rating prompt (in-app review), cloud save, favicon, tablet screenshots, USPTO name check,
+   `PERFORMANCE_PLAN.md` Step 4, new skins to buy; cap `levelReward` after level 100 once there is more to buy.
 
-**New holders and pins (2026-12-21, owner's choice "A", not on a phone yet).** Holder = wooden sewing box, felt inside and a sewn
+### Paid ads (state 2026-12-23)
+- **Google Ads** (prepaid): one App campaign, installs only, whole world minus 6 countries. 619 installs at ₹2.78, half India, almost
+  none in richer countries, 91% Display; 58% of these players uninstalled. No in-app action was set as goal. It stopped because the balance ran
+  out but is **still enabled: adding money restarts it as is.** Next time: chosen countries + `level_5_completed` as goal.
+- **Meta:** an unpublished draft in the Hit Square ad account (Android installs, Mexico + Brazil, ₹300 a day, 7 days, 4 videos from
+  `promo/out/`, end date must be moved when publishing; account had no payment method). A ₹100 one-day India test runs 2026-12-24 in the
+  owner's personal ad account.
+- **Decision: no more ad money until open item 2 looks good.** Meta sees purchases but not ad revenue; Google can use both.
+- The promo videos show the old holders and end on a drawn PLAY FREE button (a possible ad review problem).
+
+### Recent features (newest first)
+
+**Early levels eased + hands-on hearts lesson (2026-12-23, code 19).** Firebase, 17-22 Dec: of 70
+fails on level 3, 68 were lost hearts; of 144 on level 4, 87 were full pins and 48 hearts; 21% of the Google Ads players who
+finished level 1 finished level 5. Changes: **hearts from level 8** (was 3); level 4 has **7 pins**, level 5 has **6** (`dock` in `PLAN`, same boards);
+**+1 Pin unlocks at level 4** (was 7), **Scissors at 6** (was 4). The hearts popup is gone. Instead, on the first level with hearts
+(`arrowGame.js` `startHeartLesson`, coach tips, `s.tut` = `heart-try` / `heart-show` / `heart-free`): hand on a blocked thread -> it bumps
+and a heart really breaks, explained at the hearts -> the heart comes back -> hand on a free thread. Costs nothing, repeats until
+finished (`save.seen.heart_try`); players who only saw the old popup get it too. Event `heart_lesson` {step start | done | skipped}.
+`arrowLevelGen.js --check` now also prints `beginner=` (a player who taps a blocked rope 16% of the time, `ArrowSolver.beginnerOutcome`;
+keep its `HEARTS_FROM` equal to `unlocks.hearts`) and warns when levels 1-10 are under 30%: **levels 8-10 are (about 23%)**, so watch level 8
+in Analytics. Performance: checked, only the existing coach
+elements and short timers, no new loop or layer. e2e passes (new hearts lesson checks).
+
+**New holders and pins (2026-12-21, owner's choice "A").** Holder = wooden sewing box, felt inside and a sewn
 cloth front in its color; natural wood spools, the missing thread shown as a pale outline; a full holder closes (cloth up, lid
 down, bow) instead of a tick; pins stand in a red pin cushion, their head takes the thread's color. Layout, slots and timing are
 unchanged. The 5 shop looks change the frame (`FRAMES`) and cloth (`paintCloth`); the shop preview uses the same code. NEXT strip and
@@ -50,15 +85,13 @@ holder / pin art there. Performance: checked, a game frame takes about half the 
 **Level 1 first tap is guided (2026-12-21):** until the first rope is sent, only the thread with the hand reacts; another tap says
 "Tap this one first" (`tutorialAllows`, real taps only). After that every thread is open.
 
-**No more ticks + performance fixes (2026-12-21, after the code 17 build, not on a phone yet).** Every tick mark is now
+**No more ticks + performance fixes (2026-12-21).** Every tick mark is now
 game art: Daily Gift days = open box + "CLAIMED" felt label, room cards = the item's three colors as small buttons, room
 colors = sewn button (yours) / coin (to buy), finished album page = gold sewn frame + "PAGE COMPLETE", Video Chest = open
 chest + hours to the next one. Performance: checked (coach glow, shadows on moving parts, timers, home loops behind
 popups; details in `PERFORMANCE_PLAN.md`, audit). e2e passes. Next UI steps: `UI_PLAN.md`.
 
-**Version 1.0.2, code 17 built 2026-12-19** (signed AAB + APK, same as code 16 plus the home guide, booster packs, Sewing Room and text size lock; not uploaded yet). Code 15 is on Play without the highlight.
-
-**Home guide, earlier unlocks, coin sinks (2026-12-19, in the code 17 build, not on a phone yet).** Players missed the home features and had
+**Home guide, earlier unlocks, coin sinks (2026-12-19).** Players missed the home features and had
 little to buy. Defaults now: **Daily Gift 6** (was 31), **Shop 16** (was 51), **holder skins 25** (was 61); Album stays 11.
 `assets/js/homeGuide.js` (`game.guide`): (1) after a win, NEXT LEVEL first opens a "NEW!" popup for a feature that just opened
 (Lucky Spin from level 4, then the above; once each; SHOW ME = home, Later = next level); (2) on home a hand points at the
@@ -71,7 +104,7 @@ value wins over these defaults: update `game.unlocks` there too** (`store/fireba
 {feature, step popup | show | later | hand | tap}, `win_reminder`, `skin_gift`, `booster_pack_bought`. Next ideas: board / pin /
 background skins; cap `levelReward` after level 100 once there is more to buy.
 
-**Sewing Room (2026-12-19, in the code 17 build, not on a phone yet).** The long-term coin sink: ROOM button on home (right of PLAY) from level
+**Sewing Room (2026-12-19).** The long-term coin sink: ROOM button on home (right of PLAY) from level
 **9**. Three rooms (Sewing Nook 1,180, Yarn Studio 3,300, Button Boutique 7,720 coins; 12,200 in all), 8 items each in 3
 colors. First item free; another color of an owned item costs 25% of its price. A finished room gives boosters and opens the next.
 `assets/js/sewingRoom.js` (`game.room`, screen `#screenRoom`), artwork + prices `assets/js/sewingRoomArt.js` (SVG strings, 360 x 440
@@ -83,20 +116,19 @@ coins as `room_<item>`. **Performance:** still SVG, removed on leaving; in the r
 animations in a room. Probe: `node tools/perfRoom.mjs [--low] [--cpu 6]` (run it alone). Test tools now start the browser muted
 and with Windows' hidden-window throttling off (it made layout checks fail at random).
 
-**Text size locked (2026-12-19, in the code 17 build, not on a phone yet).** A Redmi with a large system font size showed
+**Text size locked (2026-12-19).** A Redmi with a large system font size showed
 NO ADS / timer text outside their buttons, booster names overlapping and album tiles off the card: Android's WebView
 multiplies all CSS font sizes by the phone's Font size setting (x1.4 there). `MainActivity.lockTextSize()` sets the
 WebView text zoom to 100; phones on the default font size already use 100, so they do not change.
 
-**Meta App Events for Meta install ads (2026-12-19, debug build tested on the owner's phone: install, tutorial and level events arrive).** HSCore develop `a13d11a`
+**Meta App Events for Meta install ads (2026-12-19).** HSCore develop `a13d11a`
 (`HSCore/js/meta.js` + plugin `@hscore/meta`, guide `HSCore/docs/meta.md`); config `hscore.config.js` `meta`, Meta app
 "Tug & Spool: Rope Arrow Puzzle" `1492518182212035`. Sends installs / sessions, level achieved, tutorial done, coins
 spent, purchases, and `level_5_completed` (`meta.events`), only after the privacy flow allows it. No ad revenue: AdMob
-is not a source for `HSCore.Ads.onRevenue`. e2e passes. Meta is already an ad partner in the AdMob
-GDPR message. **To do:** Play Data safety + Advertising ID, Meta named in the privacy policy, Play-installed test in Events Manager >
-Test events, check purchases are not counted twice (else `meta.purchases: false`).
+is not a source for `HSCore.Ads.onRevenue`. e2e passes.
+To do: open item 3.
 
-**Hint highlight (2026-12-19, after the code 15 build).** `ArrowRenderer.drawHint`: the board dims, the hinted rope (and
+**Hint highlight (2026-12-19).** `ArrowRenderer.drawHint`: the board dims, the hinted rope (and
 its stitched partner) gets a solid yellow + white pulsing outline, chevrons run along its way out (also round pulleys);
 the Hint booster also shows the coach hand on it (`hint-use`). Was a yellow blur nobody could see on the cream board.
 
@@ -109,6 +141,15 @@ frame on the pins, why it waits there. (3) **After every booster unlock popup**:
 how to use it (`BOOSTERS[key].tip`), hidden when tapped. (4) **"Stuck? Try a Hint!"** nudge: no rope sent for
 `coach.idleSec` (20 s) or `coach.badTaps` (3) blocked taps in a row; max `coach.maxNudges` (2) a level, from
 `coach.minLevel` (2; 0 = off). Remote Config `game.coach.*`; event `hint_nudge` {level, reason idle | taps}.
+
+**Analytics additions (2026-12-17).** `level_<n>_completed` / `level_<n>_failed` (levels 1-150 only, Firebase allows
+500 event names; `platform.js` LEVEL_EVENTS_MAX) next to `level_end`. Level events carry `attempt` (+ `first_try` on
+wins; `save.tries[level]`, every start / restart / retry counts). New events: `fail_choice` {choice coins | video |
+paid_pack | retry}, `insufficient_coins` {item, price, coins}, `app_background` {screen, level, status, seconds, popup}.
+User properties (`arrowGame.syncUserProps`, sent by `Platform.setUserProps` only after analytics consent, only
+changes): `max_level` (1-10, 11-20 ... 200+), `is_payer`, `has_no_ads`, `video_watcher` (none / some / regular / heavy,
+`save.stats.videos`), `coin_balance` (low <100 / mid <500 / high). Firebase console setup: register them as custom
+definitions, retention, AdMob + Play links: `FIREBASE_ANALYTICS_SETUP.md`.
 
 **Android back button + exit popup (2026-12-17).** `assets/js/exitPopup.js` on `HSCore.Native.onBack` (now loads
 `HSCore/js/native.js`): Back closes the open popup (offer popups only once their close button has faded in), resumes from
@@ -123,7 +164,7 @@ settles on ..."): `ArrowBoxGame.settleStuckChameleon` (from `checkWinOrLose`) an
 `ArrowSolver.settleStuck`. Also fixed: the solver lost the flip count when a stitched pair cleared a holder.
 All 14 chameleon levels (71-100) still solve.
 
-**In-app purchases, IAP_PLAN.md phase 1 (2026-12-17, not on a phone yet).** Through HSCore's `HSCore.Billing`
+**In-app purchases, IAP_PLAN.md phase 1 (2026-12-17).** Through HSCore's `HSCore.Billing`
 (`HSCore/js/billing.js` + plugin `@hscore/billing`, guide `HSCore/docs/billing.md`); game side
 `assets/js/iapStore.js` (`game.iap`). Products in `hscore.config.js` `billing.products` (create them in Play Console
 with the same ids): `remove_ads` $2.99 and `remove_ads_bundle` $4.99 (non-consumable, removeAds: no interstitials /
@@ -139,142 +180,22 @@ kill switch `game.features.iap`. Console JSON with every value: `store/firebase/
 Web portals: Billing unavailable, so nothing shows. Analytics: `iap_offer_shown`, `iap_offer_tapped`, `iap_purchase`.
 Tested in the browser with the simulated store (every product, banner off after No Ads, continue pack).
 **Screen stays on** while the app is in front (`MainActivity` FLAG_KEEP_SCREEN_ON).
-**To do:** Play Console payments profile, upload a build with billing, create + activate the 7 products, license
-testers, Data safety: Financial info > Purchase history.
 
-**Ad network: Google AdMob again (2026-12-17, replaces LevelPlay + the custom consent popup).** New AdMob
-account: `hscore.config.js` `ads.provider: "admob"`, `ads.admob` = app id `ca-app-pub-5105615199034003~8748050564`
-(manifest `APPLICATION_ID`), banner `.../7056684627`, interstitial `.../9732545315`, rewarded `.../6797416902`.
-GDPR is **Google's consent form (UMP)** again: `privacy.consentFlow: "hscore"` (Terms popup + Google's form through
-`@capacitor-community/admob` + "Help us improve"); `privacy.custom`, `ads.childProvider: "none"` and
-`assets/js/consentPopup.js` (+ its `.tug-consent` CSS) are gone. `setup.js` swapped `@hscore/ads-ironsource` for
-`@capacitor-community/admob` (8.5.1); `cap sync` done, `assembleDebug` builds. **To do before release:** publish
-the GDPR message in AdMob > Privacy & messaging for this app, add this account's line to app-ads.txt
-(`google.com, pub-5105615199034003, DIRECT, f08c47fec0942fa0`), Play Data safety for AdMob, phone test
-(`privacy.ump.debugGeography: "EEA"` in a dev build), new version code. The LevelPlay / custom-popup notes below
-are history.
+**Ads and consent (AdMob since 2026-12-17).** `hscore.config.js` `ads.provider: "admob"`, app id `ca-app-pub-5105615199034003~8748050564` (also the
+manifest `APPLICATION_ID`), real units, `testing: false`; the owner's phone is an AdMob test device. GDPR = Google's form:
+`privacy.consentFlow: "hscore"` (Terms popup + Google's form + "Help us improve"). Test the form with `privacy.ump.debugGeography: "EEA"` in a
+dev build, empty for release. Before AdMob the game used Yodo1 MAS and Unity LevelPlay (their config blocks are kept, unused): Yodo1 never
+filled because app-ads.txt lines were missing, so **a new network always needs its app-ads.txt lines + Data safety**. HSCore keeps one network
+plugin at a time. `adLog.js` (dev only) can log a network's calls on a phone: take it out of `build.dropScripts`, add it to `build.copy`,
+undo both after; it knows the Yodo1 / AppLovin / LevelPlay plugins, not AdMob.
+**Ad rules (owner, 2026-12-08):** no daily caps on rewarded videos; interstitials and the banner start once level 6 is finished; from then one
+interstitial at every Next Level / Map-from-win / Retry. Once a day (game rewards, not caps): free Lucky Spin, daily gift, Video Chest.
 
-**Ad network: Unity LevelPlay / ironSource (2026-12-10, replaces Yodo1 MAS).** `hscore.config.js`
-`ads.provider: "ironsource"`, block `ads.ironsource`: app key `2a6c220fd`, banner `aqu44hak7oh67s7r`,
-interstitial `mgsfiicmuzu06yrs`, rewarded `x5hsm8n95ol630w4` (Android only). Plugin `HSCore/plugins/ads-ironsource`
-(LevelPlay SDK 9.8.0; `setup.js` swapped `@hscore/ads-yodo1` for `@hscore/ads-ironsource`). Manifest `APPLICATION_ID`
-is the owner's own AdMob app id (`ca-app-pub-2355136911810440~2596036762`); unused since the custom consent flow
-below (no Google Mobile Ads SDK in the app any more), harmless to keep.
-Owner turned on **Unity Ads** and **Meta Audience Network** as mediated networks in the LevelPlay dashboard
-(2026-12-11). Both are named in the consent popup (`privacy.custom.networks`). Their adapters are **not** in
-`android/app/build.gradle` yet (owner: not now); without them LevelPlay serves only ironSource Ads demand.
-When added: take the versions from LevelPlay's integration page for SDK 9.8.0, plus app-ads.txt lines + Data safety.
+**First launch, boot, haptics, portrait-only app, 60 Hz mode:** §6, §7, §10. **CrazyGames** (Poki declined early access): build zip `dist/tugspool-crazygames.zip`,
+privacy flow off there (`privacy.enabled`), CrazyGames handles consent.
 
-**Own GDPR consent popup (2026-12-11, HSCore develop `e0a018a`).** AdMob and Yodo1 were never approved, so the
-game serves **no Google ads** and asks for consent itself: `privacy.consentFlow: "custom"`, `privacy.custom`
-(regions auto = EEA/UK/CH by time zone + locale, version 1, renewDays 365, declined "contextual" = Reject still
-shows ads, just not personalized), `ads.childProvider: "none"`. `setup.js` removed `@capacitor-community/admob`
-(and `cap sync` the native module). The popup is `assets/js/consentPopup.js` (`HSCore.Privacy.setConsentUI`, drawn
-in HSCore's card so it gets the craft theme; CSS `.tug-consent` in `index.html`): what is collected, ad partner
-(HSCore names ironSource from `ads.provider`) + privacy policy links, Accept / Reject side by side and equal. HSCore's
-"Help us improve" analytics card follows it. Settings > Privacy > "Privacy settings" reopens it with "Your choice
-now". The answer goes to LevelPlay as `hasConsent` / `doNotSell`. Tested in the browser with
-`privacy.ump.debugGeography: "EEA"` (forces the region in this mode; keep `""` for release).
-**Rules that keep this legal (Google's policy):** never add an AdMob / Google Ad Manager adapter and keep **AdMob /
-Google bidding OFF in the LevelPlay dashboard**; adding any mediated network = list it in `privacy.custom.networks`
-(name + privacyUrl) and raise `privacy.custom.version` (everyone is asked again). Expect lower EEA revenue.
-`adLog.js` already knows `HSAdsIronSource`. Still to do: app-ads.txt lines for LevelPlay/ironSource, Play Data
-safety for LevelPlay, a phone test (rewarded, interstitial, banner, `HSCore.Ads.openDebugger()` with
-`testSuite: true` in a dev build), then a new version code. The Yodo1 notes below are history.
-**Version code 12 built 2026-12-11** (LevelPlay, signed AAB 17 MB + APK 21 MB): release again, `adLog.js` back in
-`build.dropScripts` and out of `build.copy`, no console forwarding, no DBG panel. **Rebuilt 2026-12-11 (still version
-code 12)** with the custom consent popup and no AdMob plugin: signed AAB 12 MB + APK 12 MB. Not uploaded yet.
-
-**Ad network: Yodo1 MAS (2026-12-08, was AdMob).** `hscore.config.js` `ads.provider: "yodo1"`, app key in
-`ads.yodo1`, manifest `APPLICATION_ID` = the AdMob app id MAS gave (`ca-app-pub-5784311004955543~1631133983`).
-HSCore on develop `2001e7a` (Yodo1 + banners). Rewarded, interstitial **and banner** come from Yodo1 through
-`HSCore.Ads`; `adBanner.js` is now a thin wrapper on `HSCore.Ads.showBanner/hideBanner` (home + map only,
-CSS `--hs-banner-h`; dev builds show HSCore's grey test strip). `privacy.consentFlow` stays `"hscore"` (our
-Terms popup + Google's form through the AdMob plugin, which stays installed for that only). Web portals are
-unchanged (their own ads, no banner). e2e passes. **Version code 11 built 2026-12-08** (signed AAB 45 MB + APK 54 MB, `bundleRelease assembleRelease`),
-not uploaded yet; the size jump is Yodo1 MAS `full` (all its networks).
-**Ad log (2026-12-08, `assets/js/adLog.js`):** first phone test: rewarded showed the loading cover, then no ad;
-no banner. HSCore hides ad errors in release builds, so `adLog.js` wraps `Capacitor.Plugins.HSAdsYodo1`
-(no HSCore edit) and logs every call / result / error, the consent flags and each game request. On the
-phone: Settings, tap the title ribbon 5 times -> AD LOG (Copy), logcat tag `TugAds`.
-The log found it: MAS starts fine, every live load fails with `-600001 'ad adapters is null'` while dashboard
-test ads work -> Yodo1 had no live setup for the app. Cause: **app-ads.txt** (Yodo1: mandatory). Owner added
-Yodo1's whole default file (yodo1.com/app-ads.txt) below the existing lines at https://hitsquare.studio/app-ads.txt
-on 2026-12-08 (checked live); Yodo1 verifies within ~24 h or on Mondays. Then reopen the app, no rebuild needed.
-**Final release v11 (2026-12-08):** `adLog.js` is now dev-only (`build.dropScripts`, out of `build.copy`) and the
-console is no longer forwarded in release (`loggingBehavior` removed). To debug ads on a phone again: undo both.
-Signed AAB + APK rebuilt as version code 11 (owner: no bump), not debuggable, no DBG panel, no ad log.
-**Ad limits (owner, 2026-12-08):** no daily caps on rewarded videos (`ads.dailyCaps: {}`). Interstitials and the
-banner start once the player has **finished level 6** (`ads.interstitial: { enabled: true, minLevel: 6 }`; banner:
-`ads.banner.minLevel: 6`, read by `ArrowBoxGame.syncBanner`, HSCore has no banner level gate). No other
-interstitial pacing (HSCore `df8a7ef`: each rule opt-in): from level 6 one at every Next Level / Map-from-win /
-Retry. Old values in the `hscore.config.js` comments. Still once a day (game rewards, not ad caps): free Lucky
-Spin, daily gift, Video Chest. Yodo1's dashboard can cap frequency.
-Before release: test on the phone (rewarded, interstitial, banner, EEA consent form with
-`privacy.ump.debugGeography: "EEA"`: the form now comes from the AdMob account behind Yodo1's app id; if it
-does not show, ask Yodo1 or switch to `consentFlow: "network"`), `app-ads.txt` with Yodo1's lines, Play
-Data safety for Yodo1 MAS + its networks. Old AdMob units stay in `ads.admob` (unused).
-
-**Done on 2026-12-08:** win-screen lag + **low-end quality tier (store app only)** — §6 "Quality tier" and
-`PERFORMANCE_PLAN.md` "Win screen + low-end tier". Win multiplier needle is a Web Animation (no per-frame
-layout, same look on every build); `assets/js/quality.js` picks `high` / `low` in the Android app only
-(portals and dev builds are **always high**, owner rule); app stops the sky behind the win popup.
-Probe: `node tools/perfWin.mjs [--app|--low] [--cpu 4]`. Not built into an APK yet.
-
-**Done on 2026-12-05 / 06** (details in the sections named):
-- Privacy (Terms popup, Google consent / GDPR, Play Age Signals, Settings > Privacy, Delete my data),
-  Firebase Analytics events and Crashlytics — §10 "Privacy, analytics, crash reports".
-- Boot: Hit Square splash on black with a stitching-thread animation, loading screen, **first launch goes
-  straight to level 1**, sound + music start without a tap in the app — §6 "Boot".
-- **Haptics** (rope tap, wrong tap, lost heart, holder cleared, win, fail) + Settings **Vibration** switch — §7.
-- Home: Album / Daily Gift / Spool Shop always shown, locked with a padlock + "Lv n" tag and a teaser bubble — §8.
-- New app icon (one wooden spool, one twisted rope ending in the arrow) — §10.
-- Android app **portrait only** (`MainActivity` `screenOrientation`); web builds still rotate.
-- **Phone performance** (heat, lag, GPU up to 100% on home): board drawn only when it changes; sleeping
-  effect layers hidden; home glints drawn inside the props canvas; off-screen map decor paused; no CSS
-  filter on moving elements; board's fixed art cached; **60 Hz game mode** (`appCategory="game"` +
-  `preferSixtyHz`); **scene wipe drawn in one canvas** — §6 and `PERFORMANCE_PLAN.md` (research + numbers).
-- Fixes: free Lucky Spin no longer returns after a restart (`save.ads` is restored by `loadSave`); new
-  levels show "What will it be?" instead of the picture name (named on the win screen); fail-popup timer
-  has its own "Continue?" row; missing `Platform` methods become no-ops (a stale cached file once made
-  tapped ropes vanish).
-
-**Marketing (2026-12-05):** `MARKETING_PLAN.md` (hooks, free channels, ads). Hook / ad videos are rendered from
-the real game by `tools/makePromo.mjs` (`promo/README.md`): 6 vertical 1080x1920 60 fps MP4s with game audio in
-`promo/out/` (git-ignored). `promo/` is dev-only, never copied into builds.
-
-**Open items, in order:**
-1. GDPR: no longer through AdMob's message (custom consent popup since 2026-12-11, see the top). Make sure
-   AdMob / Google bidding is OFF in the LevelPlay dashboard; test the popup on a phone (EU time zone / VPN).
-2. Play Console forms: privacy policy URL, content rating, target audience 13+, **Data safety** (AdMob +
-   Firebase Analytics + Crashlytics), then closed testing (12 testers, 14 days) — `store/play/PLAY_CONSOLE_SETUP.md`.
-3. CrazyGames (2026-12-12, Poki declined early access): privacy flow OFF in the crazygames build
-   (`hscore.config.js` `privacy.enabled`), CrazyGames handles consent. Zip: `dist/tugspool-crazygames.zip`.
-4. **In-app purchases (future update, planned 2026-12-11, not built):** `IAP_PLAN.md` (Remove Ads, Starter
-   Pack, Coin Shop, fail-screen Continue pack, then Button Jar / premium skins, then pass / VIP).
-5. Nice to have: rating prompt (in-app review API), cloud save, favicon, tablet screenshots, promo video,
-   USPTO check for the name. Performance ideas left: `PERFORMANCE_PLAN.md` Step 4 (adaptive quality).
-
-**Earlier (2026-12-04)** (details in the sections named):
-- Android perf + smooth scene transition (compositor-only wipe, 60 fps cap on touch, no overlay blur on
-  mobile, board not drawn off-screen) — §6, §10.
-- Final name **Tug & Spool**, studio **Hit Square**, app id **`com.hitsquare.tugspool`** (final) — top, §10.
-- ASO research + store metadata — `ASO_RESEARCH.md` §14–16.
-- In-game SVG logo, app icon (`store/icon/`, spool-as-board, `?v=g`), Play store art (8 screenshots +
-  feature graphic, `store/play/`, `tools/storeArt.mjs`) — §8, §10.
-- Ads through HSCore (interstitial, rewarded, Android banner) + 8 rewarded offers (win multiplier, fail
-  free pin / hearts, booster, free coins, Video Chest, Lucky Spin, daily ×2, hard-level start boost) — §10.
-- Craft UI theme for every popup/header/button, map world cards, HUD card, NEXT tag, toasts, level
-  banner, home screen spools/tagline/Next Picture card — §8.
-- **Hearts** (3 per level from level 3; blocked tap costs one) — §8.
-- Home Next Picture blank-on-launch fix; calmer gameplay sky; all player-facing text in plain English
-  with no "—" (owner rule: keep it that way) — §8.
-- Play Console setup checklist: `store/play/PLAY_CONSOLE_SETUP.md`.
-- **World 10 Golden Loom (L91-100) authored**: remix of every mechanic on big pictures (Spool, Thimble, Scissors,
-  Pincushion, Sewing Machine [hard], Gift, Fox, Penguin, Lion, Peacock [super boss, 6 colors, 4-pin dock]). No new
-  mechanic or intro popup. Phase 1 (100 levels) is complete; after L100 play loops from `loopAfterX` (5) — §5.
-
-**Owner preferences learned this session:** wants polished, non-flat art that matches the craft theme
+### Owner preferences and dev tips
+**Owner preferences:** wants polished, non-flat art that matches the craft theme
 (wood frames, stitched linen, twisted rope); the icon must say "arrow puzzle" at a glance AND show the
 spool; keep UI uncluttered on mobile portrait; plain simple English, no em dashes in game text; don't
 rebuild the APK until asked; the owner often plays in the preview pane, so back up and restore their
@@ -298,11 +219,11 @@ A casual mobile/web puzzle: **arrow-escape** puzzle + **screw/holder sort**, wit
 - Tap a rope: if nothing blocks its line of fire it **snakes off the board** and flies to a **holder**
   (colored box with 3 wooden spools) of the same color and **winds onto a spool**.
 - Only **2–3 holders are visible** at a time but the board has up to 6 colors; ropes with no
-  matching holder go to the **dock** (5 brass pins). Dock full + no rope fits a holder = **fail**.
+  matching holder go to the **dock** (pin cushion, 5 pins; 7 on L4, 6 on L5, 4 in most of World 9-10). Dock full + no rope fits a holder = **fail**.
 - Filling all 3 spools clears the holder; the next queued holder drops in and pulls matching
   ropes from the dock.
 - Clearing the board **reveals the picture** (tiles pop in the object's colors, outline gets stitched).
-- Meta: coins, 4 boosters, stars (1–3) per level, world map with 6 worlds × 10 levels.
+- Meta: coins, 6 boosters, stars (1–3) per level, world map with 10 worlds × 10 levels, album, Sewing Room, skins.
 
 Target platforms: **web portals** (Poki, CrazyGames, Playgama) and **mobile** (portrait + landscape).
 
@@ -316,7 +237,7 @@ Target platforms: **web portals** (Poki, CrazyGames, Playgama) and **mobile** (p
 - UI must feel premium (particles, transitions, juicy popups) but **not crowded**; background
   decorations stay **low opacity** so they are never mistaken for interactive elements.
 - Sound must be **subtle and smooth** (soft kalimba/bells/e-piano palette), music calm.
-- The **debug menu stays during development**; remove it only for release builds.
+- The **debug menu stays during development**; release builds drop it automatically.
 
 ---
 
@@ -324,33 +245,35 @@ Target platforms: **web portals** (Poki, CrazyGames, Playgama) and **mobile** (p
 
 ```bash
 cd "Arrow Puzzle"
-python3 -m http.server 8080        # any static server; files are fetched, file:// won't work
+python tools/devServer.py 8080      # no-store server (.claude/launch.json); file:// won't work
 # open http://localhost:8080/index.html
 ```
 
 | Command | What it does |
 |---|---|
 | `node tools/arrowLevelGen.js` | Regenerates `assets/Data/levels.json` + `levelOrder.json` and verifies them |
-| `node tools/arrowLevelGen.js --check` | Verifies current levels: solvable, color counts, difficulty stats |
+| `node tools/arrowLevelGen.js --check` | Verifies current levels: solvable, color counts, difficulty, `beginner=` win rate with wrong taps + hearts |
 | `node tools/arrowLevelGen.js 12` | Dry-run generation of one level (no file write) |
 | `node tools/makeAudio.js` | Re-renders all music/SFX WAVs to `assets/Audio/AB/` (then encode, see §9) |
 | `node tools/e2e.mjs [--shots]` | Headless-Chrome regression test (see below) |
 
 `tools/e2e.mjs` starts its own server and drives the real game in headless Chrome: page boots
-without JS errors, audio decodes, all 30 levels are won by replaying solver solutions through
+without JS errors, audio decodes, all 100 levels are won by replaying solver solutions through
 the real game logic in portrait (390×844) and landscape (800×450), fail popup + Continue work,
 layouts fit at 6 screen sizes, the world map renders. `--shots` saves screenshots to
 `tools/e2e-out/`. Needs Node 22+ and Google Chrome (`CHROME=/path` to override).
 `e2e.mjs` finds Chrome or Edge automatically (Mac/Windows/Linux paths); it also checks the
 new-mechanic intro popup, that the map shows 10 worlds / 100 nodes, and layouts for L8 and the
-largest board (L29) with a ≥15px cell minimum. Last run 2026-12-03: all pass.
+largest board (L29) with a ≥15px cell minimum. It also covers the hearts lesson, home guide,
+Sewing Room, shop and offers. Last run 2026-12-23: all pass, about 1 minute. `makePromo.mjs` / `storeArt.mjs` set
+`save.seen` themselves: add the key of any new one-time popup or lesson there.
 
 **Windows dev box:** Node is not on PATH. Use the portable Node at `S:\AndroidDev\node`
 (v26) by full path or prepend it in the shell — **don't change anything inside `S:\AndroidDev`
 without asking the owner first**. Git Bash: `export PATH="/s/AndroidDev/node:$PATH"`.
 No ffmpeg/afconvert: encode audio with `tools/encodeAac.ps1` (see §9).
 
-Git repo on `main` (baseline commit 2026-12-03). Commit before big changes.
+Commit before big changes; commit or push only when the owner asks.
 
 ---
 
@@ -368,7 +291,7 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `hscore.config.js` + `HSCore/js/{hscore,platform,ads}.js` + `HSCore/css/hscore.css` | HSCore runtime: platform (Poki/Playgama/Android), ads (rewarded + interstitial), build config. Never edit `HSCore/` |
 | `assets/js/platform.js` | `Platform` — the game's adapter on top of HSCore (adds CrazyGames); every ad goes through `HSCore.Ads` |
 | `assets/js/remoteTuning.js` | `Tuning` — the game's Remote Config values (`game` section of HSCore.Remote) with built-in defaults (§10 Remote Config) |
-| `assets/js/adBanner.js` | `AdBanner` — banner on home + map only, through `HSCore.Ads.showBanner` (Yodo1 in the app) |
+| `assets/js/adBanner.js` | `AdBanner` — banner on home + map only, through `HSCore.Ads.showBanner` |
 | `assets/js/homeGuide.js` | `HomeGuide` — "NEW!" popups, home pointing hand, win reminder chip, free first skin |
 | `assets/js/sewingRoom.js` + `sewingRoomArt.js` | `SewingRoom` / `RoomArt` — rooms to furnish with coins, SVG art and prices |
 | `assets/js/adRewards.js` | `AdRewards` — Free Coins, Video Chest, Lucky Spin, booster / hard-level video offers, `watch(placement)` |
@@ -377,13 +300,15 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `assets/js/fxParticles.js` | `FxParticles` — pooled in-game particles + floating text (drawn by the renderer) |
 | `assets/js/arrowColors.js` | `ArrowColors` — the 6 colors: mint, pink, purple, orange, blue, yellow (fill/dark/light) |
 | `assets/js/arrowLevels.js` | `ArrowLevels` — loads `levels.json`/`levelOrder.json`, `getLevel(n)` (loops after the end), procedural fallback generator |
-| `assets/js/arrowSolver.js` | `ArrowSolver` — rules model + DFS solver + casual-player simulation (shared by game and Node tools) |
+| `assets/js/arrowSolver.js` | `ArrowSolver` — rules model + DFS solver + casual-player and beginner simulation (shared by game and Node tools) |
 | `assets/js/arrowRenderer.js` | `ArrowRenderer` — canvas drawing: board, ropes, holders, dock, flights, picture reveal, layout (portrait/landscape) |
 | `assets/js/levelMap.js` | `LevelMap` — world map / level select (own drag scroller); `LevelMap.WORLDS` (10 worlds) |
 | `assets/js/mechanics.js` | `GameMechanics` — registry of level mechanics + content of the "NEW!" intro popup (see §5) |
 | `assets/js/arrowGame.js` | `ArrowBoxGame` — main controller: state, input, rules, boosters, hearts, economy, popups, transitions, save |
+| `assets/js/coach.js` | `GameCoach` — pointing hand, frame and bubble for every in-game tip and lesson |
+| `assets/js/iapStore.js` / `exitPopup.js` | Paid offers + Coin Shop; Android back button + "LEAVING?" popup |
 | `assets/js/dailyReward.js` / `albumBook.js` / `threadSkins.js` | Daily gift (with video ×2), picture album, skin shop |
-| `assets/js/debugMenu.js` | Dev-only debug panel (DBG button). Delete its `<script>` tag for release |
+| `assets/js/debugMenu.js` | Dev-only debug panel (DBG button). Release builds drop it (`build.dropScripts`) |
 | `assets/Data/levels.json` | 100 levels (see §5) |
 | `assets/Data/levelOrder.json` | Play order + `loopAfterX` (endless loop start index) |
 | `assets/Audio/AB/` | All audio actually used (generated) |
@@ -392,7 +317,9 @@ Everything the game loads is listed in `index.html` (script order matters, all p
 | `tools/arrowLevelGen.js` | Level generator + verifier |
 | `tools/makeAudio.js` | Offline synth that renders all audio |
 | `tools/e2e.mjs` | Headless regression test |
-| `tools/perfWin.mjs` | Win-screen performance probe (phone emulation, slowed CPU; `--app`, `--low`, `--cpu n`) |
+| `tools/perfWin.mjs`, `tools/perfRoom.mjs` | Performance probes for the win screen and Sewing Room (phone emulation, slowed CPU; `--app`, `--low`, `--cpu n`) |
+| `tools/makePromo.mjs`, `promo/` | Hook / ad videos from the real game (`promo/README.md`), output `promo/out/` (git-ignored); never in builds |
+| `tools/makeDebugSymbols.py` | Native debug symbols zip for Play, checked against the AAB; run after every release build |
 | `tools/makeIcons.py` | Renders `store/icon/icon.html` into every Android mipmap + Play/App Store icons (headless Edge + Pillow) |
 | `tools/storeArt.mjs` | Google Play screenshots + feature graphic from the real game (`store/play/`) |
 | `store/icon/`, `store/play/` | Icon source + outputs; Play art, frame/feature HTML, `PLAY_CONSOLE_SETUP.md` |
@@ -514,8 +441,7 @@ Thin shapes (2-cell-wide parts) often can't host pulleys/pairs plus a 4-pin dock
   Pipeline: partition mask into snake paths → orient + repair until fully peelable → color
   assignment biased by peel depth → keep candidates whose **casual-player win rate** is in band
   and that the solver proves solvable. Deterministic seeds: re-running gives identical levels.
-- Difficulty curve: L1–2 ~100%, mid levels 40–80%, spikes L10/L20/L30 (~20–40%), breathers
-  L11/16/21/26. `levelOrder.json` loops from index 5 after level 30.
+- `levelOrder.json` loops from index 5 after level 100.
 - `tag: "hard" | "super" | "none"` (optional, from `PLAN.tag`) sets the level-start banner; without
   it the game falls back to the casual-win-rate thresholds (`rateDifficulty()`).
 - **Curve (retuned 2026-12-03)** — every world of 10 follows the same wave: 1 intro (easy, shows the
@@ -523,7 +449,8 @@ Thin shapes (2-cell-wide parts) often can't host pulleys/pairs plus a 4-pin dock
   falls slowly across worlds (target for 100 levels: normal ~85% → ~50%, spikes ~60% → ~20%).
   Current 30: W1 100→52%, W2 94→47%, W3 91→40%. Mystery ropes start at L11 (3 ropes), Rainbow
   thread at L13 (then L15, 17, 19, 20×2, 24, 26, 28, 30), long bendy ropes (3–6 cells) on 1.4×
-  bigger boards for all of World 3 (L21+). Dock is 5 everywhere (tighter docks are world 9).
+  bigger boards for all of World 3 (L21+). Dock is 5, except 7 on L4
+  and 6 on L5 (2026-12-23) and the 4-pin docks from World 9.
 
 ### Mechanics + intro popups
 `assets/js/mechanics.js`: each mechanic registers `{title, text, detect(def), demo(ctx,w,h,t)}`.
@@ -546,12 +473,12 @@ frames, +60 coins per 10 golden pictures. `save.album = {pages:{world:true}, gol
 one stray apostrophe broke the whole mechanics.js once (all intros vanished).**
 
 ### Skin shop (`assets/js/threadSkins.js`)
-Unlocks at level 16: spool button in the home top bar (dot until first opened / when holder skins
-unlock) → `#modalSkins` with two sections.
-- THREADS (L51): Classic (free), Silk 300, Candy 400, Wool 500, Glitter 800 — rope surface pattern in
+Unlocks at level 16 (holders 25): Shop button in the home top bar (dot until first opened / when holder skins
+unlock); it also sells booster packs. Threads **Golden** and **Pearl** come only with paid offers → `#modalSkins` with two sections.
+- THREADS: Classic (free), Silk 300, Candy 400, Wool 500, Glitter 800 — rope surface pattern in
   `drawRope` (`currentSkin`, `ArrowRenderer.setSkin/getSkin/drawRopeSample`).
-- HOLDERS (L61): Classic (free), Wood Crate 300, Velvet 450, Picnic Gingham 450, Gold Trim 900 — a
-  finish over the box's back wall + lip (`drawHolderSkin`, `ArrowRenderer.setHolderSkin/drawHolderSample`).
+- HOLDERS: Classic (free), Wood Crate 300, Velvet 450, Picnic Gingham 450, Gold Trim 900 — changes the
+  box frame (`FRAMES`) and cloth (`paintCloth`) ( `ArrowRenderer.setHolderSkin/drawHolderSample`).
 Never colors. `save.skins = {owned, equip, holderOwned, holder}`; card ids are `thread:key` / `holder:key`.
 
 ### Daily reward (`assets/js/dailyReward.js`)
@@ -563,7 +490,7 @@ on the home screen when claimable. `save.daily = {day, last}`. Debug menu: "Dail
 ### Phase-1 roadmap (100 levels, agreed with owner 2026-12-03)
 | World | Levels | New mechanic | Meta unlock |
 |---|---|---|---|
-| 1 Sewing Basket | 1–10 | basics, 2→4 colors, 3rd holder | tutorial hand on L1 |
+| 1 Sewing Basket | 1–10 | basics, 2→4 colors, 3rd holder; hearts from L8 | L1 walk-through, hearts lesson L8 |
 | 2 Button Box | 11–20 | mystery ropes ✅ + Rainbow thread ✅ | picture album ✅ (built with World 9) |
 | 3 Quilt Meadow | 21–30 | long bendy ropes + bigger boards ✅ | star chest every 30★ (NOT built yet) |
 | 4 Yarn Mountain | 31–40 | Buttons ✅ (10 new pictures: Mitten…Yarn Ball) | daily reward ✅ |
@@ -573,8 +500,8 @@ on the home screen when claimable. `save.daily = {day, last}`. Debug menu: "Dail
 | 8 Silk Garden | 71–80 | Chameleon thread ✅ (disguise color = unused color, so counts stay exact; 10 garden pictures Tulip…Rose) | Shuffle booster ✅ |
 | 9 Tapestry Sky | 81–90 | holder sizes 2/4 ✅ + 4-pin docks ✅ (10 sky pictures Cloud…Planet) | Golden Gallery album page ✅ |
 | 10 Golden Loom | 91–100 | remix ✅ (sewing kit + big animal pictures Spool…Peacock, up to 12×12) | phase-1 finale |
-Per mechanic: rule in `arrowSolver.js` (+ casual sim) → renderer → game logic → `GameMechanics.register`
-→ generator option → 10 levels → owner playtest. ~70 more shapes are needed (add a shape import/draw tool).
+All 100 levels are built. Per mechanic: rule in `arrowSolver.js` (+ casual sim) → renderer → game logic → `GameMechanics.register`
+→ generator option → 10 levels → owner playtest.
 - The map shows all 100 nodes; all 100 are authored. Past level 100 play loops from `loopAfterX`
   (old boards replay) until phase 2 adds worlds.
 - World 4 pictures are drawn at full size in `SHAPES` (no `scale`). Preview new shapes as finished
@@ -679,8 +606,8 @@ costs no star (2026-12-21; `save.seen.new_<key>` = that level until it is won, `
 | key | name | unlock lvl | price | free on unlock | effect |
 |---|---|---|---|---|---|
 | hint | Hint | 1 | 25 | 3 | safe move, solver-chosen dock move, or "No way out" |
-| cut | Scissors | 4 | 50 | 2 | `mode='cut'`, next tapped rope launches ignoring blockers |
-| spool | +1 Pin | 7 | 70 | 2 | `addDockSpool()` (max base+3) |
+| cut | Scissors | 6 | 50 | 2 | `mode='cut'`, next tapped rope launches ignoring blockers |
+| spool | +1 Pin | 4 | 70 | 2 | `addDockSpool()` (max base+3) |
 | reveal | Reveal | 12 | 35 | 2 | un-hides all mystery ropes |
 | magnet | Magnet | 41 | 90 | 2 | fills the first open holder from dock + board (`useMagnet()`) |
 | shuffle | Shuffle | 71 | 80 | 2 | re-deals board rope colors into a solver-proven winnable layout (`useShuffle()`) |
@@ -704,7 +631,7 @@ locked, low-opacity props + clouds (seeded placement), own momentum scroller.
 - Win popup sequence: rays, picture thumbnail, stars one by one, coin count-up, coins fly to the
   HUD pill, buttons. Fail: shake-in card, near-miss bar, a "Continue?" row with a 10 s draining ring
   (its own row above the continue buttons since 2026-12-05), Continue buttons.
-- Home top bar: **Album (L11), Daily Gift (L31), Spool Shop (L51)** are always shown; before their level they
+- Home top bar: **Daily Gift (L6), Album (L11), Shop (L16)**, and the ROOM button (L9), are always shown; before their level they
   are greyed with a padlock + "Lv n" tag, and a tap shows a linen bubble (`showLockTip`: name, teaser,
   "Opens at level n"), so players see what is coming (owner request 2026-12-05).
 - Level banner: "LEVEL n" + **"What will it be?"** on a level not finished yet (the picture stays a
@@ -716,13 +643,13 @@ locked, low-opacity props + clouds (seeded placement), own momentum scroller.
   buttons carry a sewn seam (dashed `outline` inset), small buttons are wooden blocks, close = red
   sewing button, coin pill = navy felt with a green "+", booster tray = wooden shelf. Rewarded buttons
   use `.btn-ad` (purple + video icon). The map's level nodes are deliberately unchanged (owner likes them).
-- **Hearts** (2026-12-04, `arrowGame.js` MAX_HEARTS = 3, HEART_LEVEL = 3): from level 3 every level starts
+- **Hearts** (2026-12-04, `arrowGame.js` MAX_HEARTS = 3, level from Tuning `unlocks.hearts` = 8): from level 8 every level starts
   with 3 hearts (HUD `#hudHearts`; level name, progress thread and hearts share one stitched linen card). Tapping a blocked rope costs one when it
   bumps (`bonk.costHeart` → `loseHeart()`); a stitched pair costs one. Last heart: warning toast + the Hint
   booster pulses. 0 hearts → `failReason = 'hearts'` → fail screen "OUT OF HEARTS!" with "+3 ❤" for a
   video (placement `continue`) or coins; `continueAfterFail` refills hearts instead of adding a pin.
-  One-time intro popup `#modalHearts` (`save.seen.hearts`) in the intro queue. Solver/levels unaffected
-  (hearts only punish wrong taps).
+  Taught once by the hands-on lesson (`startHeartLesson`, see §0). The solver ignores hearts, except
+  `beginnerOutcome` (level check).
 - Level-start banner = navy felt ribbon; canvas toasts (`drawToast`) are stitched pills: linen (`big`,
   level names), navy (info), red (`kind: 'warn'`, or text about hearts / not enough / max). The NEXT
   holder strip above the holders is a stitched linen tag with outlined mini holders.
@@ -774,8 +701,8 @@ locked, low-opacity props + clouds (seeded placement), own momentum scroller.
 - Game pauses + mutes on `visibilitychange`; Esc toggles pause.
 
 ### Release builds (HSCore submodule, added 2026-12-03)
-`HSCore/` is a git submodule (https://github.com/MRSDPY/HSCoreJS, tracking its `release` branch, now
-1.0.0). This game uses **only its build system**, configured in `hscore.config.js`:
+`HSCore/` is a git submodule (https://github.com/MRSDPY/HSCoreJS, now on `develop`): runtime (platform, ads, privacy, analytics, billing,
+Meta, Remote Config) and build system, configured in `hscore.config.js`:
 ```powershell
 S:\AndroidDev\node\node.exe HSCore\tools\build.js all
 ```
@@ -785,8 +712,8 @@ Each build injects that portal's SDK `<script>` first in `<head>` plus
 `window.HSCORE_BUILD = { platform, release: true }`, drops `assets/js/debugMenu.js`, shrinks WAVs to
 22 kHz, and copies ONLY the files listed in `build.copy` (≈4 MB; legacy files, backups and tools stay
 out). **Add any new runtime file to `build.copy`**, or the build will miss it.
-- HSCore runtime files used: `HSCore/js/{hscore,platform,ads}.js` + `HSCore/css/hscore.css` (ad cover and
-  dev mock ad; every class `hs-`). They are in `build.copy`. Never edit files inside `HSCore/`.
+- The HSCore runtime files the game loads are the `HSCore/` script tags in `index.html` + `HSCore/css/hscore.css` (classes `hs-`); they are
+  in `build.copy`. Never edit files inside `HSCore/`.
 - **Android app** (Capacitor 8, set up 2026-12-03 with `init.js --android`): `android/`,
   `capacitor.config.json` (webDir `dist/android`), `package.json` (Capacitor deps + `hs:*` scripts).
   `appId` = `com.hitsquare.tugspool` — **FINAL** (2026-12-04; also the iOS bundle id). It can never
@@ -797,7 +724,7 @@ out). **Add any new runtime file to `build.copy`**, or the build will miss it.
   HSCore\tools\android.cmd assembleDebug
   ```
   → `android/app/build/outputs/apk/debug/app-debug.apk` (`installDebug` = build + install on a phone,
-  `bundleRelease` = Play .aab, needs a signing key first). First `npm install` after cloning, with
+  `bundleRelease assembleRelease` = signed Play .aab + .apk; always also the debug symbols zip, §0). First `npm install` after cloning, with
   `$env:npm_config_cache='S:\AndroidDev\npm-cache'` (owner OK: follow HSCore's own paths; never edit
   files inside `HSCore/`). HSCore's tools use `S:\AndroidDev\{node,Gradle,AndroidUser,npm-cache}`.
 - **App icon** (2026-12-05, replaced the 2026-12-04 one): `store/icon/icon.html?v=k` (default): one wooden
@@ -818,11 +745,9 @@ out). **Add any new runtime file to `build.copy`**, or the build will miss it.
   (`store/play/feature.html`, redone 2026-12-04 after the owner disliked the icon-art version: real Octopus board + holders cut from the game canvas (`raw/feature-*.png`, `FEATURE_BOARDS`) → rope arrow → the revealed picture card, plus a row of real finished pictures; `node tools/storeArt.mjs --feature` re-does only this). Upload list: ASO_RESEARCH §16; full Play Console checklist: `store/play/PLAY_CONSOLE_SETUP.md`.
   Headless captures can come out as repeated tiles: the script captures via an explicit clip and
   retries any image that looks tiled.
-- **Ads** — since 2026-12-08 the app's network is **Yodo1 MAS** (`ads.provider: "yodo1"`, `ads.yodo1.appKeyAndroid`,
-  plugin `HSCore/plugins/ads-yodo1`, guide `HSCore/docs/ads.md`); the manifest `APPLICATION_ID` is MAS's AdMob
-  app id. The owner's old AdMob units stay in `ads.admob` but are unused. Switching network again: change
-  `ads.provider`, fill its block, `node HSCore/tools/setup.js`, `npm install`, `npx cap sync android`.
-  Banner waits for the privacy flow (HSCore.Ads does that).
+- **Ads**: AdMob in the app, state and rules in §0 "Ads and consent", guide `HSCore/docs/ads.md`. Switching network: change `ads.provider`,
+  fill its block, `node HSCore/tools/setup.js`, `npm install`, `npx cap sync android`. The banner waits for the privacy flow
+  (HSCore.Ads does that).
   - Interstitials: Next Level, Retry, Map-from-win, from level 6 (`minLevel: 6`), no other pacing since
     2026-12-08 (owner). Portals pace their own.
   - Banner (`assets/js/adBanner.js` → `HSCore.Ads.showBanner` / `hideBanner`, `ads.banner`): home + map
@@ -863,8 +788,7 @@ still applies in US states with an age law), `analytics`, `crashlytics`.
 - Testing: DBG panel "Reset privacy" / "Privacy state" / "Crashlytics: test error"; in the config (dev builds
   only) `privacy.ump.debugGeography: "EEA"` or `privacy.storeAge: { debug: { status: "SHARED", ageLower: 13,
   ageUpper: 15 } }`; clear both before release. Events print to the console in dev builds.
-- `tools/e2e.mjs` accepts the Terms popup on first launch. Its L29 360x640 / 844x390 cell-size checks fail
-  (13 / 12 px < 15), also before this change.
+- `tools/e2e.mjs` accepts the Terms popup on first launch. 
 
 ### Remote Config (HSCore develop `4ec6363`, added 2026-12-09)
 Guide: `HSCore/docs/remote-config.md`. Plugin `@capacitor-firebase/remote-config` 8.4+, `hscore.config.js`
@@ -874,7 +798,7 @@ Guide: `HSCore/docs/remote-config.md`. Plugin `@capacitor-firebase/remote-config
 A remote value is used only if it has the default's type; numbers clamped (>= 0, levels >= 1, `*Mult` <= 10).
 JSON to paste: `store/firebase/remote-config-prod.json` (= defaults; the parameter's default value) and
 `remote-config-dev.json` (condition "Dev builds": custom signal `hs_env` = `dev`; dev server + *Debug APKs).
-- `game.unlocks` hearts 3, album 11, goldAlbum 81, daily 6, skins 16, holders 25, room 9 (level REACHED, i.e.
+- `game.unlocks` hearts 8, album 11, goldAlbum 81, daily 6, skins 16, holders 25, room 9 (level REACHED, i.e.
   save.level). Album / gold album / daily / skins / holders are **sticky**: `save.seen.unl_<name>` once
   reached, and on the first launch with Remote Config (`seen.unl_v1`) everything a player had under the
   built-in levels is marked. So raising a level never takes a feature away from anyone.
@@ -924,8 +848,7 @@ builds since version code 6 (`build.dropScripts`).
 - Emoji world icons render differently per OS.
 - Flying ropes keep their old paths if the screen rotates mid-flight (cosmetic).
 - One unexplained debug-panel exception was seen once in `refreshInfo()` and never reproduced.
-- Ideas: more worlds/levels (phase 1 targets 100), rope gloss shader, tutorial hand on level 1,
-  cloud save, rating prompt, analytics. (Done since: rewarded ads on fail, daily reward, album.)
+- Ideas: more worlds after 100, star chest every 30★, rope gloss shader, board / pin / background skins.
 
 ---
 

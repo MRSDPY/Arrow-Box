@@ -473,6 +473,46 @@
     return wins / trials;
   }
 
+  // The casual player again, but one that also taps blocked ropes: every tap has a `miss` chance to hit one and
+  // cost a heart. casualSuccessRate() cannot see that, and real players failed level 3 almost only on hearts
+  // (2026-12-23). miss 0.16 matches the real level 3. hearts 0 = no hearts on this level.
+  // Returns the share of plays that end in { win, hearts, pins }.
+  function beginnerOutcome(model, trials, rng, opts) {
+    const miss = opts && opts.miss != null ? opts.miss : 0.16;
+    const maxHearts = opts && opts.hearts != null ? opts.hearts : 3;
+    const out = { win: 0, hearts: 0, pins: 0 };
+    for (let t = 0; t < trials; t++) {
+      const st = initialState(model);
+      let hearts = maxHearts;
+      let end = null;
+      while (!end) {
+        if (isWon(model, st)) { end = 'win'; break; }
+        const free = [];
+        let blocked = 0;
+        for (let i = 0; i < model.n; i++) {
+          if (st.removed[i]) continue;
+          if (isFree(model, st, i)) free.push(i); else blocked++;
+        }
+        if (maxHearts > 0 && blocked && rng() < miss) {
+          if (--hearts <= 0) end = 'hearts';
+          continue;
+        }
+        const safe = safeMoves(model, st);
+        if (safe.length) { applyMove(model, st, safe[Math.floor(rng() * safe.length)]); continue; }
+        if (!free.length || st.dock.length >= model.dockSize) { end = 'pins'; break; }
+        let moved = false;
+        while (free.length && !moved) {
+          const k = Math.floor(rng() * free.length);
+          moved = !!applyMove(model, st, free[k]);
+          free.splice(k, 1);
+        }
+        if (!moved) end = 'pins';
+      }
+      out[end]++;
+    }
+    return { win: out.win / trials, hearts: out.hearts / trials, pins: out.pins / trials };
+  }
+
   // Peel layers: layer 0 = free at start, layer k = free once layers < k are gone.
   function peelLayers(model) {
     const st = initialState(model);
@@ -513,6 +553,7 @@
     safeMoves,
     solve,
     casualSuccessRate,
+    beginnerOutcome,
     peelLayers
   };
 });

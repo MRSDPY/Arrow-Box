@@ -153,19 +153,23 @@ phone added as a test device. Consent messages and `app-ads.txt`: still to do.
 ---
 
 ## 8. Release
+**RULE (owner, 2026-12-23): when the owner asks for a version bump and release build, always make all three files: the AAB, the
+APK and the native debug symbols zip (step 4).** The build deletes the old zip, so make it again after every build.
+
 **Making a release build (what is done for every upload):**
-1. Raise `versionCode` by 1 in `hscore.config.js` (Play refuses a version code it already has; keep
-   `version` "1.0.0" until a real feature release).
-2. `HSCore\tools\android.cmd bundleRelease` (setup + web build + `cap sync` + Gradle; signs with the
+1. Raise `versionCode` by 1 in `hscore.config.js` (Play refuses a version code it already has) and `version` for a release
+   with new features or fixes (1.0.3 -> 1.0.4); the same `version` in `package.json` + `package-lock.json`.
+2. `HSCore\tools\android.cmd bundleRelease assembleRelease` (setup + web build + `cap sync` + Gradle, about 1 minute; signs with the
    upload key through `android/keystore.properties`) ->
-   `android/app/build/outputs/bundle/release/app-release.aab`.
+   `android/app/build/outputs/bundle/release/app-release.aab` (Play) and `android/app/build/outputs/apk/release/app-release.apk` (phone).
 3. Check it: `"S:\Android Studio\jbr\bin\jarsigner.exe" -verify <aab>` says "jar verified", and
    `android/app/build.gradle` shows the new `versionCode`.
-4. Optional, clears Play's "native code without debug symbols" warning: zip
-   `android/app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib/<abi>/*.so`
-   as `<abi>/<file>.so` (arm64-v8a, armeabi-v7a, x86, x86_64) into
-   `android/app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip` and upload it on the
-   release (App bundle explorer > Downloads). They are Google's own stripped libraries, so it only removes
+4. **Always:** the debug symbols zip (clears Play's "native code without debug symbols" warning). From the project folder:
+   ```powershell
+   python tools/makeDebugSymbols.py
+   ```
+   -> `android/app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip` (`<abi>/<file>.so` for arm64-v8a, armeabi-v7a,
+   x86, x86_64); it also checks that every library is the same as in the AAB. Upload it on the release (App bundle explorer > Downloads). They are Google's own stripped libraries, so it only removes
    the warning.
 5. Upload to Internal testing, install from the testing link (not sideloaded: Play Age Signals and the
    consent form need a Play install).

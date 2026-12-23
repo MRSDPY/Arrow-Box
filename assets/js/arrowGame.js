@@ -9,8 +9,8 @@
   // With no charges left a booster can be bought with coins.
   const BOOSTERS = {
     hint: { unlock: 1, price: 25, free: 3, icon: '💡', name: 'Hint', text: 'Shows a rope you can pull now.', tip: 'Stuck? Tap it to see a thread you can pull' },
-    cut: { unlock: 4, price: 50, free: 2, icon: '✂️', name: 'Scissors', text: 'Cuts any rope free, even a blocked one.', tip: 'Tap it, then tap any blocked thread' },
-    spool: { unlock: 7, price: 70, free: 2, icon: '🧵', name: '+1 Pin', text: 'Adds one more pin to the dock, so one more rope can wait there.', tip: 'Pins almost full? Tap it for one more pin' },
+    cut: { unlock: 6, price: 50, free: 2, icon: '✂️', name: 'Scissors', text: 'Cuts any rope free, even a blocked one.', tip: 'Tap it, then tap any blocked thread' },
+    spool: { unlock: 4, price: 70, free: 2, icon: '🧵', name: '+1 Pin', text: 'Adds one more pin to the dock, so one more rope can wait there.', tip: 'Pins almost full? Tap it for one more pin' },
     reveal: { unlock: 12, price: 35, free: 2, icon: '👁️', name: 'Reveal', text: 'Shows the color of every "?" rope.', tip: 'Tap it to see the color of every "?" thread' },
     magnet: { unlock: 41, price: 90, free: 2, icon: '🧲', name: 'Magnet', text: 'Fills the first holder with ropes of its color. It can take blocked ropes too.', tip: 'Tap it to fill a holder in one go' },
     shuffle: { unlock: 71, price: 80, free: 2, icon: '🔀', name: 'Shuffle', text: 'Mixes up the colors of the ropes on the board. You can always still win after it.', tip: 'Tap it to mix up the thread colors' }
@@ -18,11 +18,11 @@
   // Booster unlock / price / free charges, the hearts level, start coins, continue price and the level
   // reward can come from Remote Config (assets/js/remoteTuning.js, defaults there = the values above);
   // applyTuning() writes them into BOOSTERS.
-  // Hearts: from the hearts level (Tuning unlocks.hearts, 3) on, tapping a blocked rope costs a heart.
+  // Hearts: from the hearts level (Tuning unlocks.hearts, 8) on, tapping a blocked rope costs a heart.
   const MAX_HEARTS = 3;
   const MAX_EXTRA_SPOOLS = 3;
   const T = (path, fb) => (global.Tuning ? global.Tuning.get(path) : fb);
-  const heartLevel = () => T('unlocks.hearts', 3);
+  const heartLevel = () => T('unlocks.hearts', 8);
   const startCoins = () => T('economy.startCoins', 100);
   const continuePrice = (n) => T('economy.continuePrice', 60) + n * T('economy.continueStep', 30);
   function levelReward(level) {
@@ -384,14 +384,6 @@
           this.showLevelBanner();
           this.showBoosterTip(bannerNow ? (this.transitioning ? 2900 : 2200) : 350);
         }
-      });
-
-      $('btnHeartsOk').addEventListener('click', () => {
-        this.sound.play('button');
-        $('modalHearts').classList.remove('open');
-        this.pulseBooster('hint', 3500);
-        if (this.unlockQueue && this.unlockQueue.length) this.showNextUnlock();
-        else this.showLevelBanner();
       });
 
       $('btnMechanicOk').addEventListener('click', () => {
@@ -886,6 +878,7 @@
     onBoosterButton(key) {
       // level 1 walk-through: no boosters yet (Hint would cost coins, and free ones come right after it)
       if (this.tutorialActive()) { if (this.state.tut === 'tap') this.coachTapStep(false, true); return; }
+      if (this.heartLessonOn()) { this.heartLessonPoint(true); return; } // the hearts lesson runs first (a few seconds)
       const s = this.state;
       if (!s || s.status !== 'playing') return;
       this.sound.play('button');
@@ -1089,15 +1082,13 @@
       const walk = this.tutorialActive();
       this.unlockQueue = mech.map((k) => ({ mech: k })).concat(
         Object.keys(BOOSTERS).filter((k) => !walk && level >= BOOSTERS[k].unlock && !this.save.seen[k]).map((k) => ({ booster: k })));
-      if (level >= heartLevel() && !this.save.seen.hearts) this.unlockQueue.push({ hearts: true });
       this.showNextUnlock();
     }
 
     // true while any pre-play intro popup is open
     introOpen() {
       return document.getElementById('modalBooster').classList.contains('open') ||
-        document.getElementById('modalMechanic').classList.contains('open') ||
-        document.getElementById('modalHearts').classList.contains('open');
+        document.getElementById('modalMechanic').classList.contains('open');
     }
 
     showMechanicIntro(key) {
@@ -1134,13 +1125,6 @@
       if (!this.unlockQueue || this.unlockQueue.length === 0) return;
       const item = this.unlockQueue.shift();
       if (item.mech) return this.showMechanicIntro(item.mech);
-      if (item.hearts) {
-        this.save.seen.hearts = true;
-        this.persistSave();
-        document.getElementById('modalHearts').classList.add('open');
-        this.sound.play('popup');
-        return;
-      }
       const key = item.booster;
       const cfg = BOOSTERS[key];
       this.save.seen[key] = true;
@@ -1384,6 +1368,9 @@
       if (this.tutorialActive()) {
         const token = this.levelToken;
         setTimeout(() => { if (this.levelToken === token) this.startTutorial(); }, this.transitioning ? 2300 : 1600);
+      } else if (this.heartLessonDue()) {
+        const token = this.levelToken;
+        setTimeout(() => { if (this.levelToken === token) this.startHeartLesson(); }, this.transitioning ? 2300 : 1600);
       }
     }
 
@@ -1462,10 +1449,13 @@
         // Slide forward until the tip touches the blocking rope, then spring back
         this.startBonk(a, Math.max(cell * 0.15, (blocked.steps - 0.52) * cell), blocked.arrow);
         a.bonk.button = blocked.button || null;
-        a.bonk.costHeart = !!s.heartsOn;
+        a.bonk.costHeart = !!s.heartsOn && !this.heartLessonOn();
+        a.bonk.lesson = s.tut === 'heart-try';
         if (a !== arrow) { this.startBonk(arrow, cell * 0.12, null); this.stitchTug(arrow); }
         s.badTaps = (s.badTaps | 0) + 1;
         if (s.tut === 'tap') this.coachTapStep(true);
+        else if (s.tut === 'heart-try') this.coach.hide('heart-try');
+        else if (s.tut === 'heart-free') this.heartLessonPoint(true);
         return;
       }
       s.moves++;
@@ -1557,6 +1547,7 @@
       s.badTaps = 0;
       if (this.coach && (this.coach.current === 'nudge' || this.coach.current === 'hint-use')) this.coach.hide();
       if (s.tut === 'tap') this.tutorialHolders();
+      else if (s.tut === 'heart-free') this.finishHeartLesson();
 
       const layout = this.renderer.layout;
       const live = this.liveColor(arrow);
@@ -2610,6 +2601,14 @@
       const s = this.state;
       if (this.tutorialActive() && !s.tut) this.startTutorial(); // tapped before the hand was there: show it now
       if (this.tutorialActive() && !s.tut) return false;         // (a popup is still open)
+      if (this.heartLessonDue() && !s.tut) { this.startHeartLesson(); return !this.heartLessonDue(); }
+      if (s.tut === 'heart-show') return false;                  // the heart is breaking: look, don't tap
+      if (s.tut === 'heart-try') {
+        if (arrow.id === s.lessonId) return true;
+        this.heartLessonPoint(true);
+        this.sound.play('toggle', 0.6);
+        return false;
+      }
       if (s.tut !== 'tap' || s.hintArrowId == null || arrow.id === s.hintArrowId) return true;
       const a = s.arrows.find((q) => q.id === s.hintArrowId && !q.removing);
       if (!a) return true;
@@ -2672,6 +2671,119 @@
       }
     }
 
+    // First level with hearts: learn them by doing, not from a popup nobody reads (owner, 2026-12-23: 68 of 70
+    // fails on the old hearts level were lost hearts). Hand on a blocked thread -> it bumps and a heart really
+    // breaks -> the heart comes back (practice) -> hand on a free thread. Costs nothing; repeats until finished.
+    // Players who only ever saw the old popup get it too, unless they are already past this level.
+    heartLessonDue() {
+      const s = this.state;
+      return !!(this.coach && s && s.heartsOn && !this.save.seen.heart_try &&
+        (!this.save.seen.hearts || this.save.level <= heartLevel()));
+    }
+
+    heartLessonOn() {
+      const t = this.state && this.state.tut;
+      return t === 'heart-try' || t === 'heart-show' || t === 'heart-free';
+    }
+
+    startHeartLesson() {
+      const s = this.state;
+      if (!this.heartLessonDue() || s.status !== 'playing' || s.tut) return;
+      if (document.querySelector('.overlay.open')) {
+        const token = this.levelToken;
+        clearTimeout(this.heartLessonTimer);
+        this.heartLessonTimer = setTimeout(() => { if (this.levelToken === token) this.startHeartLesson(); }, 500);
+        return;
+      }
+      // the clearest example: a rope (not a pair) with another rope right in front of it, and room for the
+      // hand (it hangs below the tail, so no other rope should lie there)
+      const taken = new Set();
+      for (const a of s.arrows) if (!a.removing) for (const [r, c] of a.cells) taken.add(r + ',' + c);
+      let best = null, bestScore = Infinity;
+      for (const a of s.arrows) {
+        if (a.removing || a.bonk || a.hidden || a.partner != null) continue;
+        const b = this.findBlocker(a);
+        if (!b || !b.arrow || b.arrow === a) continue;
+        const [r, c] = a.cells[0];
+        const under = (taken.has((r + 1) + ',' + c) ? 1 : 0) + (taken.has((r + 1) + ',' + (c + 1)) ? 1 : 0);
+        const score = b.steps * 2 + under * 3;
+        if (score < bestScore) { best = a; bestScore = score; }
+      }
+      if (!best || !s.arrows.some((a) => this.canLaunch(a))) return this.finishHeartLesson(true);
+      this.coach.hide();
+      s.lessonId = best.id;
+      s.hintArrowId = null;
+      s.tut = 'heart-try';
+      this.heartLessonPoint(false);
+      if (this.platform) this.platform.track('heart_lesson', { step: 'start', level: s.level });
+    }
+
+    // the hand of the current step; again = the player tapped something else
+    heartLessonPoint(again) {
+      const s = this.state;
+      const bubbleBottom = () => { const L = this.renderer.layout; return L ? this.viewPt(0, L.board.y + 4).y : 0; };
+      if (s.tut === 'heart-try') {
+        this.coach.show({
+          id: 'heart-try', at: this.coachArrowAt(s.lessonId), side: 'above', bubbleBottom,
+          title: again ? 'Tap this one first' : 'This thread is blocked', text: 'Another one is in its way. Tap it to see what happens'
+        });
+      } else if (s.tut === 'heart-free') {
+        const live = s.arrows.filter((q) => !q.removing && !q.bonk);
+        const a = live.find((q) => this.canLaunch(q) && this.allToBoxes(q)) || live.find((q) => this.canLaunch(q));
+        if (!a) return;
+        s.hintArrowId = a.id;
+        this.coach.show({
+          id: 'heart-free', at: this.coachArrowAt(a.id), side: 'above', bubbleBottom,
+          title: again ? 'That one is blocked too' : 'Now tap a free one', text: 'Nothing is in front of its arrow, so your hearts are safe'
+        });
+      }
+    }
+
+    coachHeartsAt() {
+      return () => {
+        const el = document.getElementById('hudHearts');
+        if (!el || !el.offsetParent) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height };
+      };
+    }
+
+    // the practice tap hit its blocker: break a heart for show, explain it right there, then give it back
+    heartLessonHit() {
+      const s = this.state, token = this.levelToken;
+      s.tut = 'heart-show';
+      s.hearts = MAX_HEARTS - 1;
+      this.updateHeartsUI(s.hearts);
+      this.sound.play('fail', 0.35);
+      if (this.platform) this.platform.haptic('error');
+      this.coach.show({
+        id: 'heart-show', at: this.coachHeartsAt(), hand: false, frame: true, side: 'below', ttl: 3.6,
+        title: 'A blocked tap breaks a heart', text: 'Lose all 3 and the level ends. That was practice, so you get it back!',
+        onHide: () => {
+          if (this.levelToken !== token || s.tut !== 'heart-show') return;
+          s.hearts = MAX_HEARTS;
+          this.updateHeartsUI();
+          s.tut = 'heart-free';
+          if (this.screen !== 'game' || s.status !== 'playing') return;
+          this.sound.play('boxClear', 0.6);
+          const r = this.coachHeartsAt()();
+          if (r && global.UiFx) { const p = global.UiFx.at(document.getElementById('hudHearts')); global.UiFx.sparkles(p.x, p.y, { count: 8, radius: 34, size: 12 }); }
+          setTimeout(() => { if (this.levelToken === token && s.tut === 'heart-free') this.heartLessonPoint(false); }, 350);
+        }
+      });
+    }
+
+    finishHeartLesson(skipped) {
+      const s = this.state;
+      s.tut = null;
+      s.badTaps = 0;
+      this.save.seen.heart_try = true;
+      this.save.seen.hearts = true;
+      this.persistSave();
+      this.coach.hide('heart-free');
+      if (this.platform) this.platform.track('heart_lesson', { step: skipped ? 'skipped' : 'done', level: s.level });
+    }
+
     // The first time a rope ever parks on a pin, say why (and that it moves on later)
     coachFirstPin() {
       const s = this.state;
@@ -2691,7 +2803,7 @@
       setTimeout(() => {
         const s = this.state;
         if (this.levelToken !== token || !s || s.status !== 'playing') return;
-        if (this.introOpen() || document.querySelector('.overlay.open')) { this.showBoosterTip(600); return; }
+        if (this.introOpen() || document.querySelector('.overlay.open') || s.tut) { this.showBoosterTip(600); return; }
         const key = this.boosterTips.shift();
         if (!key) return;
         const cfg = BOOSTERS[key];
@@ -2882,7 +2994,8 @@
       if (!bk.hit && bk.t >= bk.tOut) {
         bk.hit = true;
         this.sound.play('bonk');
-        if (bk.costHeart) this.loseHeart();
+        if (bk.lesson) this.heartLessonHit();
+        else if (bk.costHeart) this.loseHeart();
         if (bk.blocker) {
           s.blockerArrowId = bk.blocker.id;
           s.blockerFlash = 1;

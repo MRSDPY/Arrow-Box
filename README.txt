@@ -36,8 +36,8 @@ Boosters & coins
 ----------------
 - Coins: start with 100, earn coins for each level (replays pay less).
 - Hint (unlocks at level 1): shows a rope that is safe to pull.
-- Scissors (level 4): cut any rope free, even when blocked.
-- +1 Pin (level 7): one more dock pin for this level.
+- +1 Pin (level 4): one more dock pin for this level.
+- Scissors (level 6): cut any rope free, even when blocked.
 - Reveal (level 12): shows the colors of all mystery ropes.
 - Each booster comes with free uses when it unlocks; afterwards it costs coins.
 - Failed? "+1 PIN" continues the level for coins.

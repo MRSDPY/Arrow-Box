@@ -81,7 +81,7 @@ const FEATURE_BOARDS = [
 function seedSave() {
   const stars = {};
   for (let n = 1; n <= 40; n++) stars[n] = n % 7 === 0 ? 2 : 3;
-  const seen = { hint: 1, cut: 1, spool: 1, reveal: 1, magnet: 1, shuffle: 1, hearts: true, tut1: true, tut_pin: true, hg_v1: true, skins: true, holderSkins: true };
+  const seen = { hint: 1, cut: 1, spool: 1, reveal: 1, magnet: 1, shuffle: 1, hearts: true, heart_try: true, tut1: true, tut_pin: true, hg_v1: true, skins: true, holderSkins: true };
   for (const k of ['spin', 'daily', 'album', 'skins', 'holders', 'room']) seen['hgd_' + k] = seen['hgp_' + k] = true;
   // Sewing Room with everything but one item, in mixed colors
   const own = {}, use = {};

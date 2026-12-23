@@ -22,6 +22,7 @@ const Solver = require('../assets/js/arrowSolver.js');
 const ROOT = path.join(__dirname, '..');
 const LEVELS_PATH = path.join(ROOT, 'assets/Data/levels.json');
 const ORDER_PATH = path.join(ROOT, 'assets/Data/levelOrder.json');
+const HEARTS_FROM = 8; // keep equal to unlocks.hearts in assets/js/remoteTuning.js
 const COLORS = ['mint', 'pink', 'purple', 'orange', 'blue', 'yellow'];
 
 // '#' = cell that is part of the object
@@ -348,8 +349,9 @@ const PLAN = [
   { shape: 'Gem', k: 2, A: 2, len: [2, 3], rate: [0.97, 1] },
   { shape: 'Heart', k: 3, A: 2, len: [2, 3], rate: [0.93, 1] },
   { shape: 'Mushroom', k: 3, A: 2, len: [2, 3], rate: [0.86, 0.97] },
-  { shape: 'Fish', k: 3, A: 2, len: [2, 3], rate: [0.82, 0.94] },
-  { shape: 'Apple', k: 4, A: 2, len: [2, 3], rate: [0.62, 0.78], tag: 'hard' },
+  // L4 + L5: extra pins while players still learn the dock (2026-12-23, most real fails were full pins)
+  { shape: 'Fish', k: 3, A: 2, len: [2, 3], rate: [0.82, 0.94], dock: 7 },
+  { shape: 'Apple', k: 4, A: 2, len: [2, 3], rate: [0.62, 0.78], tag: 'hard', dock: 6 },
   { shape: 'House', k: 3, A: 2, len: [2, 3], rate: [0.86, 0.97] },
   { shape: 'IceCream', k: 4, A: 3, len: [2, 3], rate: [0.78, 0.9] },
   { shape: 'Cat', k: 4, A: 2, len: [2, 3], rate: [0.72, 0.86] },
@@ -968,6 +970,8 @@ function checkFile() {
   const data = JSON.parse(txt);
   let bad = 0;
   const rng = mulberry32(42);
+  const begRng = mulberry32(43);
+  const hardEarly = [];
   for (const lv of data.levels) {
     const model = Solver.buildModel(lv);
     const sol = Solver.solve(model, null, { budget: 200000 });
@@ -983,16 +987,22 @@ function checkFile() {
     const consistent = Object.keys(counts).every((c) => q[c] && counts[c] <= q[c]) &&
       Object.keys(q).every((c) => { deficit += q[c] - (counts[c] || 0); return (counts[c] || 0) <= q[c]; }) && deficit === rb;
     const rate = Solver.casualSuccessRate(model, 400, rng);
+    // same level for a beginner who also taps blocked ropes (hearts from HEARTS_FROM on)
+    const num = Number(lv.levelId.replace(/\D/g, ''));
+    const beg = Solver.beginnerOutcome(model, 400, begRng, { hearts: num >= HEARTS_FROM ? 3 : 0 });
+    if (num <= 10 && beg.win < 0.3) hardEarly.push(num);
     const ok = sol.solved && consistent;
     if (!ok) bad++;
     console.log(
       (ok ? 'OK  ' : 'BAD ') + lv.levelId.padEnd(9) + (lv.name || '').padEnd(10) +
       ' arrows=' + String(lv.arrows.length).padStart(2) + ' colors=' + colors + ' holders=' + lv.activeBoxCount +
       ' dock=' + lv.dockSize + ' minDock=' + minDock(lv) + ' casualWin=' + (rate * 100).toFixed(0).padStart(3) + '%' +
+      ' beginner=' + (beg.win * 100).toFixed(0).padStart(3) + '% (hearts ' + (beg.hearts * 100).toFixed(0) + ' pins ' + (beg.pins * 100).toFixed(0) + ')' +
       ' hidden=' + lv.arrows.filter((a) => a.hidden).length + (rb ? ' rainbow=' + rb : '') + (lv.buttons ? ' buttons=' + lv.buttons.length : '') + (lv.boxLocks ? ' locks=' + lv.boxLocks.filter((n) => n).join('/') : '') + (lv.pairs ? ' pairs=' + lv.pairs.length : '') + (lv.pulleys ? ' pulleys=' + lv.pulleys.length : '') + (lv.arrows.some((a) => a.cham) ? ' cham=' + lv.arrows.filter((a) => a.cham).length : '') + (lv.boxCaps ? ' caps=' + lv.boxCaps.join('') : '') +
       ' len=' + Math.min(...lv.arrows.map((a) => a.cells.length)) + '-' + Math.max(...lv.arrows.map((a) => a.cells.length)) + (lv.tag ? ' [' + lv.tag + ']' : '')
     );
   }
+  if (hardEarly.length) console.log('WARNING: beginners win under 30% on early level(s) ' + hardEarly.join(', '));
   console.log(bad ? bad + ' bad level(s)' : 'all ' + data.levels.length + ' levels solvable');
   process.exitCode = bad ? 1 : 0;
 }

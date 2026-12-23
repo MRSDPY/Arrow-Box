@@ -1041,13 +1041,6 @@
     .hud-hearts i { display: block; line-height: 0; }
     .hud-hearts i.beat { animation: heartBeat 0.9s ease-in-out infinite; }
     @keyframes heartBeat { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.25); } 40% { transform: scale(1); } 60% { transform: scale(1.15); } }
-    .hearts-art { display: flex; justify-content: center; gap: 6px; margin: 4px 0 12px; }
-    .hearts-art svg { width: 52px; height: 52px; fill: #FF4D6D; stroke: #7A0E26; stroke-width: 1.8; filter: drop-shadow(0 4px 0 rgba(122,14,38,0.35)); }
-    .hearts-art i { align-self: flex-start; line-height: 0; animation: heartBeat 1.4s ease-in-out infinite; }
-    .hearts-art i:nth-child(2) { animation-delay: -0.3s; }
-    .hearts-art i:nth-child(2) svg { width: 62px; height: 62px; }
-    .hearts-art i:nth-child(3) { animation-delay: -0.6s; }
-    .modal-card p.hearts-tip { margin-top: -10px; font-size: 15px; }
     .booster.pulse .b-ring { animation: boosterPulse 0.9s ease-in-out infinite; }
 
     /* game HUD: level name, progress thread and hearts in ONE stitched linen card (was three loose rows) */
@@ -1693,16 +1686,6 @@
     </div>
 
     <!-- Hearts intro (first level with hearts) -->
-    <div id="modalHearts" class="overlay">
-      <div class="modal-card">
-        <div class="ribbon red shine">HEARTS!<i class="ribbon-sheen"></i></div>
-        <div class="hearts-art"><i><svg><use href="#i-heart"/></svg></i><i><svg><use href="#i-heart"/></svg></i><i><svg><use href="#i-heart"/></svg></i></div>
-        <p>If you tap a <b>blocked rope</b>, you lose a heart. Lose all <b>3 hearts</b> and the level ends.</p>
-        <p class="hearts-tip">Not sure which rope is free? Use a <b>💡 Hint</b>.</p>
-        <button id="btnHeartsOk" class="btn-primary">GOT IT</button>
-      </div>
-    </div>
-
     <!-- Picture Album Modal (assets/js/albumBook.js) -->
     <div id="modalAlbum" class="overlay">
       <div class="modal-card album-card">

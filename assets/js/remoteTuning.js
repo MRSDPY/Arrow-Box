@@ -18,12 +18,12 @@
     // Level the player must have REACHED (save.level = highest level unlocked; album 11 = after finishing 10).
     // Album / daily gift / skin shop / holder skins stay unlocked once a player had them: raising a level
     // remotely only affects players who have not got there yet (arrowGame.js featureUnlocked).
-    unlocks: { hearts: 3, album: 11, goldAlbum: 81, daily: 6, skins: 16, holders: 25, room: 9 },
+    unlocks: { hearts: 8, album: 11, goldAlbum: 81, daily: 6, skins: 16, holders: 25, room: 9 },
     // unlock = level it opens at (a booster the player already got stays), price = coins, free = charges at unlock
     boosters: {
       hint: { unlock: 1, price: 25, free: 3 },
-      cut: { unlock: 4, price: 50, free: 2 },
-      spool: { unlock: 7, price: 70, free: 2 },
+      cut: { unlock: 6, price: 50, free: 2 },
+      spool: { unlock: 4, price: 70, free: 2 },
       reveal: { unlock: 12, price: 35, free: 2 },
       magnet: { unlock: 41, price: 90, free: 2 },
       shuffle: { unlock: 71, price: 80, free: 2 }
