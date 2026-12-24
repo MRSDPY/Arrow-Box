@@ -12,7 +12,7 @@
       "magnet": { "unlock": 41, "price": 90, "free": 2 },
       "shuffle": { "unlock": 71, "price": 80, "free": 2 }
     },
-    "offline": { "maxLevel": 20 },
+    "offline": { "maxLevel": 6 },
     "coach": { "idleSec": 20, "badTaps": 3, "maxNudges": 2, "minLevel": 2 },
     "guide": { "enabled": true, "spinLevel": 4, "freeSkin": "silk" },
     "features": { "luckySpin": true, "freeCoins": true, "iap": true, "room": true },

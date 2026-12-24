@@ -804,10 +804,10 @@ JSON to paste: `store/firebase/remote-config-prod.json` (= defaults; the paramet
   built-in levels is marked. So raising a level never takes a feature away from anyone.
 - `game.boosters.<key>` unlock / price / free (`applyTuning()` writes them into BOOSTERS; a booster already
   received stays, `save.seen[key]`).
-- `game.offline.maxLevel` **20**: Android app (+ dev builds) with no internet (`navigator.onLine`): a level
+- `game.offline.maxLevel` **6** (was 20 until 1.0.4; same value in the console): Android app (+ dev builds) with no internet (`navigator.onLine`): a level
   above it does not start, popup `#modalOffline` (Try again; continues by itself on the `online` event).
   Negative = every level offline, 0 = none. Checked at every level start (Play, Next, Retry, Restart, map
-  node, first launch), never during a level. First launch with no internet ever = built-in 20.
+  node, first launch), never during a level. First launch with no internet ever = built-in 6.
 - `game.features` luckySpin / freeCoins (whole home features, body classes `rc-no-*`). A single rewarded
   placement off: HSCore `dailyCaps { "<placement>": 0 }` (coins, spin, booster, startBoost, multiplier,
   continue, daily): the game already hides an offer with 0 left.

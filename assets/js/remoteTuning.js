@@ -9,7 +9,7 @@
 //   Tuning.DEFAULTS                    -> the built-in values (also the prod JSON to paste in the console)
 //
 // The JSON in the console (every key optional, see HANDOVER "Remote Config"):
-//   { "game": { "unlocks": { "album": 11 }, "offline": { "maxLevel": 20 }, ... },
+//   { "game": { "unlocks": { "album": 11 }, "offline": { "maxLevel": 6 }, ... },
 //     "banner": {...}, "interstitial": {...}, "dailyCaps": {...} }   <- HSCore reads these three itself
 (function (global) {
   'use strict';
@@ -30,7 +30,7 @@
     },
     // Android app only: with no internet a level up to maxLevel can start; past it the player is asked to
     // go online. Negative = every level offline, 0 = none.
-    offline: { maxLevel: 20 },
+    offline: { maxLevel: 6 },
     // In-game coach (assets/js/coach.js): "Stuck? Try a Hint" after idleSec seconds with no rope sent, or after
     // badTaps blocked taps in a row; at most maxNudges a level, from minLevel (0 = nudge off).
     coach: { idleSec: 20, badTaps: 3, maxNudges: 2, minLevel: 2 },

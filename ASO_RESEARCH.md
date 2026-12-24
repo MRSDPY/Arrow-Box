@@ -320,7 +320,7 @@ Play one quick level on a break, or relax with a whole world in the evening. If 
 
 Pull your first rope and see which picture is hiding inside!
 ```
-Do not claim "offline" / "no wifi": levels above 20 need internet (`offline.maxLevel`). Do not write "no penalty": from level 3
+Do not claim "offline" / "no wifi": levels above 6 need internet (`offline.maxLevel`). Do not write "no penalty": from level 3
 a wrong tap costs a heart.
 
 ### App Store
