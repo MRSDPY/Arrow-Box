@@ -844,28 +844,48 @@
   // landscape AND portrait 1080p, the opening frame should look like the cover. So: pure gameplay from
   // the first frame, no captions and no end card; the same level as the covers (Octopus) so the video
   // opens like the cover and ends on the picture. Render: node tools/makePromo.mjs crazygames
+  // Plays when someone points at the cover (244 px wide). CrazyGames' tips (docs: requirements/game-covers): the cover is the
+  // opening frame, no fast-forwarding (they speed it up a little themselves), no sound, 15-20 s. So: cover -> zoom into a board
+  // that is already being played -> its picture within a few seconds -> a big colourful board, one cut, its picture as the ending.
   async function crazyPreview(D) {
-    const LV = 49; // Octopus, the picture on the CrazyGames covers
-    const T = 18.5; // total length in seconds (inside 15-20)
-    await D.level(LV, { banner: false, reveal: true });
-    D.meta.level = LV;
+    const MIN = 15.6, MAX = 19.6;
+    const play = { move: 0.18, gap: 0.03 };
+    const cover = document.createElement('img');
+    cover.src = 'store/crazygames/cover-' + (window.innerWidth > window.innerHeight ? 'landscape-1920x1080' : 'portrait-800x1200') + '.png';
+    cover.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:50';
+    await D.level(49, { banner: false, reveal: true }); // Octopus
+    D.meta.level = 49;
+    await cover.decode();
+    D.layer.appendChild(cover);
+    await D.wait(0.5); // the board needs one drawn frame before ropes can be skipped
+    const plan = D.plan() || [];
+    D.fastForward(plan.slice(0, Math.max(0, D.ropes().length - 6)));
+    await D.settled();
     await D.rec(null);
     const t0 = performance.now() / 1000;
     const elapsed = () => performance.now() / 1000 - t0;
-    // the whole screen from the first frame (no zoom: the HUD stays in view, like the real game)
+    D.showHand(true);
     D.handStart();
-    await D.playPlan(Infinity, { speed: 1.2, move: 0.22, gap: 0.08, maxTime: 9.5 });
-    // still playing after ~9.5 s: one quick cut so the reveal always fits
-    if (D.game().state.status === 'playing' && D.ropes().length > 7) await D.jumpCut(6);
-    await D.finish({ speed: 1.3, move: 0.2 });
+    const first = D.finish(play); // the first ropes already fly while the cover opens
+    await D.wait(0.4);
+    for (let k = 0; k < 1; k += 1 / 14) {
+      cover.style.transform = 'scale(' + (1 + 0.45 * k * k) + ')';
+      cover.style.opacity = String(1 - k * k);
+      await D.wait(1 / 30);
+    }
+    cover.remove();
+    await first;
     D.showHand(false);
-    await D.wait(2.6); // the picture reveal (the game's own win animation)
-    // then straight into a big colourful board, played until the planned length (no still ending)
+    await D.wait(1.7); // the picture appears (the game's own win animation)
     D.flash('#fff', 0.28);
     await D.level(100, { banner: false, reveal: true }); // Peacock, 6 colours
     D.showHand(true);
-    await D.playPlan(Infinity, { speed: 1.3, move: 0.2, gap: 0.06, maxTime: Math.max(0.5, T - elapsed()) });
-    while (elapsed() < T) await D.wait(1 / 30);
+    await D.playPlan(Infinity, Object.assign({ maxTime: 4.7 }, play));
+    if (D.game().state.status === 'playing' && D.ropes().length > 6) await D.jumpCut(6);
+    await D.finish(play);
+    D.showHand(false);
+    const end = Math.min(MAX, Math.max(MIN, elapsed() + 2));
+    while (elapsed() < end) await D.wait(1 / 30);
     D.stopRecording();
   }
   V['cg-landscape'] = { title: 'CrazyGames preview 16:9 (silent, gameplay only)', group: 'crazygames',

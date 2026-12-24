@@ -155,6 +155,10 @@ async function render(id, landscape, vo) {
   // a video's own CSS size (x 2.5 = output pixels), e.g. view: [432, 648] = 1080x1620 (2:3, CrazyGames portrait)
   if (vo.view) VIEW = { ...VIEW, width: vo.view[0], height: vo.view[1] };
   await cdp('Emulation.setDeviceMetricsOverride', VIEW);
+  // the game's own 16:9 layout is the computer version (body.desk, viewport.js): it needs a mouse, not touch
+  await cdp('Emulation.setTouchEmulationEnabled', native ? { enabled: false } : { enabled: true, maxTouchPoints: 5 });
+  // CrazyGames has no video offers (hscore.config.js crazygames.ads), so its videos show none either
+  if (vo.group === 'crazygames') await cdp('Page.addScriptToEvaluateOnNewDocument', { source: "document.addEventListener('DOMContentLoaded', () => document.body && document.body.classList.add('hs-no-rewarded'))" });
   console.log(`\n▶ ${id} (${FPS} fps${DRAFT ? ', draft' : ''}${land ? ', 16:9' : native ? ', 16:9 game' : ''}${vo.silent ? ', silent' : ''})`);
   const name = id + (LANDSCAPE && !landscape ? '-16x9' : '');
   const dir = path.join(OUT, name + '-frames');

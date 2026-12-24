@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--
   CrazyGames cover images. One page, three layouts: cover.html?f=landscape (1920x1080), ?f=portrait (800x1200),
-  ?f=square (800x800). Rendered by tools/crazyCovers.mjs (headless Edge/Chrome, needs the dev server on :8080).
-  Same art as the Play feature graphic (store/play/feature.html): logo from index.html, a real board
-  (store/play/raw/feature-octopus.png), the picture it reveals drawn by ArrowRenderer.
+  ?f=square (800x800). Render: `node tools/crazyCovers.mjs`.
+  The idea shown first: a rope leaves the board and winds onto a spool. art-board.png / art-holders.png are cut from the
+  real play canvas (level 49 without "?" ropes; holders posed partly full), logo from index.html.
   CrazyGames puts a label in the TOP-LEFT corner ("Show label zone"): keep that corner empty.
 -->
 <html>
@@ -28,7 +28,7 @@
   .glow { border-radius: 50%; background: radial-gradient(circle, rgba(255,250,225,0.55), rgba(255,255,255,0) 62%); }
   .logo { filter: drop-shadow(0 12px 14px rgba(5, 15, 50, 0.45)); }
   .logo svg { display: block; width: 100%; height: auto; overflow: visible; font-family: 'Fredoka', sans-serif; }
-  .holders { clip-path: inset(9% 0 0 0); filter: drop-shadow(0 10px 12px rgba(5, 15, 50, 0.35)); }
+  .holders { filter: drop-shadow(0 18px 18px rgba(5, 15, 50, 0.45)); }
   .board { filter: drop-shadow(0 20px 24px rgba(5, 15, 50, 0.5)); }
   .card {
     box-sizing: border-box; border-radius: 12%; padding: 4.5%;
@@ -48,8 +48,8 @@
   <div class="abs dots"></div>
   <div class="abs rays" id="rays"></div>
   <div class="abs glow" id="glow"></div>
-  <img class="abs holders" id="holders" src="../play/raw/feature-holders.png" alt="">
-  <img class="abs board" id="board" src="../play/raw/feature-octopus.png" alt="">
+  <img class="abs board" id="board" src="art-board.png" alt="">
+  <img class="abs holders" id="holders" src="art-holders.png" alt="">
   <div class="abs card" id="card"><div><canvas id="hero" width="400" height="400"></canvas></div></div>
 
   <!-- twisted-rope arrow: board -> picture -->
@@ -89,21 +89,21 @@
 <script>
   // [left, top, width, rotate°] per element; height follows the image. Label zone = top-left corner.
   const LAYOUTS = {
-    landscape: { w: 1920, h: 1080, gx: '72%', gy: '40%', rays: [1380, 440],
-      glow: [1000, 40, 760, 760],
-      holders: [180, 250, 520, -3], board: [150, 340, 720, -5],
-      card: [1180, 170, 460, 460, 6], rope: [770, 120, 420, 357], stars: [1440, 70, 260, 6],
-      logo: [1010, 700, 840], sp: [[1700, 520, 44], [930, 860, 36], [120, 900, 30]] },
-    portrait: { w: 800, h: 1200, gx: '50%', gy: '62%', rays: [400, 720],
-      glow: [60, 360, 680, 680],
-      holders: [150, 360, 340, -3], board: [90, 430, 470, -5],
-      card: [480, 760, 270, 270, 7], rope: [420, 560, 220, 187], stars: [80, 900, 220, -6],
-      logo: [50, 140, 700], sp: [[720, 1080, 30], [60, 1090, 26], [700, 420, 24]] },
-    square: { w: 800, h: 800, gx: '62%', gy: '40%', rays: [520, 320],
-      glow: [220, 0, 600, 600],
-      holders: [330, 40, 300, -3], board: [300, 100, 430, -5],
-      card: [50, 270, 240, 240, -6], rope: [130, 160, 200, 170, true], stars: null,
-      logo: [60, 590, 680], sp: [[740, 520, 26], [30, 560, 22], [740, 60, 22]] }
+    landscape: { w: 1920, h: 1080, gx: '72%', gy: '34%', rays: [1370, 400],
+      glow: [960, 0, 820, 820],
+      holders: [905, 285, 960, 3], board: [70, 250, 780, -5],
+      card: null, rope: [690, 70, 400, 340], stars: null,
+      logo: [960, 660, 880], sp: [[1800, 170, 44], [890, 900, 36], [70, 1000, 30]] },
+    portrait: { w: 800, h: 1200, gx: '50%', gy: '52%', rays: [400, 560],
+      glow: [40, 220, 720, 720],
+      holders: [60, 385, 680, 2], board: [120, 640, 590, -4],
+      card: null, rope: null, stars: null,
+      logo: [60, 120, 680], sp: [[735, 620, 30], [30, 700, 26], [700, 1140, 24]] },
+    square: { w: 800, h: 800, gx: '55%', gy: '42%', rays: [440, 330],
+      glow: [120, 0, 640, 640],
+      holders: [170, 330, 610, 3], board: [250, 20, 430, -5],
+      card: null, rope: null, stars: null,
+      logo: [70, 555, 660], sp: [[750, 60, 26], [90, 300, 22], [740, 560, 22]] }
   };
   const f = new URLSearchParams(location.search).get('f') || 'landscape';
   const L = LAYOUTS[f];
@@ -116,8 +116,9 @@
   Object.assign($('glow').style, { left: L.glow[0] + 'px', top: L.glow[1] + 'px', width: L.glow[2] + 'px', height: L.glow[3] + 'px' });
   place($('holders'), L.holders); place($('board'), L.board); place($('logo'), L.logo);
   if (L.stars) place($('stars'), L.stars); else $('stars').style.display = 'none';
-  const c = L.card; place($('card'), [c[0], c[1], c[2], c[4]]); $('card').style.height = c[3] + 'px';
-  Object.assign($('rope').style, { left: L.rope[0] + 'px', top: L.rope[1] + 'px', width: L.rope[2] + 'px', height: L.rope[3] + 'px', transform: L.rope[4] ? 'scaleX(-1)' : '' }); // true = mirrored (points left)
+  const c = L.card; if (c) { place($('card'), [c[0], c[1], c[2], c[4]]); $('card').style.height = c[3] + 'px'; } else $('card').style.display = 'none';
+  if (!L.rope) $('rope').style.display = 'none';
+  else Object.assign($('rope').style, { left: L.rope[0] + 'px', top: L.rope[1] + 'px', width: L.rope[2] + 'px', height: L.rope[3] + 'px', transform: L.rope[4] ? 'scaleX(-1)' : '' }); // true = mirrored (points left)
   L.sp.forEach(([x, y, w], i) => place($('sp' + (i + 1)), [x, y, w]));
 
   const logo = fetch('../../index.html').then((r) => r.text()).then((html) => {

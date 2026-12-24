@@ -93,19 +93,21 @@
       }
       this.ripple.style.left = x + 'px';
       this.ripple.style.top = y + 'px';
-      const hs = 58;
+      // big computer screens (body.desk): hand and bubble grow with the rest of the UI; 1 everywhere else
+      const big = document.body.classList.contains('desk') ? Math.max(1, parseFloat(document.documentElement.style.getPropertyValue('--ui')) || 1) : 1;
+      const hs = 58 * big;
       this.hand.style.width = this.hand.style.height = hs + 'px';
       this.hand.style.left = (x - hs * TIP_X) + 'px';
       this.hand.style.top = (y - hs * TIP_Y) + 'px';
 
       // bubble below the target in the top half of the screen, above it in the bottom half
       const below = tip.side ? tip.side === 'below' : y < H * 0.5;
-      const bw = Math.min(300, W - 24);
+      const bw = Math.min(300 * big, W - 24);
       this.bubble.style.maxWidth = bw + 'px';
       const br = this.bubble.getBoundingClientRect();
       const bwReal = br.width || bw;
       const bx = Math.max(12, Math.min(W - 12 - bwReal, x - bwReal / 2));
-      const gapY = (t.h ? h / 2 : 0) + (tip.hand === false ? 16 : below ? 64 : 44);
+      const gapY = (t.h ? h / 2 : 0) + (tip.hand === false ? 16 : below ? 64 * big : 44);
       let by = below ? y + gapY : y - gapY - (br.height || 60);
       // bubbleBottom: keep the bubble off the board (its bottom edge at this viewport y)
       const bb = typeof tip.bubbleBottom === 'function' ? tip.bubbleBottom() : tip.bubbleBottom;

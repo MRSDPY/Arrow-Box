@@ -2,6 +2,9 @@
 //
 //  - Sets <body> classes:  `landscape` (wide screens: side-by-side layout)
 //                          `short`     (very short screens: compact UI)
+//                          `desk`      (wide screen + mouse in a browser: web portals on a computer).
+//    Everything made for desktop portals hangs on `desk`: phones and tablets (touch, any direction) and the
+//    store app never get it, so their layout stays exactly the same.
 //  - Sets CSS var --ui on <html>: scale factor for the HTML UI (HUD, boosters, popups, home).
 //  - Fires a `gameviewport` event on window after every change so canvases can re-layout.
 //  - Blocks browser behaviour that breaks a game in an iframe or on mobile: page scrolling
@@ -11,6 +14,8 @@
 
   const root = document.documentElement;
   let lastKey = '';
+  const app = !!(global.HSCORE_BUILD && /android|ios/.test(global.HSCORE_BUILD.platform));
+  const mouse = global.matchMedia ? global.matchMedia('(hover: hover) and (pointer: fine)') : null;
 
   function measure() {
     const vv = global.visualViewport;
@@ -19,16 +24,18 @@
     const landscape = W > H * 1.05;
     // reference designs: portrait 390x760, landscape 900x560
     const ui = landscape ? Math.min(W / 900, H / 560) : Math.min(W / 390, H / 760);
-    const scale = Math.max(0.62, Math.min(1.4, ui));
     const short = H < 430;
-    const key = W + 'x' + H + landscape + short + scale.toFixed(3);
+    const desk = landscape && !short && !app && !!(mouse && mouse.matches);
+    const scale = Math.max(0.62, Math.min(desk ? 1.9 : 1.4, ui));
+    const key = W + 'x' + H + landscape + short + desk + scale.toFixed(3);
     if (key === lastKey) return;
     lastKey = key;
     root.style.setProperty('--ui', scale.toFixed(3));
     document.body.classList.toggle('landscape', landscape);
     document.body.classList.toggle('portrait', !landscape);
     document.body.classList.toggle('short', short);
-    global.dispatchEvent(new CustomEvent('gameviewport', { detail: { width: W, height: H, landscape, short, scale } }));
+    document.body.classList.toggle('desk', desk);
+    global.dispatchEvent(new CustomEvent('gameviewport', { detail: { width: W, height: H, landscape, short, desk, scale } }));
   }
 
   let raf = 0;

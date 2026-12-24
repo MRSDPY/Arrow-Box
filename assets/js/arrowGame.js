@@ -108,6 +108,7 @@
         if (this.state) this.renderer.resize();
       };
       window.addEventListener('gameviewport', relayout);
+      window.addEventListener('gameviewport', () => this.syncDeskBackdrop());
       window.addEventListener('resize', relayout);
       if (global.ResizeObserver) new ResizeObserver(relayout).observe(document.querySelector('.canvas-wrap'));
 
@@ -653,6 +654,12 @@
       return c;
     }
 
+    // The desktop layout shows these pictures bigger, so they get more pixels there; `px` = the size everywhere else
+    sharpPicture(cv, px) {
+      const want = document.body.classList.contains('desk') ? 520 : px;
+      if (cv.width !== want) cv.width = cv.height = want;
+    }
+
     // Home "next picture" card: mystery silhouette of the next level + collection progress
     async refreshHomeCard() {
       if (this.levelsReady) await this.levelsReady;
@@ -661,6 +668,7 @@
       const total = global.ArrowLevels.count() || 30;
       const collected = Math.min(total, lv - 1);
       const cv = document.getElementById('nextPicture');
+      this.sharpPicture(cv, 140);
       if (def.mask) global.ArrowRenderer.drawPicture(cv, def.mask, { '#': '#4A6FA8' });
       else cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
       document.getElementById('nextName').textContent = 'Level ' + lv + ' · ???';
@@ -1171,6 +1179,7 @@
       document.getElementById('screenGame').classList.toggle('active', name === 'game');
       document.getElementById('screenMap').classList.toggle('active', name === 'map');
       document.getElementById('screenRoom').classList.toggle('active', name === 'room');
+      this.syncDeskBackdrop();
       // Sewing Room: a still picture. The animated sky is stopped and hidden behind it (a plain gradient shows).
       const wasRoom = document.body.classList.contains('in-room');
       document.body.classList.toggle('in-room', name === 'room');
@@ -2170,6 +2179,7 @@
       const $ = (id) => document.getElementById(id);
       const token = this.levelToken;
       const later = (ms, fn) => setTimeout(() => { if (this.levelToken === token) fn(); }, ms);
+      this.sharpPicture($('winPicture'), 252);
       global.ArrowRenderer.drawPicture($('winPicture'), s.mask, s.art);
       const article = s.name && /^[aeiou]/i.test(s.name) ? 'an ' : 'a ';
       $('winTitle').textContent = s.name ? 'You made ' + article + s.name + '!' : 'Level complete!';
@@ -3134,8 +3144,17 @@
       }
     }
 
-    // the sky runs on every screen but the Sewing Room
-    startSky() { if (this.sky && this.screen !== 'room') this.sky.start(); }
+    // the sky runs on every screen but the Sewing Room, and not behind the desktop sewing room
+    startSky() { if (this.sky && this.screen !== 'room' && !this.deskCovered) this.sky.start(); }
+
+    // Computer browsers (body.desk): a still sewing room behind the home and play screens instead of the empty sky
+    syncDeskBackdrop() {
+      const on = !!global.DeskBackdrop && global.DeskBackdrop.show(this.screen === 'game' || this.screen === 'home' ? this.screen : false);
+      if (on === !!this.deskCovered) return;
+      this.deskCovered = on;
+      if (on) { if (this.sky) this.sky.stop(); }
+      else if (!this.wipeCovered && !this.adMuted && !this.skyHeldByWin) this.startSky();
+    }
 
     // Animated backgrounds (sky shader, home glints and props) pause while an ad covers the screen
     setBackdropsRunning(on) {

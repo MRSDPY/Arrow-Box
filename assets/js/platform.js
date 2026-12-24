@@ -22,6 +22,11 @@
   const LEVEL_EVENTS_MAX = 150;
 
   const HS = global.HSCore || null;
+  // CrazyGames Basic Launch: no ads there, so no ad requests and no "watch a video" buttons at all
+  // (hscore.config.js crazygames.ads). Only the crazygames build can turn this on.
+  const CFG = global.HSCORE_CONFIG || {};
+  const adsOff = !!(global.HSCORE_BUILD && global.HSCORE_BUILD.platform === 'crazygames' && CFG.crazygames && CFG.crazygames.ads === false);
+
   const listeners = { mute: [] };
   const emitMute = (m) => listeners.mute.forEach((fn) => { try { fn(m); } catch (_) {} });
 
@@ -63,12 +68,13 @@
     inGameplay: false,
 
     async init() {
+      if (adsOff) document.body.classList.add('hs-no-rewarded'); // hides the coin "+" and every ad button
       if (!HS || !HS.Platform) { this.ready = true; return this.name; }
       this.name = HS.Platform.name; // dev | poki | playgama | crazygames | android
       if (this.name === 'crazygames' && cg()) {
         try {
           await cg().init();
-          HS.AdBridge = crazyGamesBridge(cg());
+          if (!adsOff) HS.AdBridge = crazyGamesBridge(cg());
         } catch (e) {
           console.warn('CrazyGames SDK init failed, continuing without it', e);
         }
@@ -125,13 +131,13 @@
     // Interstitial between levels (Next Level, Retry). HSCore decides whether one is due
     // (hscore.config.js ads.interstitial); always resolves so the game just continues.
     commercialBreak(level) {
-      if (!HS || !HS.Ads) return Promise.resolve();
+      if (!HS || !HS.Ads || adsOff) return Promise.resolve();
       return HS.Ads.maybeInterstitial(level || 0).catch(() => {});
     },
 
     // Rewarded ad. Resolves true when the player earned the reward. Never rejects.
     rewarded(placement) {
-      if (!HS || !HS.Ads) return Promise.resolve(false);
+      if (!HS || !HS.Ads || adsOff) return Promise.resolve(false);
       return HS.Ads.showRewarded(placement || 'reward');
     },
 
@@ -142,7 +148,7 @@
 
     // Is a rewarded ad possible here at all? (portal bridge, the app's ad network, or the dev simulation)
     hasRewarded() {
-      if (!HS || !HS.Ads) return false;
+      if (!HS || !HS.Ads || adsOff) return false;
       if (document.body.classList.contains('hs-no-rewarded')) return false;
       const network = HS.Ads.network ? HS.Ads.network() : null; // "admob" in the app, null in a browser
       return !!(HS.AdBridge || network || !HS.Platform.release);

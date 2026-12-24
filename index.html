@@ -556,6 +556,49 @@
     body.landscape .next-card { grid-area: card; align-self: end; margin-bottom: 18px; }
     body.landscape .play-row { grid-area: play; align-self: start; }
     body.landscape .level-banner { top: 40%; }
+    /* desk = wide screen with a mouse (web portals on a computer, viewport.js). Never on phones, tablets or in the app.
+       The six boosters always fit under the HUD; small text stays at least 11 px on screen (CrazyGames rule). */
+    body.desk .booster-tray { gap: 4px; margin-bottom: 12px; padding: 12px 8px 8px; }
+    body.desk .b-ring { width: 48px; height: 48px; }
+    body.desk .b-ring svg.ico { width: 26px; height: 26px; }
+    body.desk .b-label { font-size: max(12px, calc(11px / var(--ui))); line-height: 16px; }
+    body.desk .b-badge { font-size: max(13px, calc(11px / var(--ui))); }
+    body.desk .coach-bubble { padding: calc(9px * max(1, var(--ui))) calc(14px * max(1, var(--ui))) calc(10px * max(1, var(--ui))); }
+    body.desk .coach-bubble b { font-size: calc(18px * max(1, var(--ui))); }
+    body.desk .coach-bubble span { font-size: calc(14px * max(1, var(--ui))); }
+    /* win popup: picture on the left, stars / reward / buttons on the right (the tall phone card does not fit) */
+    body.desk .win-card { display: grid; grid-template-columns: 236px minmax(0, 1fr); column-gap: 26px; align-items: center; align-content: center; max-width: 640px; width: 640px; padding-bottom: 26px; }
+    body.desk .win-card > * { grid-column: 2; }
+    body.desk .win-card > .ribbon { grid-column: 1 / -1; }
+    body.desk #screenRoom { max-width: calc(1100px * max(1, var(--ui))); }
+    body.desk .win-card > .pic-frame { grid-column: 1; grid-row: 1 / span 8; width: 236px; height: 236px; margin: 0; }
+    body.desk .win-card .pic-frame canvas { width: 198px; height: 198px; }
+    body.desk .skins-grid { max-height: calc(56vh / var(--ui)); }
+    #deskRoom { position: absolute; inset: 0; z-index: 0; display: none; }
+    #deskRoom svg { display: block; width: 100%; height: 100%; }
+    body.desk #deskRoom.on { display: block; }
+    #deskRoom.home .dk-game, #deskRoom:not(.home) .dk-home { display: none; }
+    /* home: big logo over big spools standing on the table (left), the next picture as a framed picture over PLAY (right) */
+    body.desk #screenHome.active {
+      grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); column-gap: calc(24px * var(--ui));
+      padding: calc(12px * var(--ui)) calc(38px * var(--ui)) calc(20px * var(--ui)) calc(70px * var(--ui));
+    }
+    body.desk .home-top { margin-left: -40px; width: calc(100% + 40px); }
+    body.desk .logo-wrap { max-width: 450px; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; }
+    body.desk .game-title { order: 1; }
+    body.desk .game-subtitle { order: 2; margin: 6px 0 0; }
+    body.desk .game-subtitle span { font-size: 16px; }
+    body.desk .logo-spools { order: 3; gap: 14px; margin: 16px 0 6px; }
+    body.desk .logo-spools .ls { animation: none; }
+    body.desk .logo-spools svg { width: 112px; height: 146px; }
+    body.desk .logo-spools .ls:nth-child(2) svg { width: 138px; height: 179px; }
+    body.desk .next-card { flex-direction: column; gap: 10px; max-width: 318px; padding: 14px 16px 12px; margin-bottom: 19px; text-align: center; }
+    body.desk .next-pic { width: 178px; height: 178px; border-radius: 24px; }
+    body.desk .next-pic canvas { width: 150px; height: 150px; }
+    body.desk .next-pic b { font-size: 58px; }
+    body.desk .next-info { width: 100%; }
+    body.desk .play-row { max-width: 372px; }
+    body.desk .play-row .btn-primary { font-size: 34px; }
     /* very short screens (phones in landscape) */
     body.short .b-label { display: none; }
     body.short .booster { gap: 0; }
@@ -1809,6 +1852,7 @@
 
   <script src="assets/js/audioEngine.js"></script>
   <script src="assets/js/viewport.js"></script>
+  <script src="assets/js/deskBackdrop.js"></script>
   <script src="assets/js/quality.js"></script>
   <script src="hscore.config.js"></script>
   <script src="HSCore/js/hscore.js"></script>

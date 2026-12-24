@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<!--
+  CrazyGames covers: the real game objects, big and in 3D (no character: the game has none).
+  ?c=one (giant spool, its rope shoots off as an arrow) | ?c=three (three spools, a rope arrow winding on); &f=landscape | portrait | square
+  The objects are ray-marched in one WebGL shader (no models, no libraries). &q=0.5 = quick half-size draft.
+-->
+<html><head><meta charset="utf-8"><style>
+  @font-face { font-family: 'Fredoka'; src: url('../../assets/Fonts/Fredoka-Bold.ttf') format('truetype'); font-weight: 700; }
+  html, body { margin: 0; overflow: hidden; background: #2a7be0; } canvas { position: absolute; left: 0; top: 0; }
+  #logo { position: absolute; filter: drop-shadow(5px 0 0 #fff) drop-shadow(-5px 0 0 #fff) drop-shadow(0 5px 0 #fff) drop-shadow(0 -5px 0 #fff) drop-shadow(0 14px 10px rgba(10, 10, 60, 0.4)); }
+  #logo svg { display: block; width: 100%; height: auto; overflow: visible; font-family: 'Fredoka', sans-serif; }
+</style></head><body><canvas id="gl"></canvas><div id="logo"></div>
+<script>
+const Q = new URLSearchParams(location.search), F = Q.get('f') || 'landscape', C = Q.get('c') || 'one', K = +(Q.get('q') || 1);
+const [W, H] = { landscape: [1920, 1080], portrait: [800, 1200], square: [800, 800] }[F];
+// view: [camera distance, look-at x, y, field of view]
+const VIEW = { one: { landscape: [10.6, 0.82, 0.04, 4.0], portrait: [10.6, 0.14, 0.66, 3.5], square: [10.6, 0.1, -0.3, 3.5] }, three: { landscape: [10.8, 0, 0.5, 4.0], portrait: [10.8, 0, 1.0, 2.7], square: [10.8, 0, 0.3, 3.0] } }[C][F];
+// joined rope pieces: each one starts its twist where the last one ended
+const run = (...cs) => { let used = 0; const v = (a) => 'vec3(' + a.map((n) => n.toFixed(3)).join(',') + ')', d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  return cs.map(([a, b, c]) => { const o = `rope(p, ${v(a)}, ${v(b)}, ${v(c)}, ${used.toFixed(3)}, .37, 0., r);`; used += (d(a, b) + d(b, c) + d(a, c)) / 2; return o; }).join(' '); };
+const SCENE = {
+  one: F === 'landscape' ? `
+    spool(p-vec3(-1.05,0.,0.), 1.5, 0., 1., r);
+    spool(p-vec3(-4.35,-.35,-3.6), 1.3, 1., 1., r); spool(p-vec3(1.75,-.35,-4.0), 1.3, 2., 1., r); spool(p-vec3(5.1,-.35,-3.6), 1.3, 3., 1., r);
+    ${run([[-2.0, 0.15, -1.5], [-2.47, 0.07, -0.64], [-2.3, -0.05, 0.3]], [[-2.3, -0.05, 0.3], [-2.05, -0.22, 1.64], [-0.75, -0.42, 1.76]], [[-0.75, -0.42, 1.76], [0.35, -0.59, 1.86], [1.1, -0.2, 1.98]], [[1.1, -0.2, 1.98], [1.78, 0.15, 2.09], [2.5, 0.68, 2.1]])}
+    head(p-vec3(2.72,.82,2.12), .56, 1.08, 0., r);` : `
+    spool(p-vec3(-.55,0.,0.), 1.5, 0., 1., r);
+    spool(p-vec3(-3.0,.25,-4.2), 1.5, 1., 1., r); spool(p-vec3(.75,.25,-4.6), 1.5, 2., 1., r); spool(p-vec3(4.4,.25,-4.2), 1.5, 3., 1., r);
+    ${run([[-1.5, 0.15, -1.5], [-1.97, 0.08, -0.64], [-1.8, -0.05, 0.3]], [[-1.8, -0.05, 0.3], [-1.55, -0.24, 1.64], [-0.45, -0.46, 1.76]], [[-0.45, -0.46, 1.76], [0.68, -0.69, 1.89], [1.3, 0.5, 2.1]])}
+    head(p-vec3(1.36,.62,2.12), .98, 1.0, 0., r);`,
+  three: `
+    spool(p-vec3(-3.0,0.,0.), 1.35, 1., 1., r); spool(p-vec3(0.,0.,.35), 1.35, 0., .62, r); spool(p-vec3(3.0,0.,0.), 1.35, 3., 1., r);
+    rope(p, vec3(-.1,.12,1.62), vec3(1.7,.0,2.5), vec3(2.1,1.05,2.1), 0., .36, 0., r);
+    rope(p, vec3(2.1,1.05,2.1), vec3(2.4,1.95,1.8), vec3(1.25,2.15,1.6), 3.0, .36, 0., r);
+    head(p-vec3(.98,2.2,1.55), 3.0, 1.0, 0., r);` }[C];
+const FS = `precision highp float; uniform vec2 R; uniform vec4 V;
+#define S smoothstep
+struct Hit { float d; float m; float c; vec2 u; }; // m: 1 wood, 2 thread, 3 ground
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+void put(inout Hit r,float d,float m,float c,vec2 u){if(d<r.d){r.d=d;r.m=m;r.c=c;r.u=u;}}
+float rcyl(vec3 p,float ra,float h,float k){vec2 d=vec2(length(p.xz)-ra+k,abs(p.y)-h+k);return min(max(d.x,d.y),0.)+length(max(d,0.))-k;}
+// spool of size s, thread colour c, filled 0..1 from the bottom
+void spool(vec3 p,float s,float c,float fill,inout Hit r){
+  p/=s; float b=length(p)-1.75; if(b*s>.6){ if(b*s<r.d) r.d=b*s; return; }
+  float hole=length(p.xz)-.24;
+  float fl=min(rcyl(p-vec3(0,1.02,0),1.12,.17,.10),rcyl(p+vec3(0,1.02,0),1.12,.17,.10));
+  fl=max(fl,-(hole-.0)); fl=min(fl,max(rcyl(p,.47,1.0,.02),-hole));
+  put(r,fl*s*.95,1.,0.,vec2(atan(p.z,p.x),length(p.xz)+p.y*.9));
+  float a=atan(p.z,p.x), rr=length(p.xz), top=-.86+1.72*fill;
+  float pitch=.2456, y=p.y-pitch*a/6.28318+.86, n=floor(y/pitch); n=clamp(n,0.,floor(1.72*fill/pitch)-1.);
+  vec2 q=vec2(rr-.80,y-(n+.5)*pitch); float ph=atan(q.y,q.x), tw=ph*3.+a*14.;
+  float d=length(q)-(.142+.013*cos(tw)); d=max(d,abs(p.y)-.90);
+  put(r,d*s*.7,2.,c,vec2(tw,ph));
+}
+vec3 bz(vec3 a,vec3 b,vec3 c,float t){return mix(mix(a,b,t),mix(b,c,t),t);}
+// twisted rope along a quadratic curve; s0 = length already used, so the twist runs on
+void rope(vec3 p,vec3 a,vec3 b,vec3 c,float s0,float w,float col,inout Hit r){
+  float bd=length(p-(a+b+c)/3.)-length(a-c)*.75-w; if(bd>.8){ if(bd<r.d) r.d=bd; return; }
+  float t=0.,m=1e9; for(int i=0;i<=12;i++){float k=float(i)/12.;vec3 q=bz(a,b,c,k)-p;float e=dot(q,q);if(e<m){m=e;t=k;}}
+  for(int i=0;i<4;i++){vec3 q=bz(a,b,c,t)-p,d1=2.*mix(b-a,c-b,t),d2=2.*(a-2.*b+c);t=clamp(t-dot(q,d1)/max(dot(d1,d1)+dot(q,d2),.05),0.,1.);}
+  vec3 q=p-bz(a,b,c,t),T=normalize(mix(b-a,c-b,t)),U=normalize(cross(T,vec3(.05,.1,1.))),N=cross(U,T);
+  float ph=atan(dot(q,U),dot(q,N)), s=s0+t*(length(b-a)+length(c-b)+length(c-a))*.5, tw=ph*3.-s*7.6;
+  float ax=dot(q,T), dd=length(q-T*ax)-w*(1.+.13*cos(tw)); dd=max(dd,t<.5?-ax-.004:ax-.004); put(r,dd*.55,2.,col,vec2(tw,ph)); // flat ends: the next piece carries on
+}
+// arrow head: fat rounded triangle, a = direction in the picture plane
+void head(vec3 p,float a,float s,float col,inout Hit r){
+  float ca=cos(a),sa=sin(a); p.xy=mat2(ca,-sa,sa,ca)*p.xy; float yaw=.28; p.xz=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*p.xz; p/=s;
+  // exact distance to an arrow head with swept-back corners: tip (1,0), corners (-.62,+-.95), notch (-.30,0); then rounded
+  vec2 q=vec2(p.x,abs(p.y)), t0=vec2(1.,0.), c0=vec2(-.62,.95), n0=vec2(-.30,0.);
+  vec2 a1=q-t0,b1=c0-t0,a2=q-c0,b2=n0-c0; float e=min(length(a1-b1*clamp(dot(a1,b1)/dot(b1,b1),0.,1.)),length(a2-b2*clamp(dot(a2,b2)/dot(b2,b2),0.,1.)));
+  if(b1.x*a1.y-b1.y*a1.x>0.&&b2.x*a2.y-b2.y*a2.x>0.) e=-e;
+  vec2 w=vec2(e,abs(p.z)-.10); float d=min(max(w.x,w.y),0.)+length(max(w,0.))-.19;
+  put(r,d*s*.85,2.5,col,p.xy);
+}
+Hit map(vec3 p){ Hit r=Hit(1e9,0.,0.,vec2(0)); put(r,p.y+GROUND,3.,0.,p.xz); ${SCENE} return r; }
+vec3 pal(float c){return c<.5?vec3(1.,.16,.12):c<1.5?vec3(.05,.52,1.):c<2.5?vec3(1.,.66,.02):vec3(.05,.80,.42);}
+float sh(vec3 o,vec3 d){float k=1.,t=.06;for(int i=0;i<44;i++){float h=map(o+d*t).d;k=min(k,9.*h/t);t+=clamp(h,.04,.35);if(k<.02||t>9.)break;}return S(0.,1.,clamp(k,0.,1.));}
+float ao(vec3 p,vec3 n){float a=0.,k=1.;for(int i=1;i<6;i++){float h=.11*float(i);a+=(h-map(p+n*h).d)*k;k*=.72;}return clamp(1.-.95*a,0.,1.);}
+vec3 env(vec3 d){float y=d.y*.5+.5;vec3 c=mix(vec3(.55,.55,.72),vec3(.92,.97,1.),y);c+=vec3(1.6)*S(.80,.90,dot(d,normalize(vec3(-.55,.72,.45))));c+=vec3(.9)*S(.90,.95,dot(d,normalize(vec3(.8,.35,.5))));return c;}
+void main(){
+  vec2 uv=(gl_FragCoord.xy*2.-R)/min(R.y,R.x); 
+  vec3 ta=vec3(V.y,V.z,0.), ro=ta+vec3(.25,2.35,V.x), f=normalize(ta-ro), rt=normalize(cross(f,vec3(0,1,0))), up=cross(rt,f), rd=normalize(uv.x*rt+uv.y*up+f*V.w*1.12);
+  float t=max(.1,V.x-5.); Hit h; bool hit=false; for(int i=0;i<260;i++){h=map(ro+rd*t);if(h.d<.0008*t*.35){hit=true;break;}t+=h.d*.85;if(t>42.)break;}
+  vec2 s=gl_FragCoord.xy/R; float ry=length((s-vec2(BGC))*vec2(R.x/R.y,1.)), an=atan(s.y-.55,(s.x-.45)*R.x/R.y);
+  vec3 bg=mix(vec3(.42,.86,1.),vec3(.06,.36,.93),S(0.,1.05,ry)); bg+=.05*S(-.15,.15,sin(an*16.))*(1.-S(.2,1.3,ry));
+  vec3 col=bg;
+  if(hit){ vec3 p=ro+rd*t; vec2 e=vec2(.0016,-.0016); vec3 n=normalize(e.xyy*map(p+e.xyy).d+e.yyx*map(p+e.yyx).d+e.yxy*map(p+e.yxy).d+e.xxx*map(p+e.xxx).d);
+    vec3 L=normalize(vec3(-.48,.86,.62)); float df=clamp(dot(n,L),0.,1.), sd=sh(p+n*.02,L), A=ao(p,n), fr=pow(1.-clamp(dot(n,-rd),0.,1.),4.); vec3 hv=normalize(L-rd), rf=reflect(rd,n);
+    if(h.m>2.8){ float k=mix(.52,1.,sd*.75+.25*A)*mix(.8,1.,A); col=mix(bg*k,bg,S(6.,16.,length(p.xz-vec2(.5,0.)))); }
+    else { vec3 al; float gl,sp;
+      if(h.m<1.5){ float g=ns(vec2(h.u.y*22.,h.u.x*2.2))*.6+ns(vec2(h.u.y*70.,h.u.x*6.))*.4, ring=.5+.5*sin(h.u.y*46.+5.*ns(vec2(h.u.x*1.6,h.u.y*3.))); al=mix(vec3(.93,.60,.29),vec3(.62,.30,.10),S(.25,.95,g*.65+ring*.35)*.75); gl=.17; sp=70.; }
+      else if(h.m<2.2){ vec3 b=pal(h.c); float st=.5+.5*cos(h.u.x); al=mix(b*mix(b,vec3(.75),.45),b,S(.0,.5,st)); al=mix(al,min(b*1.1+.16,1.),S(.7,1.,st)*.45); al*=.93+.14*ns(vec2(h.u.x*9.,h.u.y*3.)); gl=.10; sp=34.; }
+      else { al=pal(h.c)*mix(.70,1.12,S(-.8,.8,h.u.y+h.u.x*.35)); gl=.26; sp=90.; }
+      vec3 amb=mix(vec3(.50,.52,.74),vec3(.88,.95,1.),n.y*.5+.5);
+      col=al*(amb*.74*A+vec3(1.12,1.05,.96)*df*sd*1.0)+al*al*.16*clamp(.5-.5*n.y,0.,1.)*A;
+      col+=env(rf)*(gl*.55+fr*.35)*A*(h.m>2.2?1.:.65)+vec3(1.,.97,.9)*pow(clamp(dot(n,hv),0.,1.),sp)*gl*3.*sd; }
+  }
+  col=clamp(col,0.,1.); col=mix(col,col*col*(3.-2.*col),.20); gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(.94)),1.);
+}`;
+window.coverReady = (async () => {
+  const SS = K >= 1 ? 2 : 1, cv = document.getElementById('gl'), w = Math.round(W * K * SS), h = Math.round(H * K * SS); cv.width = w; cv.height = h; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const gl = cv.getContext('webgl', { preserveDrawingBuffer: true, antialias: false }), pr = gl.createProgram();
+  const ground = C === 'one' ? 'GROUND 1.73' : 'GROUND 1.55';
+  for (const [t, s] of [[gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'], [gl.FRAGMENT_SHADER, `#define ${ground}\n#define BGC .45,.56\n` + FS]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(pr, o); }
+  gl.linkProgram(pr); gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'a'), 2, gl.FLOAT, false, 0, 0);
+  gl.viewport(0, 0, w, h); gl.uniform2f(gl.getUniformLocation(pr, 'R'), w, h); gl.uniform4f(gl.getUniformLocation(pr, 'V'), ...VIEW);
+  gl.enable(gl.SCISSOR_TEST); const T = 256, px = new Uint8Array(4); // small tiles: no long GPU job
+  for (let y = 0; y < h; y += T) for (let x = 0; x < w; x += T) { gl.scissor(x, y, T, T); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+  const LG = { one: { landscape: [1040, 838, 850, -3], portrait: [40, 120, 720, -2], square: [80, 640, 640, -2] }, three: { landscape: [40, 60, 760, -4], portrait: [50, 120, 700, 0], square: [60, 620, 680, 0] } }[C][F], lg = document.getElementById('logo');
+  Object.assign(lg.style, { left: LG[0] + 'px', top: LG[1] + 'px', width: LG[2] + 'px', transform: `rotate(${LG[3]}deg)` });
+  const s = new DOMParser().parseFromString(await (await fetch('../../index.html')).text(), 'text/html').querySelector('.logo-svg'); s.removeAttribute('class'); s.querySelector('.logo-ribbon').remove(); s.setAttribute('viewBox', '0 0 340 80'); lg.appendChild(document.importNode(s, true));
+  await document.fonts.ready; await new Promise((r) => setTimeout(r, 200)); return gl.getError();
+})();
+</script></body></html>

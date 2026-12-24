@@ -826,8 +826,9 @@
       this.pathCache.clear();
 
       const landscape = W > H * 1.05;
+      const desk = landscape && document.body.classList.contains('desk'); // computer browser (viewport.js)
       // portrait: phones ~1, tablets up to 1.7; landscape: portal iframes ~1, big desktops up to 1.7
-      const k = landscape ? clamp(Math.min(W, H) / 560, 1, 1.7) : clamp(Math.min(W, H * 0.62) / 390, 1, 1.7);
+      const k = landscape ? clamp(Math.min(W, H) / 560, 1, desk ? 2.2 : 1.7) : clamp(Math.min(W, H * 0.62) / 390, 1, 1.7);
       const side = landscape ? 1.3 : 1; // holders/dock get extra room in the side column
       const boxCount = state.activeBoxes.length || 3;
       const dockCount = state.dock.length || 5;
@@ -835,7 +836,7 @@
 
       const makeBoxes = (cx, y, areaW) => {
         const gap = Math.max(8, areaW * 0.025);
-        const boxW = Math.min(104 * k * side, (areaW - gap * (boxCount - 1)) / boxCount);
+        const boxW = Math.min((desk ? 132 : 104) * k * side, (areaW - gap * (boxCount - 1)) / boxCount);
         const boxH = boxW * 0.86;
         const total = boxW * boxCount + gap * (boxCount - 1);
         const rects = [];
@@ -864,7 +865,7 @@
         return { slots, shelf, bottom: baseY + sw * 0.42 + 10 };
       };
       const fitBoard = (availW, availH) => {
-        const cellSize = Math.max(12, Math.floor(Math.min((availW - boardPad * 2) / state.cols, (availH - boardPad * 2) / state.rows, 58 * k)));
+        const cellSize = Math.max(12, Math.floor(Math.min((availW - boardPad * 2) / state.cols, (availH - boardPad * 2) / state.rows, (desk ? 84 : 58) * k))); // desk: small boards fill the screen too
         return { cellSize, w: cellSize * state.cols + boardPad * 2, h: cellSize * state.rows + boardPad * 2 };
       };
 

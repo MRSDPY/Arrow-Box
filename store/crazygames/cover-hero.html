@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<!--
+  CrazyGames covers with the spool characters. ?c=pull (a spool pulls a giant rope arrow out of the board) or
+  ?c=tug (tug-of-war between two spools); &f=landscape (1920x1080) | portrait (800x1200) | square (800x800).
+  Made to read at 240 px wide: one big face, one action, few colours. CrazyGames puts a label in the TOP-LEFT corner.
+-->
+<html><head><meta charset="utf-8">
+<style>
+  @font-face { font-family: 'Fredoka'; src: url('../../assets/Fonts/Fredoka-Bold.ttf') format('truetype'); font-weight: 700; }
+  html, body { margin: 0; overflow: hidden; background: #000; }
+  #art { position: absolute; left: 0; top: 0; }
+  #logo { position: absolute; filter: drop-shadow(5px 0 0 #fff) drop-shadow(-5px 0 0 #fff) drop-shadow(0 5px 0 #fff) drop-shadow(0 -5px 0 #fff) drop-shadow(0 14px 10px rgba(30, 5, 50, 0.45)); }
+  #logo svg { display: block; width: 100%; height: auto; overflow: visible; font-family: 'Fredoka', sans-serif; }
+</style></head><body><div id="art"></div><div id="logo"></div>
+<script>
+const Q = new URLSearchParams(location.search), F = Q.get('f') || 'landscape', C = Q.get('c') || 'pull';
+const [W, H] = { landscape: [1920, 1080], portrait: [800, 1200], square: [800, 800] }[F];
+const INK = '#3B1030';
+const PAL = {
+  pink: { a: '#FF8CC6', b: '#FF3D9A', c: '#C4176E', d: '#8C0B4C' },
+  blue: { a: '#7FE0FF', b: '#1FA8FF', c: '#0B6FD6', d: '#07479A' },
+  green: { a: '#9BFFCB', b: '#22D98B', c: '#0F9E63', d: '#07683F' },
+  gold: { a: '#FFF08A', b: '#FFC21A', c: '#E58A00', d: '#9C5200' }
+};
+const NS = 'http://www.w3.org/2000/svg';
+const probe = document.createElementNS(NS, 'path');
+const rot = (x, y, a) => { const r = a * Math.PI / 180; return [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)]; };
+
+// thick twisted rope along a path; head = arrow head at its end
+function rope(d, w, pal, head) {
+  const p = PAL[pal]; probe.setAttribute('d', d);
+  const L = probe.getTotalLength(), at = (l) => probe.getPointAtLength(Math.max(0, Math.min(L, l)));
+  let tw = '', hi = '';
+  for (let l = w * 0.35; l < L - (head ? w * 0.6 : w * 0.2); l += w * 0.7) {
+    const a = at(l - w * 0.3), b = at(l + w * 0.3), m = at(l), t = Math.atan2(b.y - a.y, b.x - a.x), nx = -Math.sin(t), ny = Math.cos(t), tx = Math.cos(t), ty = Math.sin(t), h = w * 0.47;
+    const P = (u, v) => (m.x + tx * u + nx * v).toFixed(1) + ' ' + (m.y + ty * u + ny * v).toFixed(1);
+    tw += `M${P(-w * 0.32, -h)}C${P(w * 0.1, -h * 0.7)} ${P(-w * 0.1, h * 0.7)} ${P(w * 0.32, h)}`;
+    hi += `M${P(-w * 0.08, -h * 0.62)}Q${P(w * 0.12, -h * 0.45)} ${P(w * 0.16, -h * 0.12)}`;
+  }
+  let s = `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="${INK}" stroke-width="${w * 1.3}"/><path d="${d}" stroke="${p.c}" stroke-width="${w}"/><path d="${d}" stroke="${p.b}" stroke-width="${w * 0.8}" transform="translate(0 ${-w * 0.06})"/>` +
+    `<path d="${tw}" stroke="${p.d}" stroke-opacity=".85" stroke-width="${w * 0.085}"/><path d="${hi}" stroke="${p.a}" stroke-width="${w * 0.13}"/></g>`;
+  if (head) {
+    const e = at(L), b = at(L - w * 0.5), t = Math.atan2(e.y - b.y, e.x - b.x) * 180 / Math.PI, k = w * head;
+    s += `<g transform="translate(${e.x} ${e.y}) rotate(${t}) scale(${k})"><path d="M-.35-1.05L1.35 0-.35 1.05Z" fill="${INK}" stroke="${INK}" stroke-width=".52" stroke-linejoin="round"/>` +
+      `<path d="M-.35-1.05L1.35 0-.35 1.05Z" fill="${p.c}" stroke="${p.c}" stroke-width=".2" stroke-linejoin="round"/><path d="M-.35-1.05L1.35 0-.35.55Z" fill="${p.b}" stroke="${p.b}" stroke-width=".2" stroke-linejoin="round"/><path d="M-.18-.72L.72-.12" stroke="${p.a}" stroke-width=".22" stroke-linecap="round"/></g>`;
+  }
+  return s;
+}
+
+// spool character, about 600 tall, centre of the body at 0,0
+function spool(pal, mood, look) {
+  const p = PAL[pal], bw = 205, o = `stroke="${INK}" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"`;
+  const flange = (y, top) => `<path d="M-250 ${y}v44a250 74 0 0 0 500 0v-44z" fill="url(#wd)" ${o}/><ellipse cy="${y}" rx="250" ry="74" fill="${top ? '#FFD596' : '#E9A659'}" ${o}/>` +
+    (top ? `<path d="M-205 ${y - 12}a208 52 0 0 1 200-46" fill="none" stroke="#FFF1D2" stroke-width="15" stroke-linecap="round"/><ellipse cy="${y}" rx="82" ry="25" fill="#6B3410" ${o}/>` : '');
+  const barrel = `M${-bw} -250C${-bw - 52} -90 ${-bw - 52} 100 ${-bw} 205Q0 275 ${bw} 205C${bw + 52} 100 ${bw + 52} -90 ${bw} -250Q0 -180 ${-bw} -250Z`;
+  let rows = ''; for (let i = 0; i < 9; i++) { const y = -212 + i * 50, x = bw + 18 + 26 * Math.sin((i + 0.5) / 9 * Math.PI); rows += `<path d="M${-x} ${y}Q0 ${y + 74} ${x} ${y - 8}" fill="none" stroke="${p.c}" stroke-width="10"/><path d="M${-x + 24} ${y - 22}Q-90 ${y + 24} -20 ${y + 26}" fill="none" stroke="${p.a}" stroke-opacity=".75" stroke-width="9" stroke-linecap="round"/>`; }
+  const [lx, ly] = look, eye = (x, s, r) => `<g transform="translate(${x} -46)"><ellipse rx="${70 * s}" ry="${82 * s}" fill="#fff" ${o}/><circle cx="${lx * s}" cy="${ly * s}" r="${r}" fill="#2A1038"/><circle cx="${lx * s + r * 0.32}" cy="${ly * s - r * 0.4}" r="${r * 0.36}" fill="#fff"/><circle cx="${lx * s - r * 0.35}" cy="${ly * s + r * 0.4}" r="${r * 0.17}" fill="#fff"/></g>`;
+  let face = '';
+  if (mood === 'strain') face = eye(-78, 1, 37) + eye(80, 1, 37) + `<path d="M-172 -156L-24 -92M174 -156L26 -92" fill="none" ${o} stroke-width="30"/>` +
+    `<path d="M-104 56Q0 22 104 56Q128 116 92 140Q0 166 -92 140Q-128 116 -104 56Z" fill="#fff" ${o}/><path d="M-116 98Q0 78 116 98M-58 45L-54 148M0 38V156M58 45L54 148" fill="none" stroke="${INK}" stroke-width="9"/>`;
+  if (mood === 'joy') face = eye(-80, 1.05, 44) + eye(82, 1.05, 44) + `<path d="M-166 -146Q-100 -176 -40 -142M168 -146Q102 -176 42 -142" fill="none" ${o} stroke-width="24"/>` +
+    `<path d="M-116 44Q0 74 118 44Q112 176 0 180Q-110 176 -116 44Z" fill="#7A0F36" ${o}/><path d="M-94 56Q0 80 96 56L90 88Q0 108 -88 88Z" fill="#fff"/><path d="M-66 150Q0 96 68 150Q0 186 -66 150Z" fill="#FF6B7F"/>`;
+  if (mood === 'panic') face = eye(-84, 1.16, 25) + eye(88, 1.16, 25) + `<path d="M-184 -140Q-130 -176 -66 -160M186 -140Q132 -176 68 -160" fill="none" ${o} stroke-width="24"/>` +
+    `<path d="M-84 74Q-60 34 -30 58Q0 34 30 58Q60 34 88 74Q98 172 0 176Q-96 172 -84 74Z" fill="#7A0F36" ${o}/><path d="M-50 152Q0 108 52 152Q0 180 -50 152Z" fill="#FF6B7F"/>`;
+  const cheeks = `<ellipse cx="-172" cy="34" rx="34" ry="22" fill="#fff" fill-opacity=".38"/><ellipse cx="174" cy="34" rx="34" ry="22" fill="#fff" fill-opacity=".38"/>`;
+  return flange(214, false) + `<path d="${barrel}" fill="${p.b}"/><g clip-path="url(#bar)">${rows}<path d="M120 -230Q330 0 120 300H330V-230Z" fill="${p.d}" fill-opacity=".28"/></g><path d="${barrel}" fill="none" ${o}/>` + flange(-292, true) + cheeks + face;
+}
+const limb = (x1, y1, cx, cy, x2, y2, pal) => { const d = `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`; return `<g fill="none" stroke-linecap="round"><path d="${d}" stroke="${INK}" stroke-width="82"/><path d="${d}" stroke="${PAL[pal].c}" stroke-width="50"/><path d="${d}" stroke="${PAL[pal].b}" stroke-width="28" transform="translate(-4 -8)"/></g>`; };
+// white glove gripping the rope; a = rope direction
+const glove = (x, y, a, s = 1, f = 1) => { let g = ''; for (let i = 0; i < 4; i++) g += `<rect x="${-76 + i * 38}" y="${[-70, -82, -82, -68][i]}" width="40" height="${[136, 156, 154, 130][i]}" rx="20" fill="#fff"/><path d="M${-64 + i * 38} ${[-44, -56, -56, -42][i]}v44" stroke="#D8CCEE" stroke-width="9"/>`;
+  return `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s * f} ${s})" stroke="${INK}" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"><rect x="-62" y="-112" width="124" height="54" rx="25" fill="#FFC21A"/>${g}<path d="M66 -40Q112 -34 106 6Q98 34 66 26Z" fill="#fff"/></g>`; };
+const shoe = (x, y, a, f = 1) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${f} 1)" stroke="${INK}" stroke-width="16" stroke-linejoin="round"><path d="M-62 -48Q-70 40 -56 44H118Q142 6 84 -18Q40 -30 34 -56Q-20 -78 -62 -48Z" fill="#FFC21A"/><path d="M-60 26H130" stroke-width="13"/><path d="M-34 -30Q-16 -42 8 -36" stroke="#FFF3B0" stroke-width="11" fill="none" stroke-linecap="round"/></g>`;
+const place = (x, y, a, s, body) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})">${body}</g>`;
+const rays = (cx, cy, n, col, op) => { let s = ''; for (let i = 0; i < n; i++) { const a = i / n * 360, [x1, y1] = rot(2600, 0, a), [x2, y2] = rot(2600, 0, a + 180 / n); s += `M${cx} ${cy}L${cx + x1} ${cy + y1}L${cx + x2} ${cy + y2}Z`; } return `<path d="${s}" fill="${col}" fill-opacity="${op}"/>`; };
+const drops = (l) => l.map(([x, y, a, s]) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})"><path d="M0-52Q46 14 0 38Q-46 14 0-52Z" fill="#BDF0FF" stroke="${INK}" stroke-width="13" stroke-linejoin="round"/></g>`).join('');
+const speed = (l) => l.map(([x, y, a, n, w]) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M0 ${-w}L${n} 0L0 ${w}Z" fill="#fff" fill-opacity=".9"/>`).join('');
+const sticker = (s) => `<g filter="url(#st)">${s}</g>`;
+const DEFS = `<defs><linearGradient id="wd" x1="0" x2="1"><stop offset="0" stop-color="#F6BE74"/><stop offset=".45" stop-color="#E09A4C"/><stop offset="1" stop-color="#A9602A"/></linearGradient>
+  <clipPath id="bar"><path d="M-205 -250C-257 -90 -257 100 -205 205Q0 275 205 205C257 100 257 -90 205 -250Q0 -180 -205 -250Z"/></clipPath>
+  <filter id="st" filterUnits="userSpaceOnUse" x="-900" y="-900" width="3800" height="3400"><feMorphology in="SourceAlpha" operator="dilate" radius="${F === 'landscape' ? 11 : 8}" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="w"/><feOffset in="d" dy="20" result="o"/><feGaussianBlur in="o" stdDeviation="9" result="b"/><feFlood flood-color="#2B0838" flood-opacity=".42"/><feComposite in2="b" operator="in" result="sh"/><feMerge><feMergeNode in="sh"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <radialGradient id="bgA" cx=".62" cy=".42" r=".8"><stop offset="0" stop-color="#FFF27A"/><stop offset=".45" stop-color="#FFC22E"/><stop offset="1" stop-color="#FF7A1A"/></radialGradient>
+  <linearGradient id="bgL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#35C6FF"/><stop offset="1" stop-color="#1557E8"/></linearGradient><linearGradient id="bgR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB31F"/><stop offset="1" stop-color="#FF4A2E"/></linearGradient></defs>`;
+
+function pull() {
+  // scene drawn once in its own units, then placed per format
+  const scene = (b) => {
+    const r = b.rope;
+    return (b.board ? sticker(`<image href="art-board.png" x="0" y="0" width="${b.board[2]}" transform="translate(${b.board[0]} ${b.board[1]}) rotate(${b.board[3]})"/>`) : '') +
+      sticker(limb(1085, 800, 1030, 920, 985, 1010, 'blue') + limb(1320, 800, 1400, 910, 1435, 1000, 'blue') + shoe(955, 1025, 8, -1) + shoe(1455, 1012, -6) +
+        place(1205, 505, 8, 1.2, spool('blue', 'joy', [-24, 14])) + rope(r, 118, 'pink', 1.4) +
+        limb(955, 560, 800, 640, 865, 790, 'blue') + limb(1455, 620, 1590, 670, 1500, 770, 'blue') + glove(872, 832, b.g[0], 1.12) + glove(1492, 800, b.g[1], 1.12, -1)) + drops([[880, 150, -48, 1.15], [800, 290, -72, 0.85], [1590, 190, 50, 1.15]]);
+  };
+  const T = {
+    landscape: ['translate(30 -8)', { board: [-190, 190, 900, -10], rope: 'M250 420C420 330 520 760 860 830S1330 770 1585 815', g: [4, 0] }],
+    portrait: ['translate(-578 335) scale(.77)', { board: [560, 700, 760, -8], rope: 'M770 1150C640 1010 700 860 870 830S1330 770 1520 815', g: [-6, 0] }],
+    square: ['translate(-372 -14) scale(.645)', { board: [560, 520, 620, -10], rope: 'M660 1010C590 900 700 850 870 830S1330 770 1530 815', g: [-6, 0] }] }[F];
+  return `<rect width="${W}" height="${H}" fill="url(#bgA)"/>` + rays(F === 'landscape' ? 1200 : W / 2, F === 'landscape' ? 460 : H * 0.5, 18, '#FFF7C0', 0.5) + `<g transform="${T[0]}">${scene(T[1])}</g>`;
+}
+function tug() {
+  const r = 'M70 760C250 850 420 800 640 770S1160 740 1330 770S1660 850 1850 750';
+  const scene = sticker(limb(330, 800, 300, 900, 210, 985, 'pink') + limb(500, 800, 560, 900, 640, 960, 'pink') + shoe(200, 1000, 8, -1) + shoe(655, 980, -16) +
+      place(420, 500, -15, 1.0, spool('pink', 'strain', [26, 10]))) +
+    sticker(limb(1420, 800, 1330, 880, 1290, 960, 'green') + limb(1600, 800, 1670, 890, 1740, 960, 'green') + shoe(1270, 985, 12, -1) + shoe(1760, 975, -14) +
+      place(1500, 500, -9, 1.0, spool('green', 'panic', [-22, 6]))) +
+    sticker(rope(r, 92, 'gold') + `<g transform="translate(960 748)">${rope('M-40 0L20 0', 92, 'gold', 1.25)}</g>`) +
+    sticker(limb(640, 560, 760, 590, 740, 720, 'pink') + glove(735, 762, -4) + limb(205, 640, 120, 700, 190, 780, 'pink') + glove(205, 800, 8) + limb(1290, 590, 1190, 610, 1200, 720, 'green') + glove(1200, 756, 2) + limb(1720, 600, 1830, 690, 1740, 780, 'green') + glove(1725, 800, -10)) +
+    drops([[700, 250, 48, 1], [760, 370, 70, .75], [1180, 260, -45, 1.1], [1130, 390, -68, .8], [1795, 270, 50, .95]]);
+  const T = { landscape: '', portrait: 'translate(-60 480) scale(.48)', square: 'translate(-60 190) scale(.48)' }[F];
+  const m = W / 2, k = W * 0.09;
+  return `<rect width="${W}" height="${H}" fill="url(#bgL)"/>` + rays(W * 0.22, H * 0.45, 16, '#fff', 0.16) + `<clipPath id="half"><path d="M${m + k} 0H${W}V${H}H${m - k}Z"/></clipPath><g clip-path="url(#half)"><rect width="${W}" height="${H}" fill="url(#bgR)"/>${rays(W * 0.78, H * 0.45, 16, '#fff', 0.18)}</g><path d="M${m + k} -20L${m - k} ${H + 20}" stroke="#fff" stroke-width="${W * 0.011}"/><g transform="${T}">${scene}</g>`;
+}
+document.getElementById('art').innerHTML = `<svg xmlns="${NS}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}${C === 'tug' ? tug() : pull()}</svg>`;
+const LG = { pull: { landscape: [26, 800, 940, -4], portrait: [40, 130, 720, -2], square: [24, 610, 750, -2] }, tug: { landscape: [600, 20, 720, 0], portrait: [60, 120, 680, 0], square: [120, 40, 560, 0] } }[C][F];
+const lg = document.getElementById('logo'); Object.assign(lg.style, { left: LG[0] + 'px', top: LG[1] + 'px', width: LG[2] + 'px', transform: `rotate(${LG[3]}deg)` });
+window.coverReady = fetch('../../index.html').then((r) => r.text()).then((h) => { const s = new DOMParser().parseFromString(h, 'text/html').querySelector('.logo-svg'); s.removeAttribute('class'); s.querySelector('.logo-ribbon').remove(); s.setAttribute('viewBox', '0 0 340 80'); /* too small to read in a thumbnail */ lg.appendChild(document.importNode(s, true)); return document.fonts.ready; }).then(() => new Promise((r) => setTimeout(r, 300)));
+</script></body></html>

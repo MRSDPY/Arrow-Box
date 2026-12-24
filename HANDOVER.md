@@ -65,6 +65,27 @@ passwords only in the git-ignored `android/keystore.properties`. Firebase projec
 
 ### Recent features (newest first)
 
+**CrazyGames desktop version (2026-12-24, web only, not submitted yet).** CrazyGames did not accept the 2026-12-12 build ("overall
+quality ... does not yet meet the expectations of our platform", no details). Found in our own test at their frame sizes and fixed:
+- **`body.desk`** (`viewport.js`) = landscape + mouse (`hover: hover` and `pointer: fine`) + not the app. **Everything below hangs on it, so
+  phones, tablets (any direction) and the store app never change.** Keep it that way: no desktop rule without `body.desk`.
+- Booster column ran off the bottom and covered the coin counter: smaller rings, fits from 800x450 up; small text at least 11 px.
+- Win popup was cut off (title and buttons outside): now wide, picture left, stars / reward / buttons right. Shop list and room fit too.
+- `--ui` up to 1.9 (was 1.4), board cells up to 84k (was 58k), holders up to 132k: the board fills a 1920x1080 screen. Coach hand + bubble scale.
+- `deskBackdrop.js`: a still sewing room (one SVG) behind the home and play screens; the animated sky is stopped meanwhile (`syncDeskBackdrop`).
+- **Home on desktop:** big logo over three big spools standing on the table (no floating there), the next picture as a large framed picture over
+  PLAY. `sharpPicture` gives the home and win pictures more pixels on desktop only.
+- **No ads in CrazyGames Basic Launch:** `crazygames.ads: false` in `hscore.config.js` hides every video offer and asks for no ads (only that
+  build). **Set it to `true` for the Full Launch.**
+- New covers: the game's own objects in 3D (`store/crazygames/cover-3d.html`, one WebGL shader, `tools/crazyCovers.mjs`). Preview videos
+  (`crazyPreview` in `promo/videos.js`) start with ropes already flying and show a finished picture within a few seconds. Listing text:
+  `store/crazygames/CRAZYGAMES_LISTING.md`.
+- Sideways phones in a web browser still have the old column problem (left alone on purpose): choose portrait-only for mobile when submitting.
+
+Performance: checked. Nothing new moves; no new canvas; the SVG exists only on desktop and shows on home + play only; the sky loop stops behind it,
+so play costs less than before. Tests: layout of phones / tablets compared element by element with the version before (8 sizes in play,
+13 screens and popups on 3 phone sizes): no change; e2e passes.
+
 **Early levels eased + hands-on hearts lesson (2026-12-23, code 19).** Firebase, 17-22 Dec: of 70
 fails on level 3, 68 were lost hearts; of 144 on level 4, 87 were full pins and 48 hearts; 21% of the Google Ads players who
 finished level 1 finished level 5. Changes: **hearts from level 8** (was 3); level 4 has **7 pins**, level 5 has **6** (`dock` in `PLAN`, same boards);

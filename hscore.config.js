@@ -174,6 +174,13 @@
       debug: null,
     },
 
+    /**
+     * CrazyGames Basic Launch has no ads, and a video button without effect gets the game rejected
+     * (docs.crazygames.com/requirements/ads). false = the crazygames build asks for no ads and hides every
+     * "watch a video" offer (assets/js/platform.js). Set to true for the Full Launch build. Other builds ignore it.
+     */
+    crazygames: { ads: false },
+
     platforms: {
       poki: { sdk: "https://game-cdn.poki.com/scripts/v2/poki-sdk.js", zip: true },
       crazygames: { sdk: "https://sdk.crazygames.com/crazygames-sdk-v3.js", zip: true },
@@ -205,6 +212,7 @@
         "assets/UI/hitsquare-logo.png",
         "assets/js/audioEngine.js",
         "assets/js/viewport.js",
+        "assets/js/deskBackdrop.js",
         "assets/js/quality.js",
         "assets/js/platform.js",
         "assets/js/adBanner.js",

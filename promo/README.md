@@ -52,8 +52,9 @@ S:\AndroidDev\node\node.exe tools\makePromo.mjs all16x9            # every 16:9 
 
 CrazyGames needs a landscape AND a portrait preview: 1080p, 15-20 s, max 50 MB, **no sound**, no captions /
 "Play now" / logo intro / end card / mouse cursor, opening like the cover. `cg-landscape` (1920x1080, the game's
-own landscape layout, not the ad stage: `landscape: 'native'`) and `cg-portrait` (1080x1620, 2:3: CrazyGames refuses 9:16) play Octopus
-(level 49, the picture on the covers), show its reveal, then cut to Peacock (level 100) until 18.5 s.
+own landscape layout, not the ad stage: `landscape: 'native'`) and `cg-portrait` (1080x1620, 2:3: CrazyGames refuses 9:16) start in the
+middle of Octopus (level 49) with ropes already flying, show its picture within a few seconds, then play Peacock (level 100) with one cut
+to its picture. The first frame is the cover itself and nothing is fast-forwarded (CrazyGames' own tips). They play when someone points at the cover, so the first seconds decide.
 Options used: `silent: true` (no audio track in the MP4), `bitrate: 12e6` (about 28 MB), `group: 'crazygames'`.
 
 ```powershell
