@@ -54,7 +54,9 @@ passwords only in the git-ignored `android/keystore.properties`. Firebase projec
 ### Paid ads (state 2026-12-23)
 - **Google Ads** (prepaid): one App campaign, installs only, whole world minus 6 countries. 619 installs at ₹2.78, half India, almost
   none in richer countries, 91% Display; 58% of these players uninstalled. No in-app action was set as goal. It stopped because the balance ran
-  out but is **still enabled: adding money restarts it as is.** Next time: chosen countries + `level_5_completed` as goal.
+  out. **2026-12-24: campaign paused**, locations now India + Philippines only, "Play offline anytime" description replaced. `level_5_completed` is
+  a GA4 key event and a **Secondary** conversion in Google Ads (one per install; read it in the "All conv." column). Next: a small installs
+  test (about ₹1,000, ₹250 a day); make `level_5_completed` Primary and the goal later.
 - **Meta:** an unpublished draft in the Hit Square ad account (Android installs, Mexico + Brazil, ₹300 a day, 7 days, 4 videos from
   `promo/out/`, end date must be moved when publishing; account had no payment method). A ₹100 one-day India test runs 2026-12-24 in the
   owner's personal ad account.

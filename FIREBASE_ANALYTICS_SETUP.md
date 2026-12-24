@@ -53,7 +53,7 @@ with revenue, next to the game's own `iap_purchase`.
 
 ## 5. Key events (Analytics > Admin > Events)
 
-Mark as key events: `iap_purchase`, `level_10_completed` (an engaged player), optionally `level_30_completed`.
+`level_5_completed` is marked (2026-12-24, imported into Google Ads as Secondary). Still to mark: `iap_purchase`, `level_10_completed` (an engaged player), optionally `level_30_completed`.
 Google Ads campaigns can then optimize for players who reach them.
 
 ## 6. Reports to build (Analytics > Explore)

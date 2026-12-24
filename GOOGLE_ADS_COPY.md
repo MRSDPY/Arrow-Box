@@ -28,14 +28,14 @@ Spares to swap in and test:
 | 1 | Tap ropes, wind them onto spools and reveal a hand-stitched picture. Free to play! | 82 |
 | 2 | Relaxing arrow puzzle with a twist: every arrow is a rope. Plan your moves! | 75 |
 | 3 | 100 hand-made levels in 10 worlds. Easy to learn, hard to put down. | 67 |
-| 4 | Satisfying sounds, cozy craft art and clever puzzles. Play offline anytime. | 74 |
+| 4 | Satisfying sounds, cozy craft art and clever puzzles. Reveal all 100 pictures. | 78 |
 | 5 | Think before you tug! One wrong tap can cost a heart. Install free today. | 72 |
 
 Spares:
 - Guess the picture before the last rope is wound. Free on Google Play. (68)
 - A calm puzzle for busy days. Pull, wind, smile. (47)
 
-(Check "Play offline" is true before using description 4. Rewarded ads work offline only if cached; the game itself plays offline.)
+(Never write "play offline": levels after 6 need internet, `offline.maxLevel`.)
 
 ## Videos to upload (YouTube links, in `promo/out/`)
 
