@@ -22,8 +22,8 @@ save key `arrow_box_puzzle_save_v1`) keep the old name on purpose: renaming the 
 
 ## 0. Current status (2026-12-25) — read this first
 
-**Release:** the game is public on Google Play. Newest build: **1.0.5, version code 20** (signed AAB + APK + debug symbols zip,
-built 2026-12-25, e2e passes, **not tested on a phone, not uploaded yet**; content: "Early drop-off" below). 1.0.4 (code 19) is live. Plan: internal test on the phone, then production at
+**Release:** the game is public on Google Play. Newest build: **1.0.5, version code 21** (signed AAB + APK + debug symbols zip,
+built 2026-12-25, e2e passes, **not tested on a phone, not uploaded yet**; content: "Contact us" and "Early drop-off" below; code 20 was the same without Contact us, use 21). 1.0.4 (code 19) is live. Plan: internal test on the phone, then production at
 100% (too few players for a staged rollout to show anything). Code 18 (1.0.3, 2026-12-21) had the new holders / pins, guided
 first tap and tick removal; code 17 the home guide, booster packs, Sewing Room and text size lock.
 
@@ -33,13 +33,15 @@ first tap and tick removal; code 17 the home guide, booster packs, Sewing Room a
 **Signing:** upload key `S:\Play Store Realease\Tug & Spool Rope Arrow Puzzle\KeyStore\tugspool-upload.jks`, alias `upload`;
 passwords only in the git-ignored `android/keystore.properties`. Firebase project `tug-and-spool---arrow`.
 
-**Git:** `main`, remote `origin`. HSCore submodule is on its `develop` branch at `a13d11a`; move to `release` 1.1.0 once HSCore tags it.
+**Git:** `main`, remote `origin`. HSCore submodule is on its `develop` branch at `87db7b4`; move to `release` 1.1.0 once HSCore tags it.
 
 ### Open items, in order
 1. **With the 1.0.5 release:** register `screen`, `status`, `popup`, `ad` as event dimensions in Firebase before it, and set `guide.spinLevel` 7 in
    Remote Config when it is live. Still to check from 1.0.4: set `unlocks.hearts` 8, `boosters.cut.unlock` 6 and `boosters.spool.unlock` 4 in the Firebase
    Remote Config parameter `hscore` if one is published (a console value wins over the app's defaults; JSON in `store/firebase/`).
-   In the English Play text change "from level 3 a wrong tap costs a heart" to level 8.
+   In the English Play text change "from level 3 a wrong tap costs a heart" to level 8. Release note: `store/play/RELEASE_NOTES.md`.
+   **For Contact us:** Play Data safety gets **User IDs** (and Email address if support emails are kept); the privacy policy must say that
+   writing to support shares the install ID and that it links to statistics and crash reports.
 2. **After it: measure before buying ads** (1.0.4: 26% on 24-25 Dec; next measure 1.0.5). Share of players who finish level 1 and also finish level 5: 21% for Google Ads
    players on 1.0.1-1.0.3, goal 50%. Watch **level 8**, the new first level with hearts (see "Early levels" below).
 3. Ask the owner if these are done: Play **Data safety** (AdMob, Firebase Analytics + Crashlytics, Meta, purchase history) and the
@@ -65,6 +67,18 @@ passwords only in the git-ignored `android/keystore.properties`. Firebase projec
 - The promo videos show the old holders and end on a drawn PLAY FREE button (a possible ad review problem).
 
 ### Recent features (newest first)
+
+**Contact us + install ID, for 1.0.5 (2026-12-25, code 21, not tested on a phone).** HSCore develop `87db7b4` (`HSCore/js/support.js`, guide
+`HSCore/docs/support.md`), config `support.email` = support@hitsquare.studio. Row "Contact us" in home Settings (app and dev builds, not in the
+pause menu, not on portals) opens the mail app with address, subject, install ID, Firebase ID and game version; only when no mail app opens a card
+shows them with Copy. The install ID is also the user id in Firebase Analytics + Crashlytics (not without analytics consent). So the statistics
+question no longer says "anonymous" (`HS_TEXT` in `platform.js`, through `HSCore.t`). "Delete my data" removes the ID. Event `contact_support`
+{install_id}. Performance: checked, no loop, timer or layer at rest. e2e section 6 covers it. `tools/e2e.mjs` can run as two halves at the same
+time (`--part=levels`, `--part=rest`, about 1 minute); its server now sends `.css` with the right type (before, HSCore's popups had no style in the test).
+It hung once at "home guide + coin offers" (cause not found, the next run passed): start it with a time limit (`timeout 150 node ...`).
+
+**New app icon: later (owner, 2026-12-25).** Drafts only, the app is unchanged: `store/icon/icon.html?v=l|m|n|o`, sheets
+`store/icon/concepts-2026-12.png` and `concepts-2026-12-ideas.png`. Change it only after the 1.0.5 ad test, so the two are not mixed up.
 
 **Early drop-off, for 1.0.5 (2026-12-25, code 20, built, not released, not tested on a phone).** Google Ads test 24-25 Dec: 310
 installs, Rs 893 + GST, Rs 2.88 each, 95% Display. Of 161 players who finished level 1, 42 finished level 5 (26%, was 21%); only 2-3 failed levels 3 / 4,

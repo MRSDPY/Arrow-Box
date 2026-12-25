@@ -101,6 +101,7 @@ current "AdMob data disclosure" and Firebase "Data disclosure" pages and copy wh
 | Data type | Collected | Shared | Why |
 |---|---|---|---|
 | Device or other IDs (advertising ID) | Yes | Yes (Google AdMob) | Advertising, analytics, fraud prevention |
+| User IDs (install ID, since 1.0.5 "Contact us"; also Email address if support emails are kept) | Yes | No | Analytics, app functionality |
 | App activity: app interactions | Yes | Yes | Advertising, analytics |
 | App info & performance: crash logs, diagnostics | Yes | Yes | Analytics, fraud prevention |
 | Approximate location (from IP) | Yes | Yes | Advertising |

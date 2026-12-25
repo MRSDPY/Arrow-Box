@@ -433,6 +433,11 @@
         this.sound.play('button');
         this.openPrivacy();
       });
+      // Email to support with the install id (HSCore/js/support.js); without an email app HSCore shows a card
+      $('btnContact').addEventListener('click', () => {
+        this.sound.play('button');
+        global.HSCore.Support.open();
+      });
       $('btnClosePrivacy').addEventListener('click', () => {
         this.sound.play('button');
         $('modalPrivacy').classList.remove('open');
@@ -702,7 +707,7 @@
         // HSCore's rows (they refresh themselves when consent changes), but our own "Delete my
         // data": HSCore only wipes keys that start with savePrefix, and this game's save key
         // (arrow_box_puzzle_save_v1) is older than that and must keep its name.
-        HS.Privacy.mountSettings(box, { deleteData: false });
+        HS.Privacy.mountSettings(box, { deleteData: false, contact: false }); // Contact us has its own row in Settings
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'hs-pv-row is-danger';
@@ -786,6 +791,8 @@
       $('pauseActions').style.display = inGame ? 'flex' : 'none';
       // Privacy (consent, terms, delete my data): home Settings only, in the app and dev builds
       $('btnPrivacy').style.display = !inGame && this.privacyAvailable() ? '' : 'none';
+      const support = global.HSCore && global.HSCore.Support;
+      $('btnContact').style.display = !inGame && support && support.available() && this.privacyAvailable() ? '' : 'none';
       if (this.iap) this.iap.syncSettings(inGame); // Remove Ads / Restore Purchases rows: home Settings only
       $('btnResume').style.display = inGame ? 'block' : 'none';
       $('modalSettings').classList.add('open');

@@ -28,6 +28,7 @@ reports after they are registered**, and only from that day on, so do step 1 bef
 | `choice` | fail_choice |
 | `item` | insufficient_coins |
 | `screen`, `status`, `popup`, `ad` | app_leave (from 1.0.5; **not registered yet**) |
+| `install_id` | contact_support (optional; the same id is the user id, so Crashlytics and BigQuery find a player without it) |
 | `product`, `offer`, `from` | iap_offer_shown, iap_offer_tapped, iap_purchase |
 | `placement` | rewarded_ad, interstitial_ad |
 | `stars` | level_end, level_N_completed |

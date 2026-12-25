@@ -39,6 +39,13 @@
     adPlaying: 'Your reward is on its way…'
   };
 
+  // HSCore popup text of our own. "Contact us" links an install id to the statistics (hscore.config.js support),
+  // so HSCore's default "anonymous gameplay statistics" would not be true here.
+  const HS_TEXT = {
+    pvAnalyticsText: 'Can we collect gameplay statistics (for example, which levels are too hard)? They are linked to a random ID for this install, not to your name. You can change this at any time in Settings.'
+  };
+  if (HS && !HS.t) HS.t = (k) => HS_TEXT[k] || k;
+
   function cg() { return global.CrazyGames && global.CrazyGames.SDK ? global.CrazyGames.SDK : null; }
   function pgBridge() { return global.bridge && global.bridge.platform ? global.bridge : null; }
 

@@ -3,6 +3,8 @@
  * End-to-end regression test for Arrow Box Puzzle (real game code in headless Chrome).
  *
  *   node tools/e2e.mjs                 run all checks
+ *   node tools/e2e.mjs --part=levels   only the replay of every level; --part=rest = everything else
+ *                                      (start both at the same time: same checks, less waiting)
  *   node tools/e2e.mjs --shots         also save screenshots to tools/e2e-out/
  *   CHROME=/path/to/chrome node tools/e2e.mjs
  *
@@ -36,7 +38,9 @@ const SHOTS = process.argv.includes('--shots');
 const OUT = path.join(ROOT, 'tools', 'e2e-out');
 const PORT = 8800 + Math.floor(Math.random() * 100);
 const DBG = 9400 + Math.floor(Math.random() * 100);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ttf': 'font/ttf' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ttf': 'font/ttf' };
+
+const PART = (process.argv.find((a) => a.startsWith('--part=')) || '').slice(7); // '' = all
 
 const server = http.createServer((req, res) => {
   const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
@@ -108,14 +112,23 @@ async function main() {
       if(err||s.status!=='won')bad.push(n+':'+(err||s.status));}
     return JSON.stringify({bad,n:N});})()`;
 
+  let bad, n;
+  if (PART !== 'rest') {
   console.log('2. all levels winnable (portrait)');
-  let { bad, n } = JSON.parse(await ev(replayAll));
+  ({ bad, n } = JSON.parse(await ev(replayAll)));
   ok(bad.length === 0 && n >= 30, 'portrait replay ' + (bad.length ? 'failed: ' + bad.join(' ') : 'won ' + n + '/' + n));
   await size(800, 450);
   await sleep(500);
   console.log('   all levels winnable (landscape)');
   ({ bad, n } = JSON.parse(await ev(replayAll)));
   ok(bad.length === 0 && n >= 30, 'landscape replay ' + (bad.length ? 'failed: ' + bad.join(' ') : 'won ' + n + '/' + n));
+  }
+  if (PART === 'levels') { ok(errors.length === 0, 'no JS errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : '')); ws.close(); return; }
+  // the replay opens every level once, so all intro popups are seen: same start for --part=rest, without solving
+  if (PART === 'rest') await ev(`(async()=>{const g=arrowBoxGame;g.save.seen={hint:1,cut:1,spool:1,reveal:1,magnet:1,shuffle:1};
+    for(let n=1;n<=ArrowLevels.count();n++){await g.startLevel(n);document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));}return 1})()`);
+  await size(800, 450);
+  await sleep(500);
   ok(await ev('arrowBoxGame.renderer.layout.landscape === true'), 'landscape layout active at 800x450');
 
   console.log('   new-mechanic intro');
@@ -339,6 +352,30 @@ async function main() {
   ok(wheeled === 0, 'mouse wheel scrolls it back to the top');
   await ev(`(document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open')),1)`);
   await shot('05_shop');
+
+  console.log('6. contact us');
+  const contact = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame,S=HSCore.Support,$=(i)=>document.getElementById(i),vis=(i)=>$(i).style.display!=='none';
+    g.goHome&&g.goHome();await new Promise(r=>setTimeout(r,900));
+    g.openSettings(true);const inPause=vis('btnContact');$('modalSettings').classList.remove('open');g.paused=false;
+    g.openSettings(false);const inHome=vis('btnContact');
+    const r=$('modalSettings').querySelector('.modal-card').getBoundingClientRect(),fits=r.top>=0&&r.bottom<=innerHeight;
+    let url='';const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){url=this.href;};
+    $('btnContact').click();await new Promise(r=>setTimeout(r,2600));HTMLAnchorElement.prototype.click=click;
+    const info=document.querySelector('.hs-support-info'),at=document.elementFromPoint(innerWidth/2,innerHeight/2),seen=!!(at&&at.closest('.is-support'));const id=S.installId();
+    return JSON.stringify({inPause,inHome,fits,url:decodeURIComponent(url),id,same:S.installId()===id,seen,card:!!info&&info.textContent,consent:HSCore.t('pvAnalyticsText')});})()`));
+  await shot('06_contact_card');
+  await ev(`(()=>{const b=document.querySelector('.hs-pv.is-support .is-secondary');b&&b.click();return 1})()`);
+  ok(contact.inHome && !contact.inPause && contact.fits, 'Contact us is in home Settings (not in pause) and the popup fits');
+  ok(contact.url.startsWith('mailto:support@hitsquare.studio?') && contact.url.includes('Install ID: ' + contact.id) && contact.same, 'email goes to support@hitsquare.studio with the install id');
+  ok(contact.seen && contact.card && contact.card.includes('support@hitsquare.studio') && contact.card.includes(contact.id), 'no email app: a card shows the address and the install id');
+  ok(!/anonymous/i.test(contact.consent), 'statistics question no longer says anonymous');
+  await ev(`(document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open')),arrowBoxGame.openSettings(false),1)`);
+  await sleep(500);
+  await shot('06_settings');
+  await size(360, 640, true); await sleep(400);
+  const small = JSON.parse(await ev(`(()=>{const r=document.querySelector('#modalSettings .modal-card').getBoundingClientRect(),c=document.getElementById('btnContact').getBoundingClientRect();return JSON.stringify({top:Math.round(r.top),bottom:Math.round(r.bottom),c:Math.round(c.bottom),h:innerHeight});})()`));
+  await shot('06_settings_small');
+  ok(small.top >= 0 && small.c <= small.h, 'Settings fits a 360x640 phone ' + JSON.stringify(small));
 
   ok(errors.length === 0, 'no JS errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   ws.close();

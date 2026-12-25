@@ -1026,6 +1026,7 @@
     .hs-pv-title { color: #5E3410; font-size: 26px; }
     .hs-pv-text { color: #7A5A3A; font-weight: 500; }
     .hs-pv-inline-link { color: #2E6FD8; }
+    .hs-support-info { background: #FFFDF7; border: 2px dashed #E0BE8A; color: #5E3410; font-weight: 500; }
     .hs-pv-select { border: 3px solid #E0BE8A; background: #FFFDF7; color: #5E3410; border-radius: 16px; }
     .hs-pv-btn {
       position: relative; border: 3px solid rgba(0,0,0,0.16); border-radius: 20px; outline: 2px dashed rgba(255,255,255,0.6); outline-offset: -7px;
@@ -1438,6 +1439,7 @@
       <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="14" height="13" rx="3"/><path d="M16.5 10.5l5-3v9l-5-3z"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 8l8 6 8-6"/></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
       <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
       <symbol id="i-vibrate" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 9v6M20 9v6"/></symbol>
@@ -1799,6 +1801,10 @@
           <span class="lbl"><i class="green"><svg class="ico"><use href="#i-shield"/></svg></i>Privacy</span>
           <svg class="ico chev"><use href="#i-chev"/></svg>
         </button>
+        <button id="btnContact" class="setting-row setting-link press" type="button">
+          <span class="lbl"><i><svg class="ico"><use href="#i-mail"/></svg></i>Contact us</span>
+          <svg class="ico chev"><use href="#i-chev"/></svg>
+        </button>
         <div id="pauseActions" class="pause-actions">
           <button id="btnHome" class="btn-primary btn-orange"><svg class="ico"><use href="#i-home"/></svg>Home</button>
           <button id="btnRestart" class="btn-primary btn-blue"><svg class="ico"><use href="#i-restart"/></svg>Restart</button>
@@ -1865,6 +1871,7 @@
   <script src="HSCore/js/ads.js"></script>
   <script src="HSCore/js/billing.js"></script>
   <script src="HSCore/js/meta.js"></script>
+  <script src="HSCore/js/support.js"></script>
   <script src="assets/js/remoteTuning.js"></script>
   <script src="assets/js/platform.js"></script>
   <script src="assets/js/adBanner.js"></script>

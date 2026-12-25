@@ -19,7 +19,7 @@
      *  change after the first Play Store upload. */
     appId: "com.hitsquare.tugspool",
     version: "1.0.5",
-    versionCode: 20,
+    versionCode: 21,
     /** Web builds: any (desktop portals use the landscape layout). The Android app is locked to portrait in
      *  android/app/src/main/AndroidManifest.xml (MainActivity android:screenOrientation="portrait"). */
     orientation: "any",
@@ -150,6 +150,12 @@
       ump: { debugGeography: "", testDeviceIds: [] },
     },
 
+    /**
+     * "Contact us" in Settings (HSCore/js/support.js): an email to this address with the player's install id, which
+     * is also the user id in Firebase Analytics + Crashlytics. App and dev builds only. Guide: HSCore/docs/support.md
+     */
+    support: { email: "support@hitsquare.studio", userId: true },
+
     /** Firebase Analytics (HSCore/js/analytics.js; app only, needs android/app/google-services.json). */
     analytics: { enabled: true, autoScreens: true, adEvents: true, debug: false },
 
@@ -203,6 +209,7 @@
         "HSCore/js/ads.js",
         "HSCore/js/billing.js",
         "HSCore/js/meta.js",
+        "HSCore/js/support.js",
         "HSCore/css/hscore.css",
         "assets/Audio/AB",
         "assets/Data/levels.json",
