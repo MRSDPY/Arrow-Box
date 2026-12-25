@@ -340,6 +340,8 @@ const ACCENTS = {
 };
 
 // Difficulty curve. rate = target success fraction of the casual player.
+// careless (optional) = target share of losses for a player who taps ANY free rope without looking at the holders:
+//   0 = the level cannot be lost, so there is nothing to think about (levels 2 + 3 were like that until 1.0.5).
 // k = colors, A = visible holders, len = rope length range, hidden = share of "?" ropes,
 // tag = banner label ('hard' | 'super'). Each world of 10 follows the same wave:
 //   1 intro (easy, shows the world's new idea) · 2-4 ramp · 5 HARD · 6 breather · 7-9 ramp · 10 SUPER HARD boss
@@ -347,10 +349,12 @@ const ACCENTS = {
 const PLAN = [
   // World 1 - Sewing Basket: the basics, 2 -> 4 colors, third holder at L7
   { shape: 'Gem', k: 2, A: 2, len: [2, 3], rate: [0.97, 1] },
-  { shape: 'Heart', k: 3, A: 2, len: [2, 3], rate: [0.93, 1] },
-  { shape: 'Mushroom', k: 3, A: 2, len: [2, 3], rate: [0.86, 0.97] },
+  // L2-L4 (2026-12-25): shorter boards and an even climb, players left here without ever failing.
+  // L2 first rope that has to wait on a pin, L3 first level careless tapping can lose, L4 a bit more of it.
+  { shape: 'Heart', k: 3, A: 2, len: [3, 4], rate: [0.97, 1], parks: 1 },
+  { shape: 'Mushroom', k: 3, A: 2, len: [2, 4], ropes: 12, rate: [0.93, 1], careless: [0.12, 0.2], parks: 1 },
   // L4 + L5: extra pins while players still learn the dock (2026-12-23, most real fails were full pins)
-  { shape: 'Fish', k: 3, A: 2, len: [2, 3], rate: [0.82, 0.94], dock: 7 },
+  { shape: 'Fish', k: 4, A: 2, len: [2, 4], ropes: 15, rate: [0.88, 1], careless: [0.2, 0.3], parks: 2, dock: 6 },
   { shape: 'Apple', k: 4, A: 2, len: [2, 3], rate: [0.62, 0.78], tag: 'hard', dock: 6 },
   { shape: 'House', k: 3, A: 2, len: [2, 3], rate: [0.86, 0.97] },
   { shape: 'IceCream', k: 4, A: 3, len: [2, 3], rate: [0.78, 0.9] },
@@ -789,7 +793,7 @@ function buildBoard(shape0, plan, rng) {
       shape = Object.assign({}, shape, { set, buttons });
     }
     const paths = partition(shape, rng, plan.len[0], plan.len[1]);
-    if (!paths || paths.length % 3 !== 0) continue;
+    if (!paths || paths.length % 3 !== 0 || (plan.ropes && paths.length !== plan.ropes)) continue;
     const arrows = makeArrows(paths, shape, rng);
     if (!arrows) continue;
     const layers = repair(shape, arrows, rng);
@@ -895,8 +899,15 @@ function generateLevel(idx, plan) {
       if (rate < plan.rate[0] - 0.08 || rate > plan.rate[1] + 0.08) continue;
       const sol = Solver.solve(model, null, { budget: 60000 });
       if (!sol.solved) continue;
-      const inBand = rate >= plan.rate[0] && rate <= plan.rate[1];
-      const err = Math.abs(rate - mid) + (inBand ? 0 : 1);
+      let inBand = rate >= plan.rate[0] && rate <= plan.rate[1];
+      let err = Math.abs(rate - mid);
+      if (plan.careless) {
+        const loss = carelessLoss(model, 300, rng);
+        err = Math.abs(loss - (plan.careless[0] + plan.careless[1]) / 2);
+        inBand = inBand && loss >= plan.careless[0] && loss <= plan.careless[1];
+      }
+      if (plan.parks && minDock(def) < plan.parks) inBand = false;
+      if (!inBand) err += 1;
       if (!best || err < best.err) best = { err, def, rate, board, shape, inBand };
       if (inBand && err < 0.03) break;
     }
@@ -918,6 +929,20 @@ function generateLevel(idx, plan) {
       plan.tag ? { tag: plan.tag } : {}, best.def),
     stats: { matter: best.board.matter, rate: best.rate, inBand: best.inBand, arrows: best.def.arrows.length, depth: best.board.depth, colors: new Set(best.def.boxQueue).size }
   };
+}
+
+// Share of plays lost by someone who sends any free rope, without looking at which holders are open.
+function carelessLoss(model, trials, rng) {
+  let lost = 0;
+  for (let t = 0; t < trials; t++) {
+    const st = Solver.initialState(model);
+    while (st.left > 0) {
+      const free = [];
+      for (let i = 0; i < model.n; i++) if (Solver.isFree(model, st, i)) free.push(i);
+      if (!free.length || !Solver.applyMove(model, st, free[Math.floor(rng() * free.length)])) { lost++; break; }
+    }
+  }
+  return lost / trials;
 }
 
 function minDock(def) {
@@ -971,6 +996,7 @@ function checkFile() {
   let bad = 0;
   const rng = mulberry32(42);
   const begRng = mulberry32(43);
+  const careRng = mulberry32(44);
   const hardEarly = [];
   for (const lv of data.levels) {
     const model = Solver.buildModel(lv);
@@ -998,6 +1024,7 @@ function checkFile() {
       ' arrows=' + String(lv.arrows.length).padStart(2) + ' colors=' + colors + ' holders=' + lv.activeBoxCount +
       ' dock=' + lv.dockSize + ' minDock=' + minDock(lv) + ' casualWin=' + (rate * 100).toFixed(0).padStart(3) + '%' +
       ' beginner=' + (beg.win * 100).toFixed(0).padStart(3) + '% (hearts ' + (beg.hearts * 100).toFixed(0) + ' pins ' + (beg.pins * 100).toFixed(0) + ')' +
+      ' careless=' + (carelessLoss(model, 400, careRng) * 100).toFixed(0).padStart(3) + '% lost' +
       ' hidden=' + lv.arrows.filter((a) => a.hidden).length + (rb ? ' rainbow=' + rb : '') + (lv.buttons ? ' buttons=' + lv.buttons.length : '') + (lv.boxLocks ? ' locks=' + lv.boxLocks.filter((n) => n).join('/') : '') + (lv.pairs ? ' pairs=' + lv.pairs.length : '') + (lv.pulleys ? ' pulleys=' + lv.pulleys.length : '') + (lv.arrows.some((a) => a.cham) ? ' cham=' + lv.arrows.filter((a) => a.cham).length : '') + (lv.boxCaps ? ' caps=' + lv.boxCaps.join('') : '') +
       ' len=' + Math.min(...lv.arrows.map((a) => a.cells.length)) + '-' + Math.max(...lv.arrows.map((a) => a.cells.length)) + (lv.tag ? ' [' + lv.tag + ']' : '')
     );

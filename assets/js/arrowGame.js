@@ -1088,9 +1088,23 @@
       const mech = global.GameMechanics ? global.GameMechanics.newIn(this.levelDef, this.save.seen) : [];
       // level 1 first time: the walk-through comes first, the Hint unlock pops up when it ends
       const walk = this.tutorialActive();
+      // +1 Pin has no popup: its free charges are simply there, and a hand explains it when the pins run low
+      if (!walk && level >= BOOSTERS.spool.unlock && !this.save.seen.spool) {
+        this.save.seen.spool = this.save.seen.spool_tip = true;
+        this.save.boosters.spool = (this.save.boosters.spool || 0) + BOOSTERS.spool.free;
+        this.persistSave();
+        this.updateBoosterUI();
+      }
       this.unlockQueue = mech.map((k) => ({ mech: k })).concat(
         Object.keys(BOOSTERS).filter((k) => !walk && level >= BOOSTERS[k].unlock && !this.save.seen[k]).map((k) => ({ booster: k })));
       this.showNextUnlock();
+    }
+
+    // Will this level open with a popup (new booster or new kind of thread)? HomeGuide keeps its own popup back then.
+    levelHasIntro(level) {
+      if (Object.keys(BOOSTERS).some((k) => k !== 'spool' && level >= BOOSTERS[k].unlock && !this.save.seen[k])) return true;
+      const def = global.GameMechanics ? global.ArrowLevels.getLevel(level) : null;
+      return !!def && global.GameMechanics.newIn(def, this.save.seen).length > 0;
     }
 
     // true while any pre-play intro popup is open
@@ -1385,6 +1399,7 @@
 
     bindInput() {
       const handleTap = (clientX, clientY) => {
+        if (this.state && this.state.status === 'won') return this.skipWin();
         if (!this.state || this.state.status !== 'playing') return;
         const rect = this.canvas.getBoundingClientRect();
         const x = clientX - rect.left - (this.renderer.ox || 0); // canvas extends into the side margins
@@ -1401,6 +1416,7 @@
         this.sound.startMusic();
         handleTap(e.clientX, e.clientY);
       });
+      document.getElementById('overlayWin').addEventListener('pointerdown', () => this.skipWin());
     }
 
     // Returns { arrow, steps } for the first rope in this arrow's line of fire
@@ -1825,6 +1841,7 @@
         this.fx.burst('default', pin.x, pin.yBase - pin.sh * 0.5, 6, 120, [c.fill, c.light], 0.45, 3, 300, 40);
       }
       const free = s.dock.filter((d, i) => d === null && !s.dockIncoming[i]).length;
+      this.coachLowPins(free);
       if (free === 1 && !s.warnedLastPin && this.fx) {
         s.warnedLastPin = true;
         this.fx.text('Last pin!', pin.x < this.renderer.width / 2 ? this.renderer.width * 0.5 : this.renderer.width * 0.5, pin.yBase + pin.sw * 0.2, '#FFB703', '#7A3D00', 26, 1.2);
@@ -1913,7 +1930,7 @@
 
     // ------------------------------------------------------------ analytics helpers (Firebase through platform.js)
     // Fail screen: what the player did (coins / video / paid_pack / retry). Closing the app there shows up as
-    // app_background { popup: 'overlayFail' }.
+    // app_leave { popup: 'overlayFail' }.
     trackFailChoice(choice) {
       const s = this.state;
       if (!this.platform || !s) return;
@@ -1932,10 +1949,11 @@
       const s = this.state;
       const inLevel = this.screen === 'game' && s;
       const popup = document.querySelector('.overlay.open');
-      this.platform.track('app_background', {
+      // not "app_background": Firebase reserves that name and drops the event
+      this.platform.track('app_leave', {
         screen: this.screen || 'boot', level: inLevel ? s.level : this.save.level,
         status: inLevel ? s.status : 'none', seconds: inLevel ? Math.round(s.time) : 0,
-        popup: popup ? popup.id : 'none'
+        popup: popup ? popup.id : 'none', ad: this.adMuted ? 'yes' : 'no' // yes = a video ad covers the game, not a real exit
       });
     }
 
@@ -1995,26 +2013,31 @@
         this.sound.play('win');
         if (this.platform) this.platform.haptic('success');
         // Picture reveal: the cleared silhouette lights up as the object it depicts
-        s.reveal = { t: 0 };
+        s.reveal = { t: 0, speed: s.level <= T('win.fastUntil', 10) ? 1.5 : 1 };
         s.toast = s.name ? { text: s.name + '!', t: 2.4, big: true } : null;
         const token = this.levelToken;
+        const fast = s.level <= T('win.fastUntil', 10);
+        s.wonAt = performance.now();
         const b = this.renderer.layout.board;
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < (fast ? 2 : 6); i++) {
           setTimeout(() => {
             if (this.levelToken !== token || !this.fx) return;
             const x = b.x + b.w * (0.2 + Math.random() * 0.6), y = b.y + b.h * (0.2 + Math.random() * 0.6);
             this.fx.burst('glint', x, y, 4, 60, '#FFFFFF', 0.8, 12, 0, 0);
             this.fx.burst('star', x, y, 5, 260, ['#FFD23F', '#FFF2A8'], 0.7, 7, 500, 80);
-          }, 650 + i * 230);
+          }, (fast ? 350 : 650) + i * 230);
         }
         setTimeout(() => {
           if (this.levelToken !== token) return;
           this.sound.play('welldone', 0.7);
-        }, 900);
-        setTimeout(() => {
-          if (this.levelToken !== token) return;
-          this.showWin(stars, reward, bonus);
-        }, 2600);
+        }, fast ? 450 : 900);
+        s.openWin = () => {
+          if (this.levelToken !== token || !s.openWin) return;
+          s.openWin = null;
+          clearTimeout(s.winTimer);
+          this.showWin(stars, reward, bonus, fast);
+        };
+        s.winTimer = setTimeout(s.openWin, fast ? 1000 : 2600);
         return;
       }
 
@@ -2174,7 +2197,9 @@
     }
 
     // ------------------------------------------------------------ popups
-    showWin(stars, reward, bonus) {
+    // fast (first levels, Tuning win.fastUntil): NEXT LEVEL comes in while the stars still land. A tap on the
+    // popup shows the buttons at once on every level (skipWin).
+    showWin(stars, reward, bonus, fast) {
       const s = this.state;
       const $ = (id) => document.getElementById(id);
       const token = this.levelToken;
@@ -2207,8 +2232,9 @@
         later(300, () => global.UiFx.fireworks(2200));
       }
       // stars one by one
+      const star0 = fast ? 200 : 350, starGap = fast ? 150 : 260;
       for (let i = 0; i < 3; i++) {
-        later(350 + i * 260, () => {
+        later(star0 + i * starGap, () => {
           if (i >= stars) return;
           starEls[i].classList.add('on');
           this.sound.play('star' + (i + 1));
@@ -2219,7 +2245,7 @@
         });
       }
       // coin count-up, then coins fly into the wallet
-      const t0 = 350 + 3 * 260 + 80;
+      const t0 = star0 + 3 * starGap + (fast ? 0 : 80);
       const total = reward + bonus;
       later(t0, () => {
         const start = performance.now();
@@ -2242,17 +2268,32 @@
         }
       });
       later(t0 + (bonus ? 950 : 700), () => this.flyCoins($('winReward').querySelector('img'), total, 8));
-      later(t0 + (bonus ? 1150 : 850), () => {
+      s.winButtons = () => {
+        if (this.levelToken !== token || !s.winButtons) return;
+        s.winButtons = null;
         $('winButtons').classList.add('show');
         this.startMultiplier();
-      });
+      };
+      s.winShownAt = performance.now();
+      later(fast ? 500 : t0 + (bonus ? 1150 : 850), () => s.winButtons && s.winButtons());
+    }
+
+    // A tap during the win show goes on at once: picture on the board -> popup, popup -> its buttons.
+    // The short waits keep the last rope tap (or a double tap) from skipping something not seen yet.
+    skipWin() {
+      const s = this.state;
+      if (!s || s.status !== 'won') return;
+      const now = performance.now();
+      if (s.openWin) { if (now - s.wonAt > 350) s.openWin(); }
+      else if (s.winButtons && now - s.winShownAt > 250) s.winButtons();
     }
 
     // ------------------------------------------------------------ win: lucky multiplier (rewarded)
     // A needle sweeps over x2 x3 x5 x3 x2; "CLAIM xN" watches a video and multiplies the level coins.
     startMultiplier() {
       const panel = document.getElementById('winMult');
-      const ok = this.adRewards && this.adRewards.available() && this.adRewards.left('multiplier') > 0 && this.winBase > 0;
+      const ok = this.adRewards && this.adRewards.available() && this.adRewards.left('multiplier') > 0 && this.winBase > 0 &&
+        this.state && this.state.level >= T('ads.multiplierMinLevel', 5); // first levels: just stars, coins, NEXT LEVEL
       panel.classList.toggle('show', !!ok);
       if (!ok) return;
       const MULTS = [2, 3, 5, 3, 2];
@@ -2806,6 +2847,24 @@
       });
     }
 
+    // First time the pins run low after +1 Pin opened: the hand shows the button (first use costs no star)
+    coachLowPins(free) {
+      const s = this.state;
+      if (free < 1 || free > 2 || !this.save.seen.spool_tip || !this.coach || s.tut || s.status !== 'playing') return;
+      if (this.coach.current && this.coach.current !== 'nudge') return;
+      const n = this.save.boosters.spool | 0;
+      this.save.seen.spool_tip = false;
+      if (n > 0 && s.dock.length === s.baseDock) {
+        this.save.seen.new_spool = s.level;
+        this.pulseBooster('spool', 6000);
+        this.coach.show({
+          id: 'booster-spool', at: this.coachBoosterAt('spool'), ttl: 6,
+          title: 'Pins almost full!', text: 'Tap +1 Pin for one more. You have ' + n + ' free.'
+        });
+      }
+      this.persistSave();
+    }
+
     // After a booster unlock popup: point at the new button with one line on how to use it
     showBoosterTip(delay) {
       if (!this.coach || !this.boosterTips.length) return;
@@ -3049,7 +3108,7 @@
         if (a.revealAnim > 0) a.revealAnim = Math.max(0, a.revealAnim - dt * 2.5);
       }
       if (s.chamFlip > 0) s.chamFlip = Math.max(0, s.chamFlip - dt * 2.5);
-      if (s.reveal) s.reveal.t += dt;
+      if (s.reveal) s.reveal.t += dt * (s.reveal.speed || 1);
       if (this.coach) {
         if (s.status === 'playing') this.updateNudge(dt);
         else if (this.coach.current) this.coach.hide();

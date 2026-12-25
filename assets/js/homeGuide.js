@@ -1,7 +1,8 @@
 // HomeGuide: teaches the home screen one feature at a time (Lucky Spin, Daily Gift, Album, Shop, Holders).
 //
 //   1. A level was won and a feature is new: NEXT LEVEL first opens the "NEW!" popup (popup once per
-//      feature, one per win). SHOW ME goes home, LATER goes on to the next level.
+//      feature, one per win, and not before a level that opens with a popup of its own). SHOW ME goes home,
+//      LATER goes on to the next level.
 //   2. On the home screen a hand points at the new button until it is tapped (at most MAX_HANDS visits).
 //   3. The first tap in the Shop gives one thread skin for free (Tuning guide.freeSkin, '' = none).
 //   4. Win screen: a small "Daily gift" / "Free spin" / "New item for your room" chip, at most once a session.
@@ -100,7 +101,7 @@
 
     unlocked(key) {
       const g = this.game;
-      if (key === 'spin') return g.save.level >= T('guide.spinLevel', 4) && T('features.luckySpin', true) && !!(g.adRewards && g.adRewards.available());
+      if (key === 'spin') return g.save.level >= T('guide.spinLevel', 7) && T('features.luckySpin', true) && !!(g.adRewards && g.adRewards.available());
       if (key === 'room') return !!(g.room && g.room.unlocked());
       return g.featureUnlocked(key);
     }
@@ -119,6 +120,9 @@
 
     /** NEXT LEVEL was tapped. true = the "NEW!" popup took over; resume() runs on LATER. */
     beforeNextLevel(resume) {
+      // one popup between two levels: when the next level opens with its own (booster, new thread), this one waits
+      const g = this.game;
+      if (g.state && g.levelHasIntro(g.state.level + 1)) return false;
       const f = this.next((x) => this.seen['hgp_' + x.key]);
       if (!f) return false;
       this.current = f.key;

@@ -23,11 +23,11 @@ reports after they are registered**, and only from that day on, so do step 1 bef
 | `attempt` | level_start, level_end, level_N_completed / _failed, fail_choice |
 | `first_try` | level_end, level_N_completed |
 | `level_name` | level_start, level_end |
-| `level` | fail_choice, insufficient_coins, app_background, iap_* |
+| `level` | fail_choice, insufficient_coins, app_leave, level_start, level_end, iap_* |
 | `reason` | level_end (fail), level_N_failed, fail_choice |
 | `choice` | fail_choice |
 | `item` | insufficient_coins |
-| `screen`, `status`, `popup` | app_background |
+| `screen`, `status`, `popup`, `ad` | app_leave (from 1.0.5; **not registered yet**) |
 | `product`, `offer`, `from` | iap_offer_shown, iap_offer_tapped, iap_purchase |
 | `placement` | rewarded_ad, interstitial_ad |
 | `stars` | level_end, level_N_completed |
@@ -63,7 +63,8 @@ Google Ads campaigns can then optimize for players who reach them.
 - **Hard levels**: Free form, rows = event name (filter `level_.*_failed`), values = event count; compare with the
   `_completed` count and `attempt` per level.
 - **Fail screen**: `fail_choice` by `choice` and `level`.
-- **Where players leave**: `app_background` by `screen` / `popup` / `level`.
+- **Where players leave**: `app_leave` by `screen` / `popup` / `level` (leave out `ad` = yes). It was called
+  `app_background` before 1.0.5, a name Firebase reserves, so there is no older data.
 - **Shop timing**: `insufficient_coins` by `item`, then `iap_offer_shown` > `iap_offer_tapped` > `iap_purchase`.
 - Any of these split by the user properties (payers vs free players, video watchers).
 

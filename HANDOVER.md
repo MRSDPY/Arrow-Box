@@ -20,10 +20,10 @@ save key `arrow_box_puzzle_save_v1`) keep the old name on purpose: renaming the 
 
 ---
 
-## 0. Current status (2026-12-23) — read this first
+## 0. Current status (2026-12-25) — read this first
 
-**Release:** the game is public on Google Play. Newest build: **1.0.4, version code 19** (signed AAB + APK + debug symbols zip,
-built 2026-12-23, e2e passes, **not tested on a phone, not uploaded yet**). Plan: internal test on the phone, then production at
+**Release:** the game is public on Google Play. Newest build: **1.0.5, version code 20** (signed AAB + APK + debug symbols zip,
+built 2026-12-25, e2e passes, **not tested on a phone, not uploaded yet**; content: "Early drop-off" below). 1.0.4 (code 19) is live. Plan: internal test on the phone, then production at
 100% (too few players for a staged rollout to show anything). Code 18 (1.0.3, 2026-12-21) had the new holders / pins, guided
 first tap and tick removal; code 17 the home guide, booster packs, Sewing Room and text size lock.
 
@@ -36,10 +36,11 @@ passwords only in the git-ignored `android/keystore.properties`. Firebase projec
 **Git:** `main`, remote `origin`. HSCore submodule is on its `develop` branch at `a13d11a`; move to `release` 1.1.0 once HSCore tags it.
 
 ### Open items, in order
-1. **Before / with the 1.0.4 release:** set `unlocks.hearts` 8, `boosters.cut.unlock` 6 and `boosters.spool.unlock` 4 in the Firebase
+1. **With the 1.0.5 release:** register `screen`, `status`, `popup`, `ad` as event dimensions in Firebase before it, and set `guide.spinLevel` 7 in
+   Remote Config when it is live. Still to check from 1.0.4: set `unlocks.hearts` 8, `boosters.cut.unlock` 6 and `boosters.spool.unlock` 4 in the Firebase
    Remote Config parameter `hscore` if one is published (a console value wins over the app's defaults; JSON in `store/firebase/`).
    In the English Play text change "from level 3 a wrong tap costs a heart" to level 8.
-2. **After it: measure before buying ads.** Share of players who finish level 1 and also finish level 5: 21% for Google Ads
+2. **After it: measure before buying ads** (1.0.4: 26% on 24-25 Dec; next measure 1.0.5). Share of players who finish level 1 and also finish level 5: 21% for Google Ads
    players on 1.0.1-1.0.3, goal 50%. Watch **level 8**, the new first level with hearts (see "Early levels" below).
 3. Ask the owner if these are done: Play **Data safety** (AdMob, Firebase Analytics + Crashlytics, Meta, purchase history) and the
    Advertising ID declaration, Meta named in the privacy policy, the GDPR message published in AdMob > Privacy & messaging with Meta
@@ -55,8 +56,8 @@ passwords only in the git-ignored `android/keystore.properties`. Firebase projec
 - **Google Ads** (prepaid): one App campaign, installs only, whole world minus 6 countries. 619 installs at ₹2.78, half India, almost
   none in richer countries, 91% Display; 58% of these players uninstalled. No in-app action was set as goal. It stopped because the balance ran
   out. **2026-12-24: campaign paused**, locations now India + Philippines only, "Play offline anytime" description replaced. `level_5_completed` is
-  a GA4 key event and a **Secondary** conversion in Google Ads (one per install; read it in the "All conv." column). Next: a small installs
-  test (about ₹1,000, ₹250 a day); make `level_5_completed` Primary and the goal later.
+  a GA4 key event and a **Secondary** conversion in Google Ads (one per install; read it in the "All conv." column). The ₹1,000 test ran 24-25 Dec (result: "Early
+  drop-off" below); balance is 0 and the campaign is still ON, so pause it before adding funds. Later: make `level_5_completed` Primary and the goal later.
 - **Meta:** an unpublished draft in the Hit Square ad account (Android installs, Mexico + Brazil, ₹300 a day, 7 days, 4 videos from
   `promo/out/`, end date must be moved when publishing; account had no payment method). A ₹100 one-day India test runs 2026-12-24 in the
   owner's personal ad account.
@@ -64,6 +65,25 @@ passwords only in the git-ignored `android/keystore.properties`. Firebase projec
 - The promo videos show the old holders and end on a drawn PLAY FREE button (a possible ad review problem).
 
 ### Recent features (newest first)
+
+**Early drop-off, for 1.0.5 (2026-12-25, code 20, built, not released, not tested on a phone).** Google Ads test 24-25 Dec: 310
+installs, Rs 893 + GST, Rs 2.88 each, 95% Display. Of 161 players who finished level 1, 42 finished level 5 (26%, was 21%); only 2-3 failed levels 3 / 4,
+so they leave without failing, most likely between levels (184 players, about 73 level starts never finished). Changes:
+- **Tracking:** `app_background` is a reserved Firebase name and was always dropped. Now **`app_leave`** {screen, level, status, seconds, popup, ad};
+  ad `yes` = a video ad covers the game. `Platform.track` prefixes any reserved name (`RESERVED_EVENTS`). `level` is sent as text and is also on
+  `level_start` / `level_end`: as a number the Level dimension showed "(not set)" (cause not proven; check it in Firebase after the release).
+- **Win screen:** up to level `game.win.fastUntil` (10) NEXT LEVEL is there about 1.5 s after the last rope (was 5 s); the picture plays 1.5x.
+  On every level a tap skips ahead (`skipWin`: board picture -> popup -> buttons).
+- **Coin multiplier** (CLAIM x2 / x3 / x5) from level `game.ads.multiplierMinLevel` (5), was level 1.
+- **Popups:** Lucky Spin intro at `guide.spinLevel` **7** (was 4). A home guide popup waits when the next level opens with its own popup
+  (`levelHasIntro`), so never two in a row: Daily Gift now comes after level 7, the Album after level 13. +1 Pin has no popup: the 2 free charges are
+  there from level 4 and a hand explains the button the first time only 1-2 pins are free (`coachLowPins`, `save.seen.spool_tip`).
+- **Levels 2-4 are new boards** (same pictures): 9 / 12 / 15 ropes (were 12 / 15 / 18). `--check` prints `careless=`, the losses of a player who taps any
+  free rope: levels 2-6 are 0 / 17 / 20 / 32 / 44% (were 0 / 3 / 38 / 29 / 45). `PLAN` options `careless`, `parks`, `ropes`. Level 4 has 6 pins (was 7).
+- **A published Remote Config value wins:** set `guide.spinLevel` 7 there too (JSON in `store/firebase/`).
+
+Performance: checked. No new loop, layer or canvas; shorter timers only. `perfWin.mjs`, two runs each, same PC: main thread 3.1-3.3 s (was 3.4-3.7), layouts 53 (was 74), worst frame 200-217 ms (was 333-350).
+  e2e passes (new checks for all of this).
 
 **CrazyGames desktop version (2026-12-24, web only, not submitted yet).** CrazyGames did not accept the 2026-12-12 build ("overall
 quality ... does not yet meet the expectations of our platform", no details). Found in our own test at their frame sizes and fixed:
@@ -117,7 +137,7 @@ popups; details in `PERFORMANCE_PLAN.md`, audit). e2e passes. Next UI steps: `UI
 **Home guide, earlier unlocks, coin sinks (2026-12-19).** Players missed the home features and had
 little to buy. Defaults now: **Daily Gift 6** (was 31), **Shop 16** (was 51), **holder skins 25** (was 61); Album stays 11.
 `assets/js/homeGuide.js` (`game.guide`): (1) after a win, NEXT LEVEL first opens a "NEW!" popup for a feature that just opened
-(Lucky Spin from level 4, then the above; once each; SHOW ME = home, Later = next level); (2) on home a hand points at the
+(Lucky Spin from level 4, since 1.0.5 level 7, then the above; once each; SHOW ME = home, Later = next level); (2) on home a hand points at the
 button until it is tapped (max 3 visits; other automatic home popups wait); (3) the first Shop visit gives **Silk Satin** for
 free; (4) a "daily gift / free spin is ready" chip on the win screen, once a session. Features a player had under the old levels
 count as known. Open home buttons show their name (Album / Gift / Shop). **Coin sinks:** Shop (was "Skin Shop") has BOOSTER
@@ -168,7 +188,7 @@ how to use it (`BOOSTERS[key].tip`), hidden when tapped. (4) **"Stuck? Try a Hin
 **Analytics additions (2026-12-17).** `level_<n>_completed` / `level_<n>_failed` (levels 1-150 only, Firebase allows
 500 event names; `platform.js` LEVEL_EVENTS_MAX) next to `level_end`. Level events carry `attempt` (+ `first_try` on
 wins; `save.tries[level]`, every start / restart / retry counts). New events: `fail_choice` {choice coins | video |
-paid_pack | retry}, `insufficient_coins` {item, price, coins}, `app_background` {screen, level, status, seconds, popup}.
+paid_pack | retry}, `insufficient_coins` {item, price, coins}, `app_leave` (was `app_background`, dropped by Firebase) {screen, level, status, seconds, popup, ad}.
 User properties (`arrowGame.syncUserProps`, sent by `Platform.setUserProps` only after analytics consent, only
 changes): `max_level` (1-10, 11-20 ... 200+), `is_payer`, `has_no_ads`, `video_watcher` (none / some / regular / heavy,
 `save.stats.videos`), `coin_balance` (low <100 / mid <500 / high). Firebase console setup: register them as custom

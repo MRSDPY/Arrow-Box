@@ -14,7 +14,7 @@
     },
     "offline": { "maxLevel": 6 },
     "coach": { "idleSec": 20, "badTaps": 3, "maxNudges": 2, "minLevel": 2 },
-    "guide": { "enabled": true, "spinLevel": 4, "freeSkin": "silk" },
+    "guide": { "enabled": true, "spinLevel": 7, "freeSkin": "silk" },
     "features": { "luckySpin": true, "freeCoins": true, "iap": true, "room": true },
     "economy": {
       "startCoins": 100, "continuePrice": 60, "continueStep": 30,
@@ -23,7 +23,8 @@
       "startPinPrice": 50, "startKitPrice": 70, "packSize": 3, "packOff": 20,
       "roomPriceMult": 1, "roomColorPct": 25
     },
-    "ads": { "bannerMinLevel": 6 },
+    "win": { "fastUntil": 10 },
+    "ads": { "bannerMinLevel": 6, "multiplierMinLevel": 5 },
     "iap": {
       "noAdsLevel": 6, "starterLevel": 9, "starterHours": 48,
       "starterCoins": 1000, "starterBoosters": { "hint": 5, "cut": 3, "spool": 3 },

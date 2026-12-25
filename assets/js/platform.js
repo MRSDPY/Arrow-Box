@@ -183,7 +183,11 @@
     // Firebase in the Android app only, after HSCore.Privacy.run() allowed it; no-ops on the web,
     // printed to the console in dev builds. snake_case names, game data only: never personal data,
     // and never the player's age or birth year (Google Play policy).
+    // Firebase silently drops events with one of its own names (app_background was lost that way until 1.0.5),
+    // so such a name gets a prefix. `level` goes out as text: as a number the "Level" dimension stayed "(not set)".
     track(name, params) {
+      if (RESERVED_EVENTS.includes(name)) { console.warn('[Platform] reserved Firebase event name: ' + name); name = 'game_' + name; }
+      if (params && typeof params.level === 'number') params = Object.assign({}, params, { level: String(params.level) });
       try { if (HS && HS.Analytics) HS.Analytics.log(name, params); } catch (_) {}
     },
     // Firebase user properties: only values that changed are sent, and only once the player allowed analytics
@@ -202,9 +206,10 @@
       } catch (_) {}
     },
     levelStart(level, extra) {
-      try { if (HS && HS.Analytics) HS.Analytics.levelStart(level, extra); } catch (_) {}
+      try { if (HS && HS.Analytics) HS.Analytics.levelStart(level, Object.assign({ level: String(level) }, extra)); } catch (_) {}
     },
     levelEnd(level, success, extra) {
+      extra = Object.assign({ level: String(level) }, extra);
       try { if (HS && HS.Analytics) HS.Analytics.levelEnd(level, success, extra); } catch (_) {}
       // One event NAME per level (owner, 2026-12-17): level_12_completed / level_12_failed, so each level shows
       // as its own row in Firebase > Events with no custom-dimension setup. Firebase keeps at most 500 distinct
@@ -237,6 +242,14 @@
       try { if (HS && HS.Crashlytics) HS.Crashlytics.recordError(err, { where }); } catch (_) {}
     }
   };
+
+  // https://firebase.google.com/docs/reference/android/com/google/firebase/analytics/FirebaseAnalytics.Event
+  const RESERVED_EVENTS = ['ad_activeview', 'ad_click', 'ad_exposure', 'ad_query', 'ad_reward', 'adunit_exposure',
+    'app_background', 'app_clear_data', 'app_exception', 'app_remove', 'app_store_refund', 'app_store_subscription_cancel',
+    'app_store_subscription_convert', 'app_store_subscription_renew', 'app_update', 'app_upgrade', 'dynamic_link_app_open',
+    'dynamic_link_app_update', 'dynamic_link_first_open', 'error', 'first_open', 'first_visit', 'notification_dismiss',
+    'notification_foreground', 'notification_open', 'notification_receive', 'os_update', 'session_start',
+    'session_start_with_rollout', 'user_engagement'];
 
   global.Platform = Platform;
 

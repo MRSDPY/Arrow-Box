@@ -36,7 +36,10 @@
     coach: { idleSec: 20, badTaps: 3, maxNudges: 2, minLevel: 2 },
     // Home screen guide (assets/js/homeGuide.js): "NEW!" popup after a win + a hand on the new button.
     // spinLevel = level reached for the Lucky Spin intro, freeSkin = thread given on the first Shop visit ('' = none).
-    guide: { enabled: true, spinLevel: 4, freeSkin: 'silk' },
+    guide: { enabled: true, spinLevel: 7, freeSkin: 'silk' },
+    // Win screen: up to this level NEXT LEVEL is there about 1.5 s after the last rope (0 = the long show everywhere).
+    // A tap skips the show on every level.
+    win: { fastUntil: 10 },
     // Whole features on the home screen. Single rewarded placements: HSCore dailyCaps { "<placement>": 0 }.
     // iap false = every paid offer hidden (iapStore.js); purchases already made keep working.
     features: { luckySpin: true, freeCoins: true, iap: true, room: true },
@@ -56,7 +59,8 @@
       roomPriceMult: 1,       // Sewing Room (sewingRoomArt.js prices): x for every item
       roomColorPct: 25        // another color of an owned item, percent of its price
     },
-    ads: { bannerMinLevel: 6 },
+    // multiplierMinLevel: first level whose win screen offers the video coin multiplier (CLAIM x2 / x3 / x5)
+    ads: { bannerMinLevel: 6, multiplierMinLevel: 5 },
     // In-app purchases (assets/js/iapStore.js). Prices are set in Play Console; these are the amounts given.
     iap: {
       noAdsLevel: 6,          // home "NO ADS" button once this level is finished (interstitials start there)

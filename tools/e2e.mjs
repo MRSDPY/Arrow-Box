@@ -178,7 +178,8 @@ async function main() {
     const keep=JSON.stringify(g.save);const r={};const closeAll=()=>document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
     const T=Tuning.DEFAULTS.unlocks;r.levels=[T.daily,T.skins,T.holders].join();
     const fresh=(lv)=>{Object.keys(g.save.seen).filter(k=>/^(hg|unl_|skins|holderSkins)/.test(k)).forEach(k=>delete g.save.seen[k]);g.save.seen.hg_v1=g.save.seen.unl_v1=true;g.save.level=lv;g.save.ads=null;g.save.daily={day:0,last:null};g.save.skins=null;};
-    const pops=[];for(const lv of [2,4,6,9,11,16,25]){fresh(lv);for(const f of HomeGuide.FEATURES)if(f.key!=={4:'spin',6:'daily',9:'room',11:'album',16:'skins',25:'holders'}[lv])g.save.seen['hgd_'+f.key]=true;
+    const pops=[];for(const k of Object.keys(g.levelHasIntro?{hint:1,cut:1,spool:1,reveal:1,magnet:1,shuffle:1}:{}))g.save.seen[k]=1;for(const m of GameMechanics.list())g.save.seen['m_'+m.key]=1;
+    for(const lv of [2,4,6,7,9,11,16,25]){fresh(lv);for(const f of HomeGuide.FEATURES)if(f.key!=={7:'spin',6:'daily',9:'room',11:'album',16:'skins',25:'holders'}[lv])g.save.seen['hgd_'+f.key]=true;
       let resumed=0;const took=G.beforeNextLevel(()=>resumed++);const text=$('featureRibbon').textContent.trim();if(took){$('btnFeatureLater').click();}
       pops.push(lv+':'+(took?text:'-')+(took&&resumed===1&&!G.beforeNextLevel(()=>{})?'':took?' BAD':''));}
     r.pops=pops.join('|');
@@ -214,7 +215,7 @@ async function main() {
   ok(rm.back, 'Android Back goes from the room to home');
   console.log('      room prices: ' + rm.cost);
   ok(hg.levels === '6,16,25', 'daily / shop / holders open at levels ' + hg.levels);
-  ok(hg.pops === '2:-|4:LUCKY SPIN!|6:DAILY GIFT!|9:SEWING ROOM!|11:PICTURE ALBUM!|16:SHOP OPEN!|25:NEW HOLDERS!', 'NEW! popups, once each: ' + hg.pops);
+  ok(hg.pops === '2:-|4:-|6:DAILY GIFT!|7:LUCKY SPIN!|9:SEWING ROOM!|11:PICTURE ALBUM!|16:SHOP OPEN!|25:NEW HOLDERS!', 'NEW! popups, once each: ' + hg.pops);
   ok(hg.hand === 'home-skins' && hg.gift && hg.done, 'hand points at the Shop, first visit gives Silk for free');
   ok(hg.pack === '60,3' && hg.poor === 10, 'booster pack: 3 hints for 60 coins, not sold when short of coins');
   ok(hg.offers === 'start_pin' && hg.pin === '50,1,false', 'start boost: only what the player can pay, +1 pin for 50 coins');
@@ -225,10 +226,25 @@ async function main() {
   const tapAt = async (p) => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 }); };
   const early = JSON.parse(await ev(`(async()=>{const g=arrowBoxGame,r={};const closeAll=()=>document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
     r.pins=[3,4,5,6].map(n=>ArrowLevels.getLevel(n).dockSize).join();
-    g.save.level=4;g.save.seen={hint:1,tut1:true,tut_pin:true};await g.startLevel(4);r.l4=document.getElementById('modalBooster').classList.contains('open')&&/\\+1 Pin/.test(document.getElementById('boosterText').textContent)&&g.unlockQueue.length===0;closeAll();
+    g.save.level=4;g.save.seen={hint:1,tut1:true,tut_pin:true};g.save.boosters.spool=0;await g.startLevel(4);r.l4=!document.getElementById('modalBooster').classList.contains('open')&&g.save.boosters.spool===2&&g.unlockQueue.length===0;
+    g.coach.hide();g.coachLowPins(3);const t3=g.coach.current;g.coachLowPins(2);r.low=[t3,g.coach.current].join();g.coach.hide();g.coachLowPins(1);r.lowOnce=!g.coach.current;closeAll();
+    g.save.seen.cut=0;r.intro=[g.levelHasIntro(5),g.levelHasIntro(6)].join();g.save.seen.cut=1;
+    const win=async(n)=>{await g.startLevel(n);closeAll();document.getElementById('winButtons').classList.remove('show');const s=g.state,t0=performance.now();s.arrows=[];s.activeBoxes=s.activeBoxes.map(()=>null);s.boxQueue=[];g.checkWinOrLose();return{s,t0};};
+    const btn=document.getElementById('winButtons'),mult=document.getElementById('winMult'),nap=(ms)=>new Promise(x=>setTimeout(x,ms));
+    const until=async(f,ms)=>{const t=performance.now();while(!f()&&performance.now()-t<ms)await nap(20);};
+    g.save.level=4;let w=await win(4);await until(()=>btn.classList.contains('show'),6000);r.fast=Math.round(performance.now()-w.t0);await nap(100);r.mult4=mult.classList.contains('show');closeAll();
+    g.save.level=5;w=await win(5);await until(()=>btn.classList.contains('show'),6000);await nap(100);r.mult5=mult.classList.contains('show')===g.adRewards.available();closeAll();
+    g.save.level=12;w=await win(12);await nap(400);g.skipWin();const a=document.getElementById('overlayWin').classList.contains('open');await nap(300);g.skipWin();r.skip=[a,btn.classList.contains('show')].join();closeAll();
+    const ev=[];HSCore.Analytics.addSink((n,p)=>ev.push([n,p]));g.trackBackground();g.platform.track('app_background',{level:3});r.leave=ev.map(e=>e[0]+':'+typeof e[1].level).join();
     g.save.level=7;g.save.seen={hint:1,cut:1,spool:1,tut1:true,tut_pin:true};await g.startLevel(7);r.l7=[g.state.heartsOn,g.heartLessonDue()].join();
     g.save.level=8;await g.startLevel(8);r.l8=[g.state.heartsOn,g.heartLessonDue()].join();return JSON.stringify(r);})()`));
-  ok(early.pins === '5,7,6,5' && early.l4, 'level 4 has 7 pins, level 5 has 6; level 4 unlocks only +1 Pin');
+  ok(early.pins === '5,6,6,5' && early.l4, 'levels 4 + 5 have 6 pins; level 4 gives +1 Pin without a popup');
+  ok(early.low === ',booster-spool' && early.lowOnce, '+1 Pin is explained once, when the pins run low');
+  ok(early.intro === 'false,true', 'home guide popup waits when the next level has its own popup');
+  ok(early.fast < 1900, 'first levels: NEXT LEVEL after ' + early.fast + ' ms');
+  ok(!early.mult4 && early.mult5, 'coin multiplier from level 5');
+  ok(early.skip === 'true,true', 'a tap skips the win show on later levels');
+  ok(early.leave === 'app_leave:string,game_app_background:string', 'leave event has a name Firebase accepts: ' + early.leave);
   ok(early.l7 === 'false,false' && early.l8 === 'true,true', 'hearts and their lesson start on level 8');
   const hs = async () => JSON.parse(await ev(`(()=>{const g=arrowBoxGame,s=g.state;return JSON.stringify({tut:s.tut||null,h:s.hearts,tip:g.coach.current,moves:s.moves,done:!!g.save.seen.heart_try,st:s.status});})()`));
   const at = async (which) => JSON.parse(await ev(`(()=>{const g=arrowBoxGame,s=g.state;const id=${which};return JSON.stringify(id==null?null:g.coachArrowAt(id)());})()`));
@@ -257,8 +273,8 @@ async function main() {
     g.save.seen.heart_try=false;g.save.seen.hearts=true;r.oldPopup=g.heartLessonDue();g.save.level=20;r.veteran=g.heartLessonDue();return JSON.stringify(r);})()`));
   ok(!later.again && later.oldPopup && !later.veteran, 'lesson shows once; old-popup players get it at this level, later players do not');
   await size(360, 640, true); await ev(`(async()=>{const g=arrowBoxGame;g.save.level=4;g.save.seen={hint:1,spool:1,cut:1,tut1:true,tut_pin:true};await g.startLevel(4);return 1})()`);
-  await sleep(700); await shot('06_L4_7pins_360');
-  await ev('(()=>{const g=arrowBoxGame;for(let i=0;i<3;i++)g.addDockSpool();return 1})()'); await sleep(500); await shot('06_L4_10pins_360');
+  await sleep(700); await shot('06_L4_6pins_360');
+  await ev('(()=>{const g=arrowBoxGame;for(let i=0;i<3;i++)g.addDockSpool();return 1})()'); await sleep(500); await shot('06_L4_9pins_360');
   await ev(`(async()=>{const g=arrowBoxGame;g.save.level=8;await g.startLevel(8);return 1})()`); await until((v) => v.tip === 'heart-try', 6000); await sleep(500); await shot('06_hearts_360');
   await ev(`(()=>{const g=arrowBoxGame;g.save=Object.assign(g.save,JSON.parse(${JSON.stringify(keepSave)}));g.persistSave();document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));return 1})()`);
   await size(390, 844, true);
